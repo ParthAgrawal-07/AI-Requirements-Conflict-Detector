@@ -48,6 +48,32 @@ describe("Drawer component", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps Shift+Tab inside the panel and closes only the top drawer on Escape", async () => {
+    function Panels() {
+      const [inner, setInner] = useState(false);
+      return (
+        <Drawer open title="Details" onClose={closeOuter}>
+          <button onClick={() => setInner(true)}>Review</button>
+          <Drawer open={inner} title="Review" onClose={() => setInner(false)}>
+            <button>Save review</button>
+          </Drawer>
+        </Drawer>
+      );
+    }
+    const closeOuter = vi.fn();
+    const { user } = renderWithProviders(<Panels />);
+    const review = screen.getByRole("button", { name: "Review" });
+    await user.click(review);
+    await user.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(screen.getByText("Save review")).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "Review" })).not.toBeInTheDocument();
+    expect(review).toHaveFocus();
+    expect(closeOuter).not.toHaveBeenCalled();
+    await user.keyboard("{Escape}");
+    expect(closeOuter).toHaveBeenCalledOnce();
+  });
+
   it("preserves input focus across re-renders when typing (does not steal focus)", async () => {
     function TestDrawerInput() {
       const [val, setVal] = useState("");

@@ -9,7 +9,7 @@ import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
 import { Drawer } from "../../components/Drawer";
 import { useMembers } from "../channels/api";
-import { scopeFromParams, type DrillScope } from "../dashboard/drilldown";
+import { hasScope, scopeFromParams, type DrillScope } from "../dashboard/drilldown";
 import { ScopeNote } from "../dashboard/ScopeNote";
 import { useRequirements, type RequirementFilters } from "./api";
 import { OwnerChip } from "./OwnerChip";
@@ -61,8 +61,14 @@ export function RequirementsTable({
   projectId: string;
   extractionFailed?: boolean;
 }) {
+  const [params] = useSearchParams();
+  // Dashboard links (including Show all) can change without leaving this route.
+  return <RequirementList key={`${projectId}?${params}`} projectId={projectId} extractionFailed={extractionFailed} />;
+}
+
+function RequirementList({ projectId, extractionFailed }: { projectId: string; extractionFailed: boolean }) {
   const { user } = useAuth();
-  const [params] = useSearchParams(); // a dashboard tile opens the list filtered (FR-28)
+  const [params, setParams] = useSearchParams();
   const fromUrl = params.get("state");
   const [filter, setFilter] = useState<Filter>(
     fromUrl === "Approved" || fromUrl === "Proposed" ? fromUrl : "all",
@@ -76,12 +82,13 @@ export function RequirementsTable({
   const [offset, setOffset] = useState(0);
 
   useEffect(() => {
+    if (search.trim() === q) return;
     const timer = setTimeout(() => {
       setQ(search.trim());
       setOffset(0);
     }, 300); // don't query on every keystroke
     return () => clearTimeout(timer);
-  }, [search]);
+  }, [search, q]);
 
   const onFilterChange = (nextFilter: Filter) => {
     setFilter(nextFilter);
@@ -103,12 +110,18 @@ export function RequirementsTable({
     limit: PAGE_SIZE,
     offset,
   };
-  const { data, isLoading, isError, error } = useRequirements(projectId, filters);
+  const { data, isLoading, isError, error, isFetching, refetch } = useRequirements(projectId, filters);
+  const filtered = Boolean(q || origin || filter !== "all" || hasScope(drill));
+  function resetFilters() {
+    setSearch("");
+    setQ("");
+    setOrigin(undefined);
+    onFilterChange("all");
+    if (params.size) setParams({}, { replace: true });
+  }
   const total = data?.total ?? 0;
   const [ownership, setOwnership] = useState<RequirementRead | null>(null);
   const [history, setHistory] = useState<RequirementRead | null>(null);
-  // Only a requirement of the project on screen: going Back to another project closes the drawer.
-  const historyShown = history && history.project_id === projectId ? history : null;
   // The dialog follows the refreshed row (an accepted request changes the owner); the clicked
   // copy only stands in while the row is off the current page.
   const selected = ownership
@@ -120,7 +133,7 @@ export function RequirementsTable({
   const names = new Map((members.data ?? []).map((m) => [m.user.id, m.user.full_name]));
 
   return (
-    <section aria-label="Requirements">
+    <section aria-label="Requirements" className="requirements-board">
       <ScopeNote
         scope={drill}
         ownerIsMe={drill.owner === user?.id}
@@ -172,19 +185,23 @@ export function RequirementsTable({
               onChange={(event) => setSearch(event.target.value)}
             />
           </div>
+          {(filtered || search) && (
+            <Button size="sm" variant="ghost" onClick={resetFilters}>Clear filters</Button>
+          )}
         </div>
       </div>
 
-      <div className="card table-wrap">
+      <div className="card table-wrap" aria-busy={isFetching}>
         {isError ? (
           <div className="empty-state error-state" role="alert">
             <strong>Could not load requirements:</strong>{" "}
-            <span>{error instanceof Error ? error.message : "error"}</span>
+            <span>{error instanceof Error ? error.message : "error"}</span>{" "}
+            <Button size="sm" onClick={() => void refetch()}>Try again</Button>
           </div>
         ) : isLoading ? (
           <p className="empty-state">Loading requirements…</p>
         ) : total === 0 ? (
-          <EmptyState filtered={Boolean(q || origin || filter !== "all")} failed={extractionFailed} />
+          <EmptyState filtered={filtered} failed={extractionFailed && !filtered} />
         ) : (
           <table className="table">
             <thead>
@@ -240,8 +257,11 @@ export function RequirementsTable({
                       Ownership…
                     </Button>
                   </td>
-                  <td>{ORIGIN_LABEL[item.origin]}</td>
-                  <td>{item.stakeholder_group ?? <span className="muted">—</span>}</td>
+                  <td><span className="mobile-label" aria-hidden="true">Origin </span>{ORIGIN_LABEL[item.origin]}</td>
+                  <td>
+                    <span className="mobile-label" aria-hidden="true">Group </span>
+                    {item.stakeholder_group ?? <span className="muted">—</span>}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -251,7 +271,7 @@ export function RequirementsTable({
 
       {total > 0 && (
         <div className="pager">
-          <span className="muted">
+          <span className="muted" aria-live="polite">
             Showing {offset + 1}–{Math.min(offset + PAGE_SIZE, total)} of {total}
           </span>
           <Button
@@ -272,11 +292,11 @@ export function RequirementsTable({
       )}
 
       <Drawer
-        open={historyShown !== null}
+        open={history !== null}
         onClose={() => setHistory(null)}
-        title={`History of ${historyShown?.source_req_id ?? "requirement"}`}
+        title={`History of ${history?.source_req_id ?? "requirement"}`}
       >
-        {historyShown && <VersionHistory requirementId={historyShown.requirement_id} />}
+        {history && <VersionHistory requirementId={history.requirement_id} />}
       </Drawer>
 
       {selected && (

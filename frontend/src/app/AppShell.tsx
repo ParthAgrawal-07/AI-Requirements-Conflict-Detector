@@ -139,7 +139,8 @@ export function AppShell() {
 
       <main className="main" id="main">
         {workspaceId && projectId && <ProjectUsageNotice projectId={projectId} />}
-        <Outlet />
+        {/* Do not carry dialogs, drafts or previous query results into another project. */}
+        <Outlet key={`${workspaceId}/${projectId}`} />
       </main>
     </div>
   );

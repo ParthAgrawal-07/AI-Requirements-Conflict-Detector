@@ -175,10 +175,29 @@ const DOC: DocumentRead = {
 describe("UploadDialog (US-01)", () => {
   const file = new File(["%PDF"], "srs.pdf", { type: "application/pdf" });
 
+  it("shows only the permitted baseline mode and catches an empty file before sending", async () => {
+    const { calls } = mockApi({
+      ...perms(["baseline.manage"]),
+      "POST /api/v1/projects/p1/documents": [202, DOC],
+    });
+    const { user } = renderWithProviders(<UploadDialog projectId="p1" open onClose={vi.fn()} />);
+    expect(await screen.findByLabelText(/Baseline — requirements/)).toBeChecked();
+    expect(screen.queryByLabelText(/Proposals — requirements/)).not.toBeInTheDocument();
+    const input = screen.getByLabelText("Document");
+    await user.upload(input, new File([], "empty.pdf", { type: "application/pdf" }));
+    await user.click(screen.getByRole("button", { name: "Upload" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("This file is empty");
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+    await user.upload(input, file);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Upload" }));
+    expect((calls.find((c) => c.method === "POST")!.body as FormData).get("import_mode")).toBe("baseline");
+  });
+
   it("uploads as a baseline with the stakeholder group, then closes", async () => {
     const onClose = vi.fn();
     const { calls } = mockApi({
-      ...perms(["baseline.manage"]),
+      ...perms(["doc.upload", "baseline.manage"]),
       "POST /api/v1/projects/p1/documents": [201, DOC],
     });
     const { user } = renderWithProviders(<UploadDialog projectId="p1" open onClose={onClose} />);
@@ -198,7 +217,7 @@ describe("UploadDialog (US-01)", () => {
 
   it("says when the same file was uploaded before and omits an empty group", async () => {
     const { calls } = mockApi({
-      ...perms([]),
+      ...perms(["doc.upload"]),
       "POST /api/v1/projects/p1/documents": [201, { ...DOC, duplicate_of: "d0" }],
     });
     const { user } = renderWithProviders(<UploadDialog projectId="p1" open onClose={vi.fn()} />);
@@ -214,7 +233,7 @@ describe("UploadDialog (US-01)", () => {
 
   it("shows the server's refusal, or a generic one", async () => {
     const { fetchMock } = mockApi({
-      ...perms([]),
+      ...perms(["doc.upload"]),
       "POST /api/v1/projects/p1/documents": [413, { error: { code: "too_big", message: "Too large" } }],
     });
     const { user } = renderWithProviders(<UploadDialog projectId="p1" open onClose={vi.fn()} />);
