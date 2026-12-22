@@ -35,7 +35,7 @@ function WithPlaceholders({ text }: { text: string }) {
 }
 
 /** 💡 Suggested solutions (US-45, interface design §8a): up to three AI options with their
- *  trade-off and confidence; people accept, edit, reject with a reason, defer, mark a preference
+ *  trade-off and AI score; people accept, edit, reject with a reason, defer, mark a preference
  *  or regenerate. Accepting opens a pre-filled change — it never changes a requirement itself. */
 export function SuggestionPanel({ findingId }: { findingId: string }) {
   const { workspaceId = "", projectId = "" } = useParams();
@@ -122,7 +122,7 @@ export function SuggestionPanel({ findingId }: { findingId: string }) {
               }} />{" "}
               <strong>{LETTERS[index]}</strong> <WithPlaceholders text={item.text} />{" "}
               <span className="muted small">
-                {item.target ? `replaces ${item.target}` : "records a link"} · {Math.round(item.confidence * 100)}%
+                {item.target ? `replaces ${item.target}` : "records a link"} · AI score {Math.round(item.confidence * 100)}%
               </span>
               <br />
               <span className="small">Trade-off: {item.trade_off}</span>

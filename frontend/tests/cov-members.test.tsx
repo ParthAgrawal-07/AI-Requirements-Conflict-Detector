@@ -638,7 +638,7 @@ describe("ProjectSettings (US-06, US-57)", () => {
     expect(screen.getByText("None")).toBeInTheDocument();
     expect(screen.getByText("Large project: the first 500 requirements.")).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText(/Confidence threshold/), { target: { value: "0.6" } });
+    fireEvent.change(screen.getByLabelText(/AI score threshold/), { target: { value: "0.6" } });
     await user.click(screen.getByRole("button", { name: "Save thresholds" }));
     expect(await screen.findByText("Managers only")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Re-analyse the project" }));

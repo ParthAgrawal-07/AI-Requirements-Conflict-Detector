@@ -33,6 +33,15 @@ export interface EvidenceSpan {
   end: number;
 }
 
+export interface Reliability {
+  right: number;
+  findings: number;
+  percent: number;
+  low_percent: number;
+  high_percent: number;
+  dataset: string;
+}
+
 export interface Finding {
   id: UUID;
   project_id: UUID;
@@ -45,7 +54,7 @@ export interface Finding {
   status: FindingStatus;
   severity: Severity | null;
   /** US-08: who set the severity in force, what the system proposed (kept after an override)
-   *  and why. Severity is "how bad"; confidence is "how sure". */
+   *  and why. Severity is "how bad"; confidence is the AI's own score. */
   severity_source?: "system" | "person" | "reviewer" | null;
   severity_proposed?: Severity | null;
   severity_reason?: string | null;
@@ -53,6 +62,8 @@ export interface Finding {
   confidence: number;
   confidence_percent: number;
   low_confidence: boolean;
+  /** How often AI findings like this were right when measured; null when nobody measured it. */
+  reliability?: Reliability | null;
   explanation: string;
   evidence_spans: EvidenceSpan[];
   requirements: FindingRequirement[];

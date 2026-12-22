@@ -8,6 +8,7 @@ from typing import Any, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.classification.reliability import measured
 from app.models import (
     Clarification,
     FindingCategory,
@@ -81,6 +82,34 @@ class EvidenceSpan(BaseModel):
     end: int
 
 
+class ReliabilityRead(BaseModel):
+    """How often AI findings like this one were right when measured (NFR-21, ADR-43)."""
+
+    right: int
+    findings: int
+    percent: int
+    low_percent: int  # the 95% interval: wide when few findings were measured
+    high_percent: int
+    dataset: str
+
+    @classmethod
+    def of(
+        cls, llm_model: str | None, prompt_version: str | None, category: str
+    ) -> "ReliabilityRead | None":
+        found = measured(llm_model, prompt_version, category)
+        if found is None:
+            return None
+        low, high = found.range_percent
+        return cls(
+            right=found.right,
+            findings=found.findings,
+            percent=found.percent,
+            low_percent=low,
+            high_percent=high,
+            dataset=found.dataset,
+        )
+
+
 class FindingRead(BaseModel):
     id: uuid.UUID
     project_id: uuid.UUID
@@ -99,10 +128,14 @@ class FindingRead(BaseModel):
     severity_proposed: Severity | None = None
     severity_reason: str | None = None
     severity_set_at: datetime | None = None
+    # The model's own score, not a chance of being right: see ``reliability`` (ADR-43).
     confidence: float
     confidence_percent: int
     # Below the project's confidence threshold: "low confidence — recommend manual review".
     low_confidence: bool
+    # Measured for this model, prompt version and AI category; null when nobody measured it, and
+    # for rule and person findings.
+    reliability: ReliabilityRead | None = None
     explanation: str
     evidence_spans: list[EvidenceSpan]
     requirements: list[FindingRequirement]
@@ -127,6 +160,7 @@ class FindingRead(BaseModel):
     def from_view(cls, view: FindingView) -> "FindingRead":
         finding = view.finding
         output: dict[str, Any] = finding.original_ai_output or {}
+        ai_category = _category(output.get("category"))
         return cls(
             id=finding.id,
             project_id=finding.project_id,
@@ -147,6 +181,11 @@ class FindingRead(BaseModel):
             confidence=finding.confidence,
             confidence_percent=round(finding.confidence * 100),
             low_confidence=view.low_confidence,
+            reliability=ReliabilityRead.of(
+                finding.llm_model, finding.prompt_version, (ai_category or finding.category).value
+            )
+            if finding.source == "ai"
+            else None,
             explanation=finding.explanation or finding.rationale,
             evidence_spans=[EvidenceSpan.model_validate(s) for s in finding.evidence_spans or []],
             requirements=[
@@ -172,7 +211,7 @@ class FindingRead(BaseModel):
             llm_model=finding.llm_model,
             analysis_run_id=finding.analysis_run_id,
             created_at=finding.created_at,
-            ai_category=_category(output.get("category")),
+            ai_category=ai_category,
             merged_into_id=finding.merged_into_id,
             reviewed_by=finding.reviewed_by,
             reviewed_at=finding.reviewed_at,

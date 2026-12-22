@@ -93,8 +93,9 @@ checks they match.
 
 **Confidence anchors.** LLM self-reported confidence is poorly calibrated by default, so
 the prompt gives concrete bands (0.9+ explicit in text, 0.7–0.89 one assumption, …) and
-says "below 0.5 → answer None". This is a starting point only. Real calibration against
-the benchmark and user feedback is NFR-22 work (Sprint 4/5).
+says "below 0.5 → answer None". This is a starting point only. Measured later, the score
+stays near 95% while 75% of findings are right, so the app shows it as "AI score" with the measured
+share beside it (ADR-43, `eval/reports/calibration.md`).
 
 **Prompt-injection defence (requirement text is data, not instructions).**
 1. Requirement text sits inside `<requirement>` tags in the *user* message; rules sit in the

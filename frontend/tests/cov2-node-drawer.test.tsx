@@ -104,8 +104,8 @@ describe("NodeDrawer", () => {
 
     const findings = within(dialog).getByRole("region", { name: "Findings" });
     expect(await within(findings).findByText("Which timeout wins?")).toBeInTheDocument();
-    expect(within(findings).getByText(/REQ-001 ↔ REQ-002 · 86% confidence/)).toBeInTheDocument();
-    expect(within(findings).getByText(/— · 86% confidence/)).toBeInTheDocument();
+    expect(within(findings).getByText(/REQ-001 ↔ REQ-002 · AI score 86%/)).toBeInTheDocument();
+    expect(within(findings).getByText(/— · AI score 86%/)).toBeInTheDocument();
     expect(within(findings).getByText("review f2")).toBeInTheDocument();
   });
 

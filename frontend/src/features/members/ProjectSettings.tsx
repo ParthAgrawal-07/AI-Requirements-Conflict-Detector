@@ -122,7 +122,7 @@ export function ThresholdsTab({ projectId }: { projectId: string }) {
         <span className="muted small">Pairs at least this alike are sent to the AI. Rule checks ignore it.</span>
       </label>
       <label>
-        Confidence threshold: <strong>{conf.toFixed(2)}</strong>
+        AI score threshold: <strong>{conf.toFixed(2)}</strong>
         <input
           type="range"
           min={0}
@@ -131,7 +131,7 @@ export function ThresholdsTab({ projectId }: { projectId: string }) {
           value={conf}
           onChange={(event) => setConfidence(Number(event.target.value))}
         />
-        <span className="muted small">Findings below it are marked “low confidence — review manually”.</span>
+        <span className="muted small">Findings the AI scores below this are marked “low confidence”. It scores nearly everything above 90%, so lower settings mark very few.</span>
       </label>
       {data && (
         <div className="threshold-preview" aria-live="polite">
