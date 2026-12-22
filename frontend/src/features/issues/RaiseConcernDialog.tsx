@@ -4,7 +4,7 @@ import { Button } from "../../components/Button";
 import { Drawer } from "../../components/Drawer";
 import { useToast } from "../../components/Toast";
 import type { FindingCategory } from "../findings/api";
-import { useRequirements } from "../requirements/api";
+import { RequirementPicker } from "../requirements/RequirementPicker";
 import { useRaiseConcern, type Concern } from "./api";
 
 export interface RaiseConcernDialogProps {
@@ -30,7 +30,6 @@ const SEVERITIES = ["low", "medium", "high"] as const;
 export function RaiseConcernDialog({ open, onClose, projectId, requirementId, onRaised }: RaiseConcernDialogProps) {
   const notify = useToast();
   const raise = useRaiseConcern(projectId);
-  const requirements = useRequirements(projectId, { limit: 200, offset: 0 });
   const [category, setCategory] = useState<FindingCategory>("Conflicting");
   const [first, setFirst] = useState(requirementId ?? "");
   const [second, setSecond] = useState("");
@@ -38,24 +37,7 @@ export function RaiseConcernDialog({ open, onClose, projectId, requirementId, on
   const [reference, setReference] = useState("");
   const [severity, setSeverity] = useState<(typeof SEVERITIES)[number]>("medium");
   const pair = CATEGORIES.find((c) => c.value === category)?.pair ?? true;
-  const options = requirements.data?.items ?? [];
   const ready = Boolean(first) && (!pair || (Boolean(second) && second !== first)) && explanation.trim().length >= 10;
-
-  const choose = (value: string, onChange: (value: string) => void, label: string, exclude?: string) => (
-    <label>
-      {label}
-      <select value={value} onChange={(e) => onChange(e.target.value)} required>
-        <option value="">Choose a requirement…</option>
-        {options
-          .filter((r) => r.requirement_id !== exclude)
-          .map((r) => (
-            <option key={r.requirement_id} value={r.requirement_id}>
-              {r.source_req_id ?? "Unnumbered"} — {r.body.length > 60 ? `${r.body.slice(0, 59)}…` : r.body}
-            </option>
-          ))}
-      </select>
-    </label>
-  );
 
   return (
     <Drawer open={open} onClose={onClose} title="Raise a concern">
@@ -101,8 +83,22 @@ export function RaiseConcernDialog({ open, onClose, projectId, requirementId, on
             ))}
           </select>
         </label>
-        {choose(first, setFirst, pair ? "First requirement" : "Requirement")}
-        {pair && choose(second, setSecond, "Second requirement", first)}
+        <RequirementPicker
+          projectId={projectId}
+          label={pair ? "First requirement" : "Requirement"}
+          value={first}
+          onChange={setFirst}
+          exclude={pair ? [second] : []}
+        />
+        {pair && (
+          <RequirementPicker
+            projectId={projectId}
+            label="Second requirement"
+            value={second}
+            onChange={setSecond}
+            exclude={[first]}
+          />
+        )}
         <label>
           Explain it
           <textarea

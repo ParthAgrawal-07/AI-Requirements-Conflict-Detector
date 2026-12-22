@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from "react";
-import { render, type RenderOptions } from "@testing-library/react";
+import { render, screen, type RenderOptions } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -76,6 +76,18 @@ export function mockApi(routes: Record<string, unknown>) {
   });
   vi.stubGlobal("fetch", fetchMock);
   return { calls, fetchMock };
+}
+
+/** Choose in a SearchPicker: open the field, optionally type, and take the matching line. */
+export async function pickMatch(
+  user: ReturnType<typeof userEvent.setup>,
+  field: HTMLElement,
+  option: RegExp,
+  typed?: string,
+) {
+  await user.click(field);
+  if (typed) await user.type(field, typed);
+  await user.click(await screen.findByRole("option", { name: option }));
 }
 
 export * from "@testing-library/react";

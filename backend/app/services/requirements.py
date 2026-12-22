@@ -8,8 +8,9 @@ Not here yet: the "issue badges" of the US-04 card need the issues tables (Sprin
 """
 
 import uuid
+from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.models import Requirement, RequirementOrigin
@@ -28,10 +29,14 @@ def list_requirements(
     origin: RequirementOrigin | None = None,
     match: analytics.Filters | None = None,
     document_id: uuid.UUID | None = None,
+    best_match_first: bool = False,
     limit: int,
     offset: int,
 ) -> tuple[list[Requirement], int]:
-    """A page of the project's requirements and the total number of matches."""
+    """A page of the project's requirements and the total number of matches.
+
+    In source order, or with ``best_match_first`` for a picker: "REQ-5" lists REQ-5 before REQ-50 and
+    before a requirement that only mentions it."""
     conditions = [Requirement.project_id == project_id]
     if query and query.strip():
         pattern = f"%{_escape_like(query.strip())}%"
@@ -46,14 +51,28 @@ def list_requirements(
     if document_id is not None:
         conditions.append(Requirement.document_id == document_id)
 
+    # created_at groups a document's rows (inserted together); order_index keeps source order inside
+    # it; id makes pagination stable when both tie.
+    order: list[Any] = [Requirement.created_at, Requirement.order_index, Requirement.id]
+    if best_match_first and query and query.strip():
+        term = query.strip()
+        printed = func.lower(Requirement.source_req_id)
+        order.insert(
+            0,
+            case(
+                (printed == term.lower(), 0),
+                (printed.like(f"{_escape_like(term.lower())}%", escape="\\"), 1),
+                (printed.like(f"%{_escape_like(term.lower())}%", escape="\\"), 2),
+                else_=3,
+            ),
+        )
+
     total = db.scalar(select(func.count(Requirement.id)).where(*conditions)) or 0
     rows = db.scalars(
         select(Requirement)
         .where(*conditions)
         .options(joinedload(Requirement.owner))
-        # created_at groups a document's rows (inserted together); order_index keeps source
-        # order inside it; id makes pagination stable when both tie.
-        .order_by(Requirement.created_at, Requirement.order_index, Requirement.id)
+        .order_by(*order)
         .limit(limit)
         .offset(offset)
     ).all()
