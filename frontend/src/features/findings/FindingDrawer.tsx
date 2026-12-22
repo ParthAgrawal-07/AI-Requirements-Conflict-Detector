@@ -8,6 +8,7 @@ import { Drawer } from "../../components/Drawer";
 import { SourceBadge } from "../../components/SourceBadge";
 import { useToast } from "../../components/Toast";
 import { ReviewActions } from "../review/ReviewActions";
+import { AiScore, AiScoreNote } from "./AiScore";
 import { SeverityControl } from "./SeverityControl";
 import { SuggestionPanel } from "./SuggestionPanel";
 import {
@@ -147,7 +148,7 @@ export function FindingDrawer({ projectId, findingId, onClose }: FindingDrawerPr
             <Badge tone={data.category === "Conflicting" ? "conflict" : "proposed"} icon={CATEGORY_ICONS[data.category]}>
               {data.category}
             </Badge>{" "}
-            {data.source === "AI" && <strong>{data.confidence_percent}% confidence</strong>} <SourceBadge source={data.source} />
+            <AiScore finding={data} /> <SourceBadge source={data.source} />
           </p>
           <SeverityControl projectId={projectId} finding={data} />
           {data.source === "AI" && data.low_confidence && (
@@ -155,6 +156,7 @@ export function FindingDrawer({ projectId, findingId, onClose }: FindingDrawerPr
               <span aria-hidden="true">⚠ </span>Low confidence — recommend manual review
             </p>
           )}
+          <AiScoreNote finding={data} />
           {data.requirements.length === 2 ? (
             <div className="finding-sides two">
               <RequirementPanel finding={data} requirement={data.requirements[0]} />

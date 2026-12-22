@@ -143,7 +143,7 @@ function Preflight({ projectId, text, requirementId }: { projectId: string; text
                   <li key={index}>
                     <strong>{found.category === "Conflicting" ? "✕" : "!"} Likely {found.category.toLowerCase()}</strong>
                     {found.label ? ` with ${found.label}` : " in the wording"} ·{" "}
-                    {Math.round(found.confidence * 100)}%{found.low_confidence ? " (low confidence)" : ""}
+                    AI score {Math.round(found.confidence * 100)}%{found.low_confidence ? " (low confidence)" : ""}
                     <br />
                     <span className="muted small">{found.rationale}</span>
                   </li>

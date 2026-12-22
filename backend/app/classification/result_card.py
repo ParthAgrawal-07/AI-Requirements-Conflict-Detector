@@ -3,7 +3,7 @@
 When a run for a posted requirement closes — or parks for budget — ``analysis.after_run`` calls
 :func:`publish_card`, which posts an ``analysis_card`` **reply in the requirement's thread**:
 
-* one line per finding: category, the other requirement's ID, severity, confidence and the
+* one line per finding: category, the other requirement's ID, severity, the AI's own score and the
   rationale, plus its clarification question once one exists (US-09);
 * the owners of every requirement involved, @mentioned so they are notified (US-36);
 * "waiting for budget" when the project's monthly LLM budget is used up — the same card is
@@ -176,7 +176,9 @@ def _line(finding: Finding, other: Requirement | None) -> str:
     subject = f"{_RELATION.get(category, category)} {label_of(other)}" if other else category
     severity = f" · {finding.severity.value}" if finding.severity else ""
     rationale = _short(finding.explanation or finding.rationale, RATIONALE_CHARS)
-    return f"• {subject}{severity} · {round(finding.confidence * 100)}% confidence — {rationale}"
+    # Only the AI scores itself; a rule or a person does not (NFR-17, ADR-43).
+    score = f" · AI score {round(finding.confidence * 100)}%" if finding.source == "ai" else ""
+    return f"• {subject}{severity}{score} — {rationale}"
 
 
 def _other_requirements(

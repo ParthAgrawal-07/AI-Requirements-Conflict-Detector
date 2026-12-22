@@ -67,7 +67,7 @@ export function TableView({ nodes, edges, names, onSelect }: TableViewProps) {
               <th scope="col">Relationship</th>
               <th scope="col">Review</th>
               <th scope="col">Severity</th>
-              <th scope="col">Confidence</th>
+              <th scope="col">AI score</th>
             </tr>
           </thead>
           <tbody>
@@ -79,7 +79,7 @@ export function TableView({ nodes, edges, names, onSelect }: TableViewProps) {
                 </td>
                 <td>{edge.status}</td>
                 <td>{edge.severity ?? "—"}</td>
-                <td>{edge.confidence !== null ? `${Math.round(edge.confidence * 100)}%` : "—"}</td>
+                <td>{edge.confidence !== null && (edge.found_by ?? "ai") === "ai" ? `${Math.round(edge.confidence * 100)}%` : "—"}</td>
               </tr>
             ))}
           </tbody>

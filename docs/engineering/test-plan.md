@@ -85,6 +85,7 @@ Accuracy is measured as precision, recall and F1 **per category** on a labelled 
 - **Recall is the headline number** (US-05), including planted conflicts worded differently enough to fall **below the similarity threshold**; the report shows how many each layer caught (similarity + AI, rule checks) and how many were missed (NFR-37).
 - **Context ablation:** each category with and without the context pack at CP1 and in the final report (NFR-39).
 - **Suggestions:** distribution of the six structured outcomes per category, plus an expert-rated correctness score on at least 30 suggestions, because acceptance is not correctness (NFR-36).
+- **Confidence (NFR-22):** `eval/calibration.py` compares the model's score with the share of findings that are right, per category, from the recorded runs; the counts shown in the app come from it (ADR-43). Re-run it when a prompt or model changes.
 - In use, the share of human-raised findings that AI and rules had not flagged ("AI misses") is tracked per category.
 
 ## 5. Definition of Done (testing items)

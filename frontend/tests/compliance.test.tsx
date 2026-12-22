@@ -56,7 +56,7 @@ describe("FindingCard severity and protection", () => {
     renderWithProviders(<FindingCard finding={FINDING} />);
     const card = screen.getByRole("article", { name: /Conflicting finding/ });
     expect(within(card).getByText(/High severity/)).toHaveTextContent("▲▲▲ High severity, set by a reviewer");
-    expect(within(card).getByText("86% confidence")).toBeInTheDocument();
+    expect(within(card).getByText("AI score 86%")).toBeInTheDocument();
     expect(within(card).getByText("Protected")).toBeInTheDocument();
   });
 

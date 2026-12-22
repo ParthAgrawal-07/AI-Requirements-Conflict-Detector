@@ -186,7 +186,7 @@ describe("FindingDrawer provenance (review B23)", () => {
     drawer();
     expect(await screen.findByText(/Found by a rule check/)).toBeInTheDocument();
     expect(screen.queryByText(/Produced by AI analysis/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/% confidence/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/AI score/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Low confidence/)).not.toBeInTheDocument();
   });
 
@@ -201,7 +201,7 @@ describe("FindingDrawer provenance (review B23)", () => {
     api(FINDING);
     drawer();
     expect(await screen.findByText(/Produced by AI analysis with project context v2/)).toBeInTheDocument();
-    expect(screen.getByText("86% confidence")).toBeInTheDocument();
+    expect(screen.getByText("AI score 86%")).toBeInTheDocument();
   });
 });
 
