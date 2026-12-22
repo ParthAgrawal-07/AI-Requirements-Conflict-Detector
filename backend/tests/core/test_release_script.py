@@ -164,3 +164,19 @@ def test_an_older_revision_never_replaces_a_newer_one(host: Host) -> None:
 
 def test_it_explains_itself_without_arguments(host: Host) -> None:
     assert host.run().returncode == 2
+
+
+def test_backups_are_part_of_a_release_only_when_switched_on(host: Host) -> None:
+    host.works(*host.shas)
+    (host.clone / ".env").write_text("BACKUPS_ENABLED=true\n")
+    host.run(host.shas[1])  # a revision from before backups existed
+    assert not any("docker-compose.backup.yml" in call for call in host.calls)
+
+    (host.clone / "docker-compose.backup.yml").touch()
+    host.run(host.shas[2])
+    assert any("docker-compose.backup.yml" in call and " up " in call for call in host.calls)
+
+    (host.clone / ".env").write_text("BACKUPS_ENABLED=false\n")
+    host.calls_file.write_text("")
+    host.run(host.shas[2])
+    assert not any("docker-compose.backup.yml" in call for call in host.calls)

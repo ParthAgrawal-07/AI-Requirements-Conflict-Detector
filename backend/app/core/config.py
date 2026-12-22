@@ -119,6 +119,11 @@ class Settings(BaseSettings):
     # ── Uploads (FR-02, used from Sprint 1) ───────────────
     max_upload_size_mb: int = Field(default=25, ge=1, le=500)
     upload_dir: Path = Path("./uploads")
+    # ADR-41. "local": files stay in UPLOAD_DIR. "azure": in a private Azure Blob container, and
+    # UPLOAD_DIR only holds files on their way there.
+    upload_storage: Literal["local", "azure"] = "local"
+    azure_storage_connection_string: SecretStr | None = None
+    azure_storage_container: str = "uploads"
 
     # ── Pipeline defaults (FR-10, owned by Roles 2/3) ─────
     # The threshold a new project starts with (US-06 lets its manager tune it). 0.75 passed only
@@ -243,6 +248,8 @@ class Settings(BaseSettings):
                 raise ValueError("APP_BASE_URL must be the https:// address of the web app")
         if self.refresh_cookie_samesite == "none" and not self.refresh_cookie_is_secure:
             raise ValueError("REFRESH_COOKIE_SAMESITE=none requires a Secure cookie")
+        if self.upload_storage == "azure" and not self.azure_storage_connection_string:
+            raise ValueError("UPLOAD_STORAGE=azure needs AZURE_STORAGE_CONNECTION_STRING")
         return self
 
     # ── Derived helpers ───────────────────────────────────

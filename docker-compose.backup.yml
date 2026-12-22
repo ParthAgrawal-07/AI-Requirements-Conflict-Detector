@@ -1,0 +1,74 @@
+# Continuous, encrypted backups (ADR-41; docs/engineering/disaster-recovery.md). Layer it on top:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.backup.yml up -d --build
+#
+# scripts/deploy/release.sh adds it by itself when .env has BACKUPS_ENABLED=true.
+#
+# The database ships its write-ahead log at least every 5 minutes; `backup` next to it takes a full
+# backup every week, a differential one every day and tests a restore every 30 days.
+
+x-repository: &repository
+  # azure | s3 | gcs | posix. posix is a volume on the same host: fine for a trial, not a backup.
+  PGBACKREST_REPO1_TYPE: ${BACKUP_REPO_TYPE:?set BACKUP_REPO_TYPE (azure)}
+  PGBACKREST_REPO1_PATH: ${BACKUP_REPO_PATH:-/var/lib/pgbackrest}
+  # Everything is encrypted before it leaves the host. Without this passphrase no backup can be read:
+  # keep a copy outside this host and outside the storage account.
+  PGBACKREST_REPO1_CIPHER_TYPE: aes-256-cbc
+  PGBACKREST_REPO1_CIPHER_PASS: ${BACKUP_PASSPHRASE:?set BACKUP_PASSPHRASE (openssl rand -base64 48)}
+
+services:
+  db:
+    build: ./ops/postgres
+    image: rcd-postgres-backup:pg16
+    env_file:
+      - path: .env.backup   # credentials of the repository, e.g. PGBACKREST_REPO1_AZURE_KEY
+        required: false
+    environment:
+      <<: *repository
+    command:
+      - postgres
+      - -c
+      - wal_level=replica
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_command=pgbackrest --stanza=rcd archive-push %p
+      - -c
+      - archive_timeout=300
+    volumes:
+      - pgsocket:/var/run/postgresql
+      - pgbackups:/var/lib/pgbackrest
+
+  backup:
+    image: rcd-postgres-backup:pg16
+    user: postgres
+    entrypoint: ["rcd-backup"]
+    command: ["schedule"]
+    init: true
+    env_file:
+      - path: .env.backup
+        required: false
+    environment:
+      <<: *repository
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-requirements_conflict_detector}
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - pgsocket:/var/run/postgresql
+      - pgbackups:/var/lib/pgbackrest
+      - backupstate:/var/lib/rcd-backup   # the last restore test; holds the copy while it runs
+    healthcheck:
+      test: ["CMD", "rcd-backup", "health"]
+      interval: 5m
+      timeout: 60s
+      start_period: 30m
+      retries: 2
+    restart: unless-stopped
+
+volumes:
+  pgsocket:
+  pgbackups:
+  backupstate:

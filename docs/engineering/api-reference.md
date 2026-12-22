@@ -342,7 +342,7 @@ The project's background jobs (`task`, `subject_id`, `status` = `pending | sent 
 ### `GET /projects/{p}/system-status`  *(implemented — NFR-08, ADR-40)*
 
 What works right now: `{ "checked_at", "components": [{ "component", "state", "detail", "reported_at" }] }`, one entry each
-for `api`, `database`, `queue`, `document_extraction`, `embeddings`, `ai_classification` and `rule_based_analysis`.
+for `api`, `database`, `queue`, `document_extraction`, `embeddings`, `ai_classification`, `rule_based_analysis` and `backups` (ADR-41).
 `state` = `operational | rate_limited | unavailable | not_configured | unknown`. Needs `project.manage`.
 
 When the similarity model is missing, routes that need it (`…/requirements/similar`, the composer's checks) answer

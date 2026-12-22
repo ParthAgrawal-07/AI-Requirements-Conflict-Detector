@@ -24,9 +24,13 @@ HISTORY="$STATE_DIR/releases"   # one "<sha> <image prefix or ->" per line, newe
 
 say() { echo "release: $*"; }
 
+# ADR-41. A revision from before backups has no such file, whatever .env says.
+backups() { [ -f docker-compose.backup.yml ] && grep -qs '^BACKUPS_ENABLED=true' .env; }
+
 compose() {
     local files=(-f docker-compose.yml -f docker-compose.prod.yml)
     if [ -n "$IMAGE_PREFIX" ]; then files+=(-f docker-compose.registry.yml); fi
+    if backups; then files+=(-f docker-compose.backup.yml); fi
     docker compose "${files[@]}" "$@"
 }
 
@@ -38,7 +42,8 @@ start() {
     export RUN_MIGRATIONS_ON_DEPLOY="$migrate" RELEASE_SHA="$sha"
     if [ -n "$IMAGE_PREFIX" ]; then
         export BACKEND_IMAGE="$IMAGE_PREFIX/backend:$sha" FRONTEND_IMAGE="$IMAGE_PREFIX/frontend:$sha"
-        compose pull --quiet || return 1
+        compose pull --quiet --ignore-buildable || return 1
+        if backups; then compose build --quiet db || return 1; fi   # built here in every case
         compose up -d --no-build --remove-orphans
     else
         compose up -d --build --remove-orphans

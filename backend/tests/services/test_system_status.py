@@ -1,6 +1,7 @@
 """System status (Parth — NFR-08, ADR-40): who reports what, and what people are told."""
 
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
 
@@ -8,6 +9,7 @@ import pytest
 import redis
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
+from sqlalchemy.orm import Session
 
 from app.classification.llm_client import (
     LLMClient,
@@ -92,7 +94,7 @@ class TestSnapshot:
         store.down = True
         found = states()
         assert found[Component.API] is found[Component.DATABASE] is State.OPERATIONAL
-        background = set(Component) - {Component.API, Component.DATABASE}
+        background = set(found) - {Component.API, Component.DATABASE}
         assert {found[part] for part in background} == {State.UNAVAILABLE}
 
     def test_no_key_is_a_choice_not_a_fault(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -116,6 +118,33 @@ class TestSnapshot:
         report(Component.AI, State.RATE_LIMITED)
         assert states()[Component.AI] is State.RATE_LIMITED
         assert store.ttl["status:ai_classification"] == system_status.AI_FAILURE_TTL
+
+
+@pytest.mark.unit
+class TestBackups:
+    EARLY, LATE = datetime(2026, 12, 22, 9, tzinfo=UTC), datetime(2026, 12, 22, 10, tzinfo=UTC)
+
+    @pytest.mark.parametrize(
+        ("mode", "archived", "failed", "state"),
+        [
+            ("off", None, None, State.NOT_CONFIGURED),
+            ("on", None, None, State.UNKNOWN),
+            ("on", EARLY, None, State.OPERATIONAL),
+            ("on", LATE, EARLY, State.OPERATIONAL),
+            ("on", EARLY, LATE, State.UNAVAILABLE),
+            ("on", None, LATE, State.UNAVAILABLE),
+        ],
+    )
+    def test_follows_the_archiver(
+        self, mode: str, archived: datetime | None, failed: datetime | None, state: State
+    ) -> None:
+        row = SimpleNamespace(one=lambda: (mode, archived, failed))
+        db: Any = SimpleNamespace(execute=lambda _query: row)
+        assert system_status.backup_status(db).state is state
+
+
+def test_backups_are_read_from_the_real_server(db_session: Session) -> None:
+    assert system_status.backup_status(db_session).state is State.NOT_CONFIGURED
 
 
 @pytest.mark.unit

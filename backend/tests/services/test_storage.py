@@ -126,6 +126,8 @@ def test_get_storage_uses_the_configured_upload_dir(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(
-        storage_module, "get_settings", lambda: SimpleNamespace(upload_dir=tmp_path)
+        storage_module,
+        "get_settings",
+        lambda: SimpleNamespace(upload_dir=tmp_path, upload_storage="local"),
     )
     assert get_storage().root == tmp_path

@@ -11,7 +11,7 @@
 
 ---
 
-## 1. Document Index (19 documents)
+## 1. Document Index (22 documents)
 
 | File | Covers |
 |---|---|
@@ -30,10 +30,11 @@
 | `task-breakdown.md` | Sprint 0–7 work with owners and dependencies |
 | `test-plan.md` | Test strategy, testing plan by sprint, test cases, accuracy validation, latest measured results (§8) |
 | `devops-guide.md` | Local setup, env config, Docker Compose, CI/CD |
+| `disaster-recovery.md` | Backups, restore, targets (RPO/RTO) and what to do when data or the host is lost (ADR-41) |
 | `migration-runbook.md` | Running and writing Alembic migrations |
 | `conflict-detection-strategy.md` | How conflicts are found without losing them to the similarity filter: hybrid candidates, attribute extraction, pre-check notes, recall gates (ADR-30, Sprint 2 and 5) |
 | `ai-providers.md` | Gemini (primary) and Groq (backup) LLM providers, failover rules, the embedding model (all-MiniLM-L6-v2, ADR-33), configuration and open questions (ADR-31) |
-| `decision-log.md` | ADR-01–ADR-38 |
+| `decision-log.md` | ADR-01–ADR-41 |
 | `history.md` | Planning revisions and merged pull requests, with attribution |
 | `INDEX.md` (this file) | Master index and change-impact matrix |
 
