@@ -1,4 +1,4 @@
-import { useChangeRequests } from "../changes/api";
+import { useOpenChangeRequests } from "../changes/api";
 import { type DraftPreview, type GraphPreview, useGraphPreview } from "./history";
 
 export interface Layers {
@@ -38,7 +38,7 @@ export function PreviewLayer({
   onClearDraft,
   readOnly,
 }: PreviewLayerProps) {
-  const open = useChangeRequests(projectId, { status: "open", limit: 50, offset: 0 });
+  const open = useOpenChangeRequests(projectId);
   const preview = useGraphPreview(layers.preview && !readOnly ? changeRequestId : null);
   return (
     <div className="preview-layer">

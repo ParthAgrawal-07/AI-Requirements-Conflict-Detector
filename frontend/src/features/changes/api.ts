@@ -7,6 +7,7 @@
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { ApiError, apiFetch } from "../../api/client";
+import { fetchAllPages } from "../../api/pages";
 import type { Page, RequirementState, UUID } from "../../api/types";
 import type { BadgeTone } from "../../components/Badge";
 import type { DrillScope } from "../dashboard/drilldown";
@@ -213,6 +214,15 @@ export function useChangeRequests(projectId: string, filters: ChangeRequestFilte
         signal,
       }),
     placeholderData: keepPreviousData,
+  });
+}
+
+/** Every open request, for a list to choose from. */
+export function useOpenChangeRequests(projectId: string) {
+  return useQuery({
+    queryKey: ["change-requests", projectId, "all-open"],
+    queryFn: ({ signal }) =>
+      fetchAllPages<ChangeRequest>(`/projects/${projectId}/change-requests`, { status: "open" }, signal),
   });
 }
 

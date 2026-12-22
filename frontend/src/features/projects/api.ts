@@ -4,6 +4,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "../../api/client";
+import { fetchAllPages } from "../../api/pages";
 import type {
   DocumentRead,
   ImportMode,
@@ -23,8 +24,7 @@ export function useProjects(workspaceId: string | undefined) {
   return useQuery({
     queryKey: ["projects", workspaceId],
     enabled: Boolean(workspaceId),
-    queryFn: () =>
-      apiFetch<Page<Project>>(`/workspaces/${workspaceId}/projects`, { query: { limit: 100 } }),
+    queryFn: ({ signal }) => fetchAllPages<Project>(`/workspaces/${workspaceId}/projects`, {}, signal),
   });
 }
 
@@ -47,10 +47,7 @@ export function useDocuments(projectId: string | undefined) {
     enabled: Boolean(projectId),
     queryFn: async ({ queryKey, signal }) => {
       const previous = queryClient.getQueryData<Page<DocumentRead>>(queryKey);
-      const page = await apiFetch<Page<DocumentRead>>(`/projects/${projectId}/documents`, {
-        query: { limit: 50 },
-        signal,
-      });
+      const page = await fetchAllPages<DocumentRead>(`/projects/${projectId}/documents`, {}, signal);
       // US-03: polling may be the only completion signal when realtime is off.
       if (previous) {
         const completed = new Set(previous.items.filter((d) => d.status === "done").map((d) => d.document_id));

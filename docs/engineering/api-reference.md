@@ -356,8 +356,8 @@ When the similarity model is missing, routes that need it (`…/requirements/sim
 
 Lists the project's requirements; within a document in source order. Query: `q` (case-insensitive search over
 text and printed ID, max 200 chars), `state` (Proposed, Under_Review, Approved, Rejected, Implemented,
-Deprecated), `origin` (document, post, change_request), `owner` (user id), `document_id`, `limit` (1–200,
-default 50), `offset`. Response: `{ "items": [...], "total", "limit", "offset" }`, each item:
+Deprecated), `origin` (document, post, change_request), `owner` (user id), `document_id`, `sort` (`source`, the
+default, or `match`: with `q`, the closest printed ID first, for pickers), `limit` (1–200, default 50), `offset`. Response: `{ "items": [...], "total", "limit", "offset" }`, each item:
 
 ```
 { "requirement_id", "project_id", "document_id",

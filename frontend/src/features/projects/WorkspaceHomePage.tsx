@@ -1,14 +1,21 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Badge } from "../../components/Badge";
 import { useWorkspaceDashboard, type WorkspaceRow } from "../dashboard/api";
 import { useProjects, useWorkspaces } from "./api";
+
+const FILTER_FROM = 10;
 
 /** A workspace's projects. "New project" and the setup wizard come from features/setup. */
 export function WorkspaceHomePage({ actions }: { actions?: ReactNode }) {
   const { workspaceId = "" } = useParams();
   const workspaces = useWorkspaces();
   const projects = useProjects(workspaceId);
+  const [find, setFind] = useState("");
+  const needle = find.trim().toLowerCase();
+  const matches = (projects.data?.items ?? []).filter((project) =>
+    `${project.name} ${project.description ?? ""}`.toLowerCase().includes(needle),
+  );
   const workspace = workspaces.data?.find((item) => item.id === workspaceId);
   const count = projects.data?.total;
   // Headline numbers per project; the list still works (without them) if this fails.
@@ -33,9 +40,24 @@ export function WorkspaceHomePage({ actions }: { actions?: ReactNode }) {
           <p className="muted">Projects you create or are added to appear here.</p>
         </div>
       )}
-      {projects.data && projects.data.items.length > 0 && (
+      {projects.data && projects.data.items.length > FILTER_FROM && (
+        <p className="search">
+          <input
+            className="input"
+            type="search"
+            aria-label="Find a project"
+            placeholder="Find a project…"
+            value={find}
+            onChange={(event) => setFind(event.target.value)}
+          />
+        </p>
+      )}
+      {projects.data && projects.data.items.length > 0 && matches.length === 0 && (
+        <p className="muted">No project matches “{find.trim()}”.</p>
+      )}
+      {matches.length > 0 && (
         <ul className="project-list">
-          {projects.data.items.map((project) => (
+          {matches.map((project) => (
             <li key={project.id} className="project-row">
               <span className="project-glyph" aria-hidden="true">
                 {project.name.trim().charAt(0).toUpperCase()}

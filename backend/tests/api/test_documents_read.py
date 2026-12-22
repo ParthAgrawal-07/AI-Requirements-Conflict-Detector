@@ -521,6 +521,26 @@ class TestListRequirements:
         ).json()
         assert response["total"] == expected
 
+    def test_a_picker_gets_the_closest_printed_id_first(
+        self,
+        api: TestClient,
+        project: Project,
+        auth_headers: dict[str, str],
+        make_requirement: Callable[..., Requirement],
+    ) -> None:
+        written = [("REQ-50", "a"), ("REQ-15", "See REQ-5."), ("REQ-5", "b"), ("REQ-500", "c")]
+        written.append((None, "Replaces req-5 of the old contract."))
+        for position, (printed, body) in enumerate(written):
+            make_requirement(body, source_req_id=printed, order_index=position)
+
+        def ids(**params: str) -> list[str | None]:
+            page = api.get(requirements_url(project), params=params, headers=auth_headers).json()
+            return [item["source_req_id"] for item in page["items"]]
+
+        assert ids(q="req-5", sort="match") == ["REQ-5", "REQ-50", "REQ-500", "REQ-15", None]
+        assert ids(q="req-5") == ["REQ-50", "REQ-15", "REQ-5", "REQ-500", None]  # source order
+        assert ids(sort="match") == ids()  # nothing to match yet
+
     def test_search_without_matches_is_an_empty_page(
         self,
         api: TestClient,

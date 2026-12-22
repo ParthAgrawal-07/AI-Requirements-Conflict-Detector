@@ -8,7 +8,7 @@ import type { AuthoringPanelProps } from "../src/features/composer/AuthoringPane
 import { ChangeEditor } from "../src/features/changes/ChangeEditor";
 import { change } from "./change-fixtures";
 import { myPermissions, page, requirementDetail } from "./cov2-fixtures";
-import { mockApi, renderWithProviders, screen, waitFor, within } from "./test-utils";
+import { mockApi, pickMatch, renderWithProviders, screen, waitFor, within } from "./test-utils";
 
 vi.mock("../src/features/composer/AuthoringPanel", () => ({
   AuthoringPanel: ({ onUseWording }: AuthoringPanelProps) => (
@@ -49,12 +49,17 @@ function api(extra: Record<string, unknown> = {}) {
 }
 
 describe("ChangeEditor guards", () => {
-  it("offers the requirement picker when opened from the change requests list", () => {
-    mockApi({ "GET /api/v1/me/permissions": myPermissions(["rcr.open"]) });
-    renderWithProviders(<ChangeEditor />, at(""));
+  it("offers the requirement picker when opened from the change requests list", async () => {
+    const found = [{ requirement_id: "r1", source_req_id: "REQ-5000", body: "Sessions end after 30 minutes." }];
+    const { calls } = api({ "GET /api/v1/projects/p1/requirements": { items: found, total: 1 } });
+    const { user } = renderWithProviders(<ChangeEditor />, at(""));
     expect(screen.getByRole("heading", { name: "New change request" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Search requirements")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    await pickMatch(user, screen.getByLabelText("Requirement"), /REQ-5000/, "req-5000");
+    expect(screen.getByLabelText("Requirement")).toHaveValue("REQ-5000 — Sessions end after 30 minutes.");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByRole("form", { name: /Propose a change to/ })).toBeInTheDocument();
+    expect(calls.some((c) => c.path.includes("/requirements?") && c.path.includes("limit=20"))).toBe(true);
   });
 
   it("says when the requirement could not be loaded", async () => {

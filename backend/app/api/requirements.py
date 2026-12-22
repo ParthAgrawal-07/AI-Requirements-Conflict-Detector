@@ -21,7 +21,7 @@
 
 import uuid
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel
@@ -72,6 +72,10 @@ def list_requirements(
     ] = None,
     origin: Annotated[RequirementOrigin | None, Query(description="Filter by origin")] = None,
     document_id: Annotated[uuid.UUID | None, Query(description="Only this document's")] = None,
+    sort: Annotated[
+        Literal["source", "match"],
+        Query(description="`source` order, or with `q` the closest printed ID first (`match`)"),
+    ] = "source",
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> Page[RequirementRead]:
@@ -82,6 +86,7 @@ def list_requirements(
         origin=origin,
         match=match,
         document_id=document_id,
+        best_match_first=sort == "match",
         limit=limit,
         offset=offset,
     )
