@@ -223,7 +223,7 @@ describe("ReviewActions", () => {
 
     const into = within(review()).getByRole("combobox", { name: "Merge into" });
     expect(within(into).getAllByRole("option")).toHaveLength(2);
-    expect(within(into).getByRole("option", { name: "— ↔ REQ-002 · 86%" })).toBeInTheDocument();
+    expect(within(into).getByRole("option", { name: "— ↔ REQ-002 · AI score 86%" })).toBeInTheDocument();
     await user.selectOptions(into, "f2");
     await user.click(within(review()).getByRole("button", { name: "Merge" }));
     expect(await screen.findByText("Finding merged")).toBeInTheDocument();
@@ -378,7 +378,7 @@ describe("SuggestionPanel", () => {
     const panel = await screen.findByRole("region", { name: "Suggested solutions" });
     expect(within(panel).getByText("Regenerated with: “keep it short”")).toBeInTheDocument();
     expect(within(panel).getByText("[TBD — confirm]", { selector: "mark" })).toBeInTheDocument();
-    expect(within(panel).getByText(/records a link · 60%/)).toBeInTheDocument();
+    expect(within(panel).getByText(/records a link · AI score 60%/)).toBeInTheDocument();
     expect(within(panel).getByText(/Riya ✓/)).toBeInTheDocument();
     expect(within(panel).getByText("To fill in before a change can open: the timeout.")).toBeInTheDocument();
     expect(within(panel).getByText("Your response: rejected meaning.")).toBeInTheDocument();

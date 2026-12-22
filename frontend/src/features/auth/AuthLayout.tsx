@@ -65,7 +65,6 @@ function AnalysisDemo() {
       <div className="pair-link">
         <span className="pair-verdict">
           <Badge tone="conflict">Conflicting</Badge>
-          <span className="confidence-text">92% confidence</span>
           <Badge tone="ai">AI analysis</Badge>
         </span>
       </div>

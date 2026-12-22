@@ -472,7 +472,7 @@ describe("AuthoringPanel (US-51)", () => {
     expect(await screen.findByText("Some comparisons could not be completed.")).toBeInTheDocument();
     expect(screen.getByText("✕ Likely conflicting")).toBeInTheDocument();
     expect(screen.getByText("! Likely ambiguous")).toBeInTheDocument();
-    expect(screen.getByText(/in the wording · 40% \(low confidence\)/)).toBeInTheDocument();
+    expect(screen.getByText(/in the wording · AI score 40% \(low confidence\)/)).toBeInTheDocument();
     expect(screen.getByRole("img", { name: /1 requirement it may affect/ })).toBeInTheDocument();
 
     answer({ error: { code: "x", message: "Pre-flight is off" } }, 403);

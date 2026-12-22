@@ -1,0 +1,825 @@
+{
+ "findings": 96,
+ "right": 72,
+ "mean_score_right": 0.957,
+ "mean_score_wrong": 0.929,
+ "scores_of_0.90_or_more": 90,
+ "score_separates_right_from_wrong_auc": 0.787,
+ "heldout": {
+  "findings": 36,
+  "right": 23,
+  "model_score": {
+   "mean": 0.953,
+   "brier": 0.322,
+   "calibration_error": 0.314
+  },
+  "one_share_right_fitted_on_dev": {
+   "brier": 0.259,
+   "calibration_error": 0.168
+  },
+  "share_right_per_category_fitted_on_dev": {
+   "mean": 0.746,
+   "brier": 0.222,
+   "calibration_error": 0.124,
+   "chance": {
+    "Conflicting": 0.75,
+    "Duplicate": 0.923,
+    "Dependent": 0.545,
+    "Ambiguous": 0.846,
+    "Incomplete": 0.769
+   }
+  }
+ },
+ "by_category": {
+  "Conflicting": {
+   "dev": "14/18",
+   "heldout": "10/14"
+  },
+  "Duplicate": {
+   "dev": "11/11",
+   "heldout": "4/4"
+  },
+  "Dependent": {
+   "dev": "5/9",
+   "heldout": "3/7"
+  },
+  "Ambiguous": {
+   "dev": "10/11",
+   "heldout": "4/5"
+  },
+  "Incomplete": {
+   "dev": "9/11",
+   "heldout": "2/6"
+  }
+ },
+ "outcomes": [
+  {
+   "subject": "P-01/REQ-032",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Conflicting",
+   "score": 0.97,
+   "right": true
+  },
+  {
+   "subject": "P-02/P-18",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Dependent",
+   "score": 0.95,
+   "right": false
+  },
+  {
+   "subject": "P-02/P-31",
+   "split": "heldout",
+   "prompt": "group-v3",
+   "category": "Conflicting",
+   "score": 0.96,
+   "right": true
+  },
+  {
+   "subject": "P-02/REQ-034",
+   "split": "heldout",
+   "prompt": "group-v3",
+   "category": "Conflicting",
+   "score": 0.96,
+   "right": true
+  },
+  {
+   "subject": "P-02/REQ-035",
+   "split": "heldout",
+   "prompt": "group-v3",
+   "category": "Conflicting",
+   "score": 0.95,
+   "right": true
+  },
+  {
+   "subject": "P-03/REQ-021",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Conflicting",
+   "score": 0.98,
+   "right": true
+  },
+  {
+   "subject": "P-03/REQ-023",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Conflicting",
+   "score": 0.97,
+   "right": true
+  },
+  {
+   "subject": "P-04/P-28",
+   "split": "heldout",
+   "prompt": "group-v3",
+   "category": "Conflicting",
+   "score": 0.88,
+   "right": false
+  },
+  {
+   "subject": "P-04/REQ-026",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Conflicting",
+   "score": 0.92,
+   "right": true
+  },
+  {
+   "subject": "P-05/REQ-059",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Conflicting",
+   "score": 0.98,
+   "right": true
+  },
+  {
+   "subject": "P-06/P-14",
+   "split": "heldout",
+   "prompt": "group-v3",
+   "category": "Conflicting",
+   "score": 0.96,
+   "right": false
+  },
+  {
+   "subject": "P-06/REQ-048",
+   "split": "heldout",
+   "prompt": "group-v3",
+   "category": "Conflicting",
+   "score": 0.96,
+   "right": true
+  },
+  {
+   "subject": "P-06/REQ-049",
+   "split": "heldout",
+   "prompt": "group-v3",
+   "category": "Conflicting",
+   "score": 0.98,
+   "right": true
+  },
+  {
+   "subject": "P-07/REQ-036",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Conflicting",
+   "score": 0.96,
+   "right": true
+  },
+  {
+   "subject": "P-07/REQ-037",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Conflicting",
+   "score": 0.96,
+   "right": true
+  },
+  {
+   "subject": "P-08/REQ-027",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Conflicting",
+   "score": 0.97,
+   "right": true
+  },
+  {
+   "subject": "P-09/REQ-010",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Duplicate",
+   "score": 0.96,
+   "right": true
+  },
+  {
+   "subject": "P-09/REQ-014",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Duplicate",
+   "score": 0.96,
+   "right": true
+  },
+  {
+   "subject": "P-10/REQ-003",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Duplicate",
+   "score": 0.98,
+   "right": true
+  },
+  {
+   "subject": "P-10/REQ-031",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Duplicate",
+   "score": 0.98,
+   "right": true
+  },
+  {
+   "subject": "P-10/REQ-045",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Dependent",
+   "score": 0.87,
+   "right": false
+  },
+  {
+   "subject": "P-11/REQ-002",
+   "split": "heldout",
+   "prompt": "group-v3",
+   "category": "Duplicate",
+   "score": 0.97,
+   "right": true
+  },
+  {
+   "subject": "P-11/REQ-012",
+   "split": "heldout",
+   "prompt": "group-v3",
+   "category": "Conflicting",
+   "score": 0.96,
+   "right": true
+  },
+  {
+   "subject": "P-11/REQ-024",
+   "split": "heldout",
+   "prompt": "group-v3",
+   "category": "Conflicting",
+   "score": 0.96,
+   "right": false
+  },
+  {
+   "subject": "P-12/REQ-038",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Conflicting",
+   "score": 0.92,
+   "right": false
+  },
+  {
+   "subject": "P-12/REQ-042",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Duplicate",
+   "score": 0.96,
+   "right": true
+  },
+  {
+   "subject": "P-12/REQ-043",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Duplicate",
+   "score": 0.98,
+   "right": true
+  },
+  {
+   "subject": "P-13/REQ-024",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Conflicting",
+   "score": 0.97,
+   "right": true
+  },
+  {
+   "subject": "P-13/REQ-028",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Duplicate",
+   "score": 0.98,
+   "right": true
+  },
+  {
+   "subject": "P-14/REQ-048",
+   "split": "heldout",
+   "prompt": "group-v3",
+   "category": "Duplicate",
+   "score": 0.96,
+   "right": true
+  },
+  {
+   "subject": "P-14/REQ-049",
+   "split": "heldout",
+   "prompt": "group-v3",
+   "category": "Dependent",
+   "score": 0.93,
+   "right": true
+  },
+  {
+   "subject": "P-16/REQ-005",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Dependent",
+   "score": 0.95,
+   "right": true
+  },
+  {
+   "subject": "P-16/REQ-019",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Dependent",
+   "score": 0.94,
+   "right": true
+  },
+  {
+   "subject": "P-18/P-31",
+   "split": "heldout",
+   "prompt": "group-v3",
+   "category": "Dependent",
+   "score": 0.95,
+   "right": false
+  },
+  {
+   "subject": "P-18/REQ-034",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Dependent",
+   "score": 0.95,
+   "right": true
+  },
+  {
+   "subject": "P-18/REQ-035",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Conflicting",
+   "score": 0.94,
+   "right": false
+  },
+  {
+   "subject": "P-31/REQ-034",
+   "split": "heldout",
+   "prompt": "group-v3",
+   "category": "Conflicting",
+   "score": 0.98,
+   "right": true
+  },
+  {
+   "subject": "P-31/REQ-035",
+   "split": "heldout",
+   "prompt": "group-v3",
+   "category": "Conflicting",
+   "score": 0.97,
+   "right": true
+  },
+  {
+   "subject": "REQ-002/REQ-012",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Conflicting",
+   "score": 0.95,
+   "right": true
+  },
+  {
+   "subject": "REQ-002/REQ-024",
+   "split": "heldout",
+   "prompt": "group-v3",
+   "category": "Conflicting",
+   "score": 0.95,
+   "right": false
+  },
+  {
+   "subject": "REQ-002/REQ-028",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Conflicting",
+   "score": 0.94,
+   "right": false
+  },
+  {
+   "subject": "REQ-003/REQ-031",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Duplicate",
+   "score": 0.97,
+   "right": true
+  },
+  {
+   "subject": "REQ-003/REQ-044",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Dependent",
+   "score": 0.88,
+   "right": false
+  },
+  {
+   "subject": "REQ-003/REQ-045",
+   "split": "heldout",
+   "prompt": "group-v3",
+   "category": "Dependent",
+   "score": 0.95,
+   "right": false
+  },
+  {
+   "subject": "REQ-004/REQ-032",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Conflicting",
+   "score": 0.92,
+   "right": true
+  },
+  {
+   "subject": "REQ-005/REQ-019",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Duplicate",
+   "score": 0.95,
+   "right": true
+  },
+  {
+   "subject": "REQ-010/REQ-014",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Duplicate",
+   "score": 0.96,
+   "right": true
+  },
+  {
+   "subject": "REQ-013/REQ-017",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Dependent",
+   "score": 0.96,
+   "right": true
+  },
+  {
+   "subject": "REQ-020/REQ-032",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Conflicting",
+   "score": 0.96,
+   "right": true
+  },
+  {
+   "subject": "REQ-021/REQ-023",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Conflicting",
+   "score": 0.96,
+   "right": true
+  },
+  {
+   "subject": "REQ-024/REQ-028",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Conflicting",
+   "score": 0.95,
+   "right": true
+  },
+  {
+   "subject": "REQ-031/REQ-044",
+   "split": "heldout",
+   "prompt": "group-v3",
+   "category": "Dependent",
+   "score": 0.96,
+   "right": false
+  },
+  {
+   "subject": "REQ-031/REQ-045",
+   "split": "heldout",
+   "prompt": "group-v3",
+   "category": "Dependent",
+   "score": 0.95,
+   "right": false
+  },
+  {
+   "subject": "REQ-034/REQ-035",
+   "split": "heldout",
+   "prompt": "group-v3",
+   "category": "Conflicting",
+   "score": 0.96,
+   "right": true
+  },
+  {
+   "subject": "REQ-038/REQ-039",
+   "split": "heldout",
+   "prompt": "group-v3",
+   "category": "Conflicting",
+   "score": 0.95,
+   "right": true
+  },
+  {
+   "subject": "REQ-038/REQ-043",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Conflicting",
+   "score": 0.8,
+   "right": false
+  },
+  {
+   "subject": "REQ-040/REQ-041",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Duplicate",
+   "score": 0.97,
+   "right": true
+  },
+  {
+   "subject": "REQ-040/REQ-050",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Dependent",
+   "score": 0.93,
+   "right": true
+  },
+  {
+   "subject": "REQ-041/REQ-050",
+   "split": "dev",
+   "prompt": "group-v3",
+   "category": "Dependent",
+   "score": 0.92,
+   "right": false
+  },
+  {
+   "subject": "REQ-042/REQ-043",
+   "split": "heldout",
+   "prompt": "group-v3",
+   "category": "Duplicate",
+   "score": 0.98,
+   "right": true
+  },
+  {
+   "subject": "REQ-044/REQ-045",
+   "split": "heldout",
+   "prompt": "group-v3",
+   "category": "Duplicate",
+   "score": 0.96,
+   "right": true
+  },
+  {
+   "subject": "REQ-046/REQ-047",
+   "split": "heldout",
+   "prompt": "group-v3",
+   "category": "Dependent",
+   "score": 0.92,
+   "right": true
+  },
+  {
+   "subject": "REQ-048/REQ-049",
+   "split": "heldout",
+   "prompt": "group-v3",
+   "category": "Dependent",
+   "score": 0.96,
+   "right": true
+  },
+  {
+   "subject": "REQ-019",
+   "split": "heldout",
+   "prompt": "v3",
+   "category": "Incomplete",
+   "score": 0.95,
+   "right": false
+  },
+  {
+   "subject": "REQ-022",
+   "split": "dev",
+   "prompt": "v3",
+   "category": "Incomplete",
+   "score": 0.93,
+   "right": true
+  },
+  {
+   "subject": "REQ-037",
+   "split": "heldout",
+   "prompt": "v3",
+   "category": "Ambiguous",
+   "score": 0.96,
+   "right": false
+  },
+  {
+   "subject": "REQ-041",
+   "split": "heldout",
+   "prompt": "v3",
+   "category": "Incomplete",
+   "score": 0.96,
+   "right": false
+  },
+  {
+   "subject": "REQ-057",
+   "split": "dev",
+   "prompt": "v3",
+   "category": "Incomplete",
+   "score": 0.85,
+   "right": true
+  },
+  {
+   "subject": "REQ-038",
+   "split": "heldout",
+   "prompt": "v3",
+   "category": "Incomplete",
+   "score": 0.88,
+   "right": false
+  },
+  {
+   "subject": "REQ-042",
+   "split": "heldout",
+   "prompt": "v3",
+   "category": "Incomplete",
+   "score": 0.94,
+   "right": false
+  },
+  {
+   "subject": "REQ-043",
+   "split": "dev",
+   "prompt": "v3",
+   "category": "Incomplete",
+   "score": 0.93,
+   "right": false
+  },
+  {
+   "subject": "REQ-011",
+   "split": "dev",
+   "prompt": "v3",
+   "category": "Incomplete",
+   "score": 0.96,
+   "right": true
+  },
+  {
+   "subject": "REQ-052",
+   "split": "dev",
+   "prompt": "v3",
+   "category": "Ambiguous",
+   "score": 0.96,
+   "right": true
+  },
+  {
+   "subject": "REQ-056",
+   "split": "heldout",
+   "prompt": "v3",
+   "category": "Incomplete",
+   "score": 0.94,
+   "right": true
+  },
+  {
+   "subject": "REQ-008",
+   "split": "dev",
+   "prompt": "v3",
+   "category": "Ambiguous",
+   "score": 0.94,
+   "right": false
+  },
+  {
+   "subject": "REQ-030",
+   "split": "dev",
+   "prompt": "v3",
+   "category": "Incomplete",
+   "score": 0.93,
+   "right": true
+  },
+  {
+   "subject": "REQ-055",
+   "split": "heldout",
+   "prompt": "v3",
+   "category": "Ambiguous",
+   "score": 0.97,
+   "right": true
+  },
+  {
+   "subject": "REQ-007",
+   "split": "dev",
+   "prompt": "v3",
+   "category": "Ambiguous",
+   "score": 0.96,
+   "right": true
+  },
+  {
+   "subject": "REQ-015",
+   "split": "dev",
+   "prompt": "v3",
+   "category": "Ambiguous",
+   "score": 0.98,
+   "right": true
+  },
+  {
+   "subject": "REQ-018",
+   "split": "dev",
+   "prompt": "v3",
+   "category": "Incomplete",
+   "score": 0.95,
+   "right": true
+  },
+  {
+   "subject": "REQ-029",
+   "split": "dev",
+   "prompt": "v3",
+   "category": "Ambiguous",
+   "score": 0.97,
+   "right": true
+  },
+  {
+   "subject": "REQ-051",
+   "split": "dev",
+   "prompt": "v3",
+   "category": "Ambiguous",
+   "score": 0.96,
+   "right": true
+  },
+  {
+   "subject": "REQ-053",
+   "split": "dev",
+   "prompt": "v3",
+   "category": "Ambiguous",
+   "score": 0.95,
+   "right": true
+  },
+  {
+   "subject": "REQ-054",
+   "split": "heldout",
+   "prompt": "v3",
+   "category": "Ambiguous",
+   "score": 0.96,
+   "right": true
+  },
+  {
+   "subject": "P-12",
+   "split": "dev",
+   "prompt": "v3",
+   "category": "Incomplete",
+   "score": 0.95,
+   "right": false
+  },
+  {
+   "subject": "P-20",
+   "split": "dev",
+   "prompt": "v3",
+   "category": "Ambiguous",
+   "score": 0.96,
+   "right": true
+  },
+  {
+   "subject": "P-21",
+   "split": "dev",
+   "prompt": "v3",
+   "category": "Ambiguous",
+   "score": 0.96,
+   "right": true
+  },
+  {
+   "subject": "P-22",
+   "split": "heldout",
+   "prompt": "v3",
+   "category": "Ambiguous",
+   "score": 0.96,
+   "right": true
+  },
+  {
+   "subject": "P-23",
+   "split": "dev",
+   "prompt": "v3",
+   "category": "Ambiguous",
+   "score": 0.96,
+   "right": true
+  },
+  {
+   "subject": "P-24",
+   "split": "dev",
+   "prompt": "v3",
+   "category": "Ambiguous",
+   "score": 0.96,
+   "right": true
+  },
+  {
+   "subject": "P-25",
+   "split": "heldout",
+   "prompt": "v3",
+   "category": "Ambiguous",
+   "score": 0.97,
+   "right": true
+  },
+  {
+   "subject": "P-26",
+   "split": "dev",
+   "prompt": "v3",
+   "category": "Incomplete",
+   "score": 0.96,
+   "right": true
+  },
+  {
+   "subject": "P-27",
+   "split": "dev",
+   "prompt": "v3",
+   "category": "Incomplete",
+   "score": 0.93,
+   "right": true
+  },
+  {
+   "subject": "P-28",
+   "split": "heldout",
+   "prompt": "v3",
+   "category": "Incomplete",
+   "score": 0.95,
+   "right": true
+  },
+  {
+   "subject": "P-29",
+   "split": "dev",
+   "prompt": "v3",
+   "category": "Incomplete",
+   "score": 0.93,
+   "right": true
+  },
+  {
+   "subject": "P-30",
+   "split": "dev",
+   "prompt": "v3",
+   "category": "Incomplete",
+   "score": 0.95,
+   "right": true
+  }
+ ]
+}
