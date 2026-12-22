@@ -5,7 +5,7 @@ project (ADR-14); every query filters by ``project_id`` as well as being reached
 ``require_permission`` (FR-38): a document in another project or workspace is indistinguishable
 from one that doesn't exist. Requirement listing (US-04) lives here too.
 
-Upload ordering, chosen so a failure at any step leaves nothing behind:
+Upload ordering, with cleanup until handoff to the worker:
 
 1. stage the stream to a temp file (size-limited, hashed)      → discard on failure
 2. validate the content                                         → discard on failure
@@ -14,6 +14,7 @@ Upload ordering, chosen so a failure at any step leaves nothing behind:
 5. commit                                                       → delete file on failure
 6. enqueue the processing task *after* the commit, so the worker can never look for a row
    that isn't visible yet                                       → delete row + file on failure
+7. record dispatch metadata; the worker now owns the job, even if this write fails
 """
 
 import logging
@@ -79,18 +80,19 @@ def create_document_from_upload(
     Setup — the initial SRS is uploaded then; only *analysis* is gated (ContextGate).
 
     Raises ``BadRequestError`` (400), ``PayloadTooLargeError`` (413) or
-    ``ServiceUnavailableError`` (503); on any error nothing is stored.
+    ``ServiceUnavailableError`` (503) before handoff. A later database error leaves the
+    document in place for the worker.
     """
     safe_name = sanitize_filename(filename)
 
     staged = _stage(storage, source, max_upload_size_mb)
     try:
         detected_format = validate_upload(staged.path, safe_name)
+        duplicate_of = find_duplicate(db, project.workspace_id, project.id, staged.sha256)
     except BaseException:
         storage.discard(staged)
         raise
 
-    duplicate_of = find_duplicate(db, project.workspace_id, project.id, staged.sha256)
     document = Document(
         workspace_id=project.workspace_id,
         project_id=project.id,
@@ -121,6 +123,22 @@ def create_document_from_upload(
 
     try:
         document.task_id = dispatch_processing(document.id)
+    except Exception as exc:
+        # The queue (Redis) is unreachable. Uploading is all-or-nothing: remove what we just
+        # committed so the client can simply retry, rather than leaving an orphan that
+        # nothing will ever process.
+        logger.exception("Could not queue document %s for processing", document.id)
+        db.rollback()
+        db.delete(document)
+        db.commit()
+        storage.delete(key)
+        raise ServiceUnavailableError(
+            "The processing queue is temporarily unavailable. Please try again in a moment.",
+            code="queue_unavailable",
+        ) from exc
+
+    # Never compensate a successful dispatch by deleting the worker's input.
+    try:
         # Audited only once the upload is certain to stand; identifiers only (CR-04).
         db.add(
             AuditLog(
@@ -135,19 +153,9 @@ def create_document_from_upload(
             )
         )
         db.commit()
-    except Exception as exc:
-        # The queue (Redis) is unreachable. Uploading is all-or-nothing: remove what we just
-        # committed so the client can simply retry, rather than leaving an orphan that
-        # nothing will ever process.
-        logger.exception("Could not queue document %s for processing", document.id)
+    except Exception:
         db.rollback()
-        db.delete(document)
-        db.commit()
-        storage.delete(key)
-        raise ServiceUnavailableError(
-            "The processing queue is temporarily unavailable. Please try again in a moment.",
-            code="queue_unavailable",
-        ) from exc
+        raise
 
     return document, duplicate_of
 

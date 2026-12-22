@@ -2,6 +2,7 @@
 
 import uuid
 from collections.abc import Callable, Iterator
+from io import BytesIO
 
 import pytest
 from fastapi.testclient import TestClient
@@ -332,6 +333,48 @@ class TestSizeLimit:
 
 
 class TestAtomicity:
+    @pytest.mark.parametrize("after_dispatch", [False, True])
+    def test_database_failure_cleans_staging_but_preserves_dispatched_work(
+        self,
+        user: User,
+        project: Project,
+        db_session: Session,
+        storage: LocalFileStorage,
+        monkeypatch: pytest.MonkeyPatch,
+        dispatched: list[uuid.UUID],
+        after_dispatch: bool,
+    ) -> None:
+        def fail(*args: object) -> None:
+            raise RuntimeError("database unavailable")
+
+        if after_dispatch:
+            commit = db_session.commit
+
+            def commit_before_dispatch() -> None:
+                if dispatched:
+                    monkeypatch.setattr(db_session, "commit", commit)
+                    fail()
+                commit()
+
+            monkeypatch.setattr(db_session, "commit", commit_before_dispatch)
+        else:
+            monkeypatch.setattr(document_service, "find_duplicate", fail)
+
+        with pytest.raises(RuntimeError, match="database unavailable"):
+            document_service.create_document_from_upload(
+                db_session,
+                user=user,
+                project=project,
+                filename="a.pdf",
+                source=BytesIO(make_pdf()),
+                storage=storage,
+                max_upload_size_mb=25,
+            )
+
+        assert len(dispatched) == int(after_dispatch)
+        assert document_count(db_session) == int(after_dispatch)
+        assert len(stored_files(storage)) == int(after_dispatch)
+
     def test_queue_outage_returns_503_and_leaves_no_orphan(
         self,
         api: TestClient,
