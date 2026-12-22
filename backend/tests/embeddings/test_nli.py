@@ -57,7 +57,7 @@ class FakeCrossEncoder:
 def fake_encoder(monkeypatch: pytest.MonkeyPatch) -> list[FakeCrossEncoder]:
     made: list[FakeCrossEncoder] = []
 
-    def build(name: str, device: str) -> FakeCrossEncoder:
+    def build(name: str, device: str, **_: object) -> FakeCrossEncoder:
         made.append(FakeCrossEncoder(name, device))
         return made[-1]
 
@@ -157,7 +157,7 @@ def test_the_scorer_reads_both_directions_once_and_loads_the_model_once(
 
 
 def test_a_model_that_is_not_three_way_nli_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
-    def build(name: str, device: str) -> FakeCrossEncoder:
+    def build(name: str, device: str, **_: object) -> FakeCrossEncoder:
         return FakeCrossEncoder(name, device, labels={0: "LABEL_0", 1: "LABEL_1"})
 
     monkeypatch.setitem(

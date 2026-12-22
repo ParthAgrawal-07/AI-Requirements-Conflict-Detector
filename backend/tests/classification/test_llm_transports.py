@@ -25,6 +25,7 @@ from app.classification.llm_client import (
     LLMClient,
     LLMError,
     LLMOutputError,
+    LLMRateLimitedError,
     LLMRefusedError,
     LLMUnavailableError,
     get_llm_client,
@@ -120,8 +121,8 @@ class TestGeminiTransport:
     @pytest.mark.parametrize(
         ("error", "expected"),
         [
-            (GenaiClientError("Too Many Requests", code=429), LLMUnavailableError),
-            (GenaiClientError("RESOURCE_EXHAUSTED quota"), LLMUnavailableError),
+            (GenaiClientError("Too Many Requests", code=429), LLMRateLimitedError),
+            (GenaiClientError("RESOURCE_EXHAUSTED quota"), LLMRateLimitedError),
             (GenaiClientError("400 invalid argument"), LLMError),
             (GenaiServerError("503"), LLMUnavailableError),
             (ConnectionError("reset"), LLMUnavailableError),
@@ -224,7 +225,7 @@ class TestGroqTransport:
             ("PermissionDeniedError", LLMError),
             ("NotFoundError", LLMError),
             ("BadRequestError", LLMError),
-            ("RateLimitError", LLMUnavailableError),
+            ("RateLimitError", LLMRateLimitedError),
             ("APIStatusError", LLMUnavailableError),
             ("APIConnectionError", LLMUnavailableError),
             ("APITimeoutError", LLMUnavailableError),

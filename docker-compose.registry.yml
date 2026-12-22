@@ -16,6 +16,9 @@ services:
   worker:
     image: ${BACKEND_IMAGE}
     build: !reset null
+  models:
+    image: ${BACKEND_IMAGE}
+    build: !reset null
   beat:
     image: ${BACKEND_IMAGE}
     build: !reset null

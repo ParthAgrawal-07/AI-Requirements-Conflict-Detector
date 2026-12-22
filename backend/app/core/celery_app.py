@@ -9,8 +9,11 @@ Each pipeline role adds its tasks in a ``tasks.py`` inside its own package
 automatically, so nothing here needs editing when a role ships its first task.
 """
 
+import time
+from typing import Any
+
 from celery import Celery
-from celery.signals import setup_logging
+from celery.signals import heartbeat_sent, setup_logging, worker_ready, worker_shutdown
 
 from app.core.config import get_settings
 from app.core.logging import configure_logging
@@ -79,3 +82,53 @@ celery_app.autodiscover_tasks(
 def _configure_worker_logging(**_: object) -> None:
     # Connecting to this signal stops Celery installing its own logging config.
     configure_logging(get_settings())
+
+
+# ── Worker status (ADR-40) ───────────────────────────────────────────────────
+_last_beat = float("-inf")
+
+
+@worker_ready.connect
+def _worker_started(sender: Any = None, **_: object) -> None:
+    """Say at once whether this worker can embed: the model's files are there, or they are not."""
+    from app.embeddings.artifacts import is_present
+    from app.embeddings.model import MODEL_NAME, MODEL_VERSION
+    from app.services.system_status import Component, State, report
+
+    if is_present(MODEL_NAME):
+        report(Component.EMBEDDINGS, State.OPERATIONAL, MODEL_VERSION)
+    elif settings.models_offline:
+        report(Component.EMBEDDINGS, State.UNAVAILABLE, "The model is not installed.")
+    else:  # also replaces what an earlier release reported
+        report(Component.EMBEDDINGS, State.UNKNOWN, "The model is downloaded on first use.")
+    _beat(sender)
+
+
+@heartbeat_sent.connect
+def _worker_heartbeat(sender: Any = None, **_: object) -> None:
+    """Celery sends this every two seconds from the worker's main process, also while every child
+    is busy with a long analysis, so a busy worker is never taken for a dead one."""
+    from app.services.system_status import WORKER_BEAT
+
+    global _last_beat
+    now = time.monotonic()
+    if now - _last_beat >= WORKER_BEAT:
+        _last_beat = now
+        _beat(getattr(sender, "eventer", None))
+
+
+@worker_shutdown.connect
+def _worker_stopped(sender: Any = None, **_: object) -> None:
+    from app.services.system_status import forget_worker
+
+    forget_worker(_hostname(sender))
+
+
+def _hostname(sender: Any) -> str:
+    return str(getattr(sender, "hostname", None) or "worker")
+
+
+def _beat(sender: Any) -> None:
+    from app.services.system_status import heartbeat
+
+    heartbeat(_hostname(sender), sorted(celery_app.amqp.queues.consume_from))

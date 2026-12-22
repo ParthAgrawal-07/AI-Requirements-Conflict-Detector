@@ -1663,3 +1663,8 @@ a.stat-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
     scroll-behavior: auto !important;
   }
 }
+
+/* System status and failed jobs (project settings): name, state, one sentence. */
+.status-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.status-list li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.status-list li > strong { min-width: 200px; }

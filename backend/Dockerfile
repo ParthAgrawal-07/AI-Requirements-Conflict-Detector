@@ -41,11 +41,24 @@ RUN pip install -r requirements-torch.txt \
     && pip check
 
 
+# The embedding model is part of the image (ADR-40): the pinned revision, downloaded once here and
+# proven to work offline, so no customer request waits for a download and an outage of the model hub
+# cannot stop a release. Only the few files the installer imports are copied, so this layer is
+# rebuilt when they or the packages change, not on every commit.
+FROM builder AS models
+
+COPY app/__init__.py app/
+COPY app/core/__init__.py app/core/config.py app/core/errors.py app/core/
+COPY app/embeddings/__init__.py app/embeddings/artifacts.py app/embeddings/
+RUN python -m app.embeddings.artifacts install /opt/models
+
+
 FROM python:3.11-slim AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PATH="/opt/venv/bin:${PATH}"
+    PATH="/opt/venv/bin:${PATH}" \
+    MODEL_DIR=/opt/models
 
 # libpq5: the runtime half of libpq-dev — psycopg2 needs it even with the prebuilt wheel.
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -55,12 +68,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && useradd --uid 1000 --gid app --shell /bin/bash --create-home app
 
 COPY --from=builder /opt/venv /opt/venv
+COPY --from=models /opt/models /opt/models
 
 WORKDIR /app
 COPY --chown=app:app . .
 
-# The model cache is created here, owned by app, so a named volume mounted on it starts out
-# writable (docker-compose.prod.yml keeps the downloaded models across deploys).
+# The cache for optional models (NLI_MODEL), created here and owned by app so that a named volume
+# mounted on it starts out writable (docker-compose.prod.yml keeps them across deploys).
 RUN mkdir -p /data/uploads /home/app/.cache && chown app:app /data/uploads /home/app/.cache
 VOLUME ["/data/uploads"]
 

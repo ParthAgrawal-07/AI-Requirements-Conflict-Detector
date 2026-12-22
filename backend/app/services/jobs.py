@@ -47,6 +47,7 @@ BACKOFF_FIRST = timedelta(seconds=30)
 BACKOFF_MAX = timedelta(minutes=15)
 # A job no worker even started for this long is given up, so nothing waits forever unseen.
 MAX_WAIT = timedelta(hours=24)
+MISSING_WAIT = timedelta(minutes=5)
 BATCH = 100
 
 LOST = "The worker stopped before finishing this job."
@@ -209,6 +210,21 @@ def retry(db: Session, attempt: Attempt | None, *, error: str) -> None:
     else:
         job.status, job.last_error = JobStatus.PENDING, error
         job.next_attempt_at = datetime.now(UTC) + backoff(job.attempts)
+    db.commit()
+
+
+def postpone(db: Session, attempt: Attempt | None, *, error: str) -> None:
+    """Something the work needs is missing (the AI model, ADR-40). Wait for it without using up
+    an attempt; :data:`MAX_WAIT` after the request the job gives up like any other."""
+    job = _current(db, attempt)
+    if job is None:
+        return
+    if datetime.now(UTC) - job.requested_at > MAX_WAIT:
+        _give_up(db, job, error)
+    else:
+        job.status, job.last_error = JobStatus.PENDING, error
+        job.attempts = max(0, job.attempts - 1)
+        job.next_attempt_at = datetime.now(UTC) + MISSING_WAIT
     db.commit()
 
 

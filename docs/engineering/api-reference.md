@@ -339,6 +339,15 @@ The project's background jobs (`task`, `subject_id`, `status` = `pending | sent 
 `last_error`), filtered with `?status=failed` for the ones that gave up, and starting one of those again (`202`;
 `409 job_not_failed` otherwise). Both need `project.manage`.
 
+### `GET /projects/{p}/system-status`  *(implemented — NFR-08, ADR-40)*
+
+What works right now: `{ "checked_at", "components": [{ "component", "state", "detail", "reported_at" }] }`, one entry each
+for `api`, `database`, `queue`, `document_extraction`, `embeddings`, `ai_classification` and `rule_based_analysis`.
+`state` = `operational | rate_limited | unavailable | not_configured | unknown`. Needs `project.manage`.
+
+When the similarity model is missing, routes that need it (`…/requirements/similar`, the composer's checks) answer
+`503 model_unavailable`; everything else keeps working and document analysis waits for the model.
+
 ### `GET /projects/{p}/requirements`  *(implemented — US-04)*
 
 Lists the project's requirements; within a document in source order. Query: `q` (case-insensitive search over
@@ -547,7 +556,7 @@ in [`docs/contracts/permissions.md`](../contracts/permissions.md). The WebSocket
 | findings | `POST` | `/api/v1/projects/{project_id}/concerns` | Raise a concern: a finding by a person, with an issue to discuss it |
 | findings | `GET` | `/api/v1/projects/{project_id}/findings` | The project's findings with confidence, explanation and the requirements involved |
 | health | `GET` | `/health` | Liveness |
-| health | `GET` | `/health/ready` | Readiness |
+| health | `GET` | `/health/ready` | Readiness: PostgreSQL and Redis; `?require=worker,embeddings` also checks those |
 | issues | `GET` | `/api/v1/issues/{issue_id}` | One issue |
 | issues | `PATCH` | `/api/v1/issues/{issue_id}` | Edit, label, assign, close or reopen an issue |
 | issues | `GET` | `/api/v1/issues/{issue_id}/comments` | An issue's comments, oldest first |

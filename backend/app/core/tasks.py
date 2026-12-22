@@ -116,6 +116,7 @@ def run_document_task(document_id: str) -> str | None:
     """Embed a processed document, then (once the project is active) find candidate pairs and fan
     out their classification. Returns the analysis run id, or ``None`` while in Setup."""
     from app.classification.llm_client import get_llm_client
+    from app.embeddings.artifacts import ModelUnavailableError
     from app.embeddings.model import get_embedder
     from app.embeddings.store import embed_document
     from app.services import jobs
@@ -127,6 +128,12 @@ def run_document_task(document_id: str) -> str | None:
         try:
             embed_document(db, subject, get_embedder())
             run = start_document_run(db, subject, llm_configured=get_llm_client() is not None)
+        except ModelUnavailableError:
+            if attempt is None:
+                raise
+            db.rollback()
+            jobs.postpone(db, attempt, error="Waiting for the similarity model.")
+            return None
         except Exception as exc:
             if attempt is None:
                 raise

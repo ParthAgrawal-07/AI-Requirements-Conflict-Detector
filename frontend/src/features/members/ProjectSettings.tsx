@@ -8,6 +8,7 @@ import { Tabs } from "../../components/Tabs";
 import { useToast } from "../../components/Toast";
 import { useProject } from "../projects/api";
 import { DecisionRulesTab } from "./DecisionRulesTab";
+import { SystemStatusTab } from "./SystemStatusTab";
 
 // API by Heet (US-06): GET /projects/{p}/thresholds/preview, POST /projects/{p}/reanalyse;
 // the values are saved with PATCH /projects/{p} (Parth). Key: ["threshold-preview", p, s, c].
@@ -161,7 +162,7 @@ export function ThresholdsTab({ projectId }: { projectId: string }) {
   );
 }
 
-/** Project settings (US-06, US-57): thresholds and decision rules. Managers only edit. */
+/** Project settings (US-06, US-57, NFR-08): thresholds, decision rules and system status. Managers only edit. */
 export function ProjectSettings({ tab: initial = "thresholds" }: { tab?: "thresholds" | "decision-rules" }) {
   const { workspaceId = "", projectId = "" } = useParams();
   const { can } = usePermissions({ projectId });
@@ -169,6 +170,7 @@ export function ProjectSettings({ tab: initial = "thresholds" }: { tab?: "thresh
   const tabs = [
     ...(can("project.manage") ? [{ id: "thresholds", label: "Thresholds" }] : []),
     { id: "decision-rules", label: "Decision rules" },
+    ...(can("project.manage") ? [{ id: "system-status", label: "System status" }] : []),
   ];
   const selected = tabs.some((item) => item.id === tab) ? tab : "decision-rules";
   return (
@@ -179,6 +181,7 @@ export function ProjectSettings({ tab: initial = "thresholds" }: { tab?: "thresh
       <Tabs label="Project settings" tabs={tabs} selected={selected} onSelect={setTab}>
         {selected === "thresholds" && <ThresholdsTab projectId={projectId} />}
         {selected === "decision-rules" && <DecisionRulesTab workspaceId={workspaceId} projectId={projectId} />}
+        {selected === "system-status" && <SystemStatusTab projectId={projectId} />}
       </Tabs>
     </div>
   );
