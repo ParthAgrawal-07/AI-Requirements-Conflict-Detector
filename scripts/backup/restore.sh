@@ -37,7 +37,7 @@ if [ "$sure" != 1 ]; then
 fi
 
 started="$(date +%s)"
-mapfile -t services < <(compose ps --services --status running)
+mapfile -t services < <(compose ps --services --status running | sed "/^$/d")
 if [ "${#services[@]}" -gt 0 ]; then compose stop "${services[@]}"; fi
 
 if [ "$copy" = 1 ]; then
