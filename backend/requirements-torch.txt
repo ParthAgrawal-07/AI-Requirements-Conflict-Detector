@@ -1,0 +1,5 @@
+# The CPU-only PyTorch build, installed before requirements.lock (Dockerfile, backend-ci.yml).
+# sentence-transformers needs torch; PyPI's Linux wheel would add ~3 GB of NVIDIA packages.
+# Upgrade it here, then run scripts/lock_requirements.sh.
+--index-url https://download.pytorch.org/whl/cpu
+torch==2.16.0

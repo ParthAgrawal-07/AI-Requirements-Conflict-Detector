@@ -1,0 +1,6 @@
+# Advisories scripts/audit_dependencies.py lets through, one per line:
+#
+#   <advisory id> <review by YYYY-MM-DD> <why it does not affect us, or what we wait for>
+#
+# An entry stops counting on its date, so nothing is ignored forever: renew it with a fresh reason
+# or upgrade the package. Keep this file short; upgrading is nearly always the better answer.
