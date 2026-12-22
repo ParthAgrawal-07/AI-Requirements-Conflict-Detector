@@ -172,8 +172,31 @@ def edges(
         if not include_dismissed:
             query = query.where(Finding.status != FindingStatus.DISMISSED)
     result: list[GraphEdge] = []
-    for row in db.execute(query):
-        edge = _edge(*row)
+    # SQLAlchemy types a ten-column select with a variadic tail. Unpack the exact shape.
+    for (
+        finding_id,
+        category,
+        status,
+        severity,
+        confidence,
+        source,
+        requirement_id,
+        direction,
+        a_id,
+        b_id,
+    ) in db.execute(query):
+        edge = _edge(
+            finding_id,
+            category,
+            status,
+            severity,
+            confidence,
+            source,
+            requirement_id,
+            direction,
+            a_id,
+            b_id,
+        )
         if edge is not None:
             result.append(edge)
     return result
