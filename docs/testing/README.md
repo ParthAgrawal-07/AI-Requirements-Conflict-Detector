@@ -104,7 +104,7 @@ cd backend && REQUIRE_DB=1 pytest --cov=app --cov-report=term-missing
 cd backend && REQUIRE_DB=1 pytest --cov=app --cov-branch --cov-report=term-missing
 
 # Frontend
-cd frontend && npm install && npx vitest run --coverage
+cd frontend && npm ci && npx vitest run --coverage
 
 # End-to-end (Compose stack up)
 cd e2e && npx playwright test
