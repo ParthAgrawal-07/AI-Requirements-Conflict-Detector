@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from app.core import tasks
 from app.core.errors import ConflictError
 from app.core.permissions import DefaultRole
+from app.embeddings.artifacts import ModelUnavailableError
 from app.models import (
     AuditAction,
     AuditLog,
@@ -418,3 +419,43 @@ def test_only_a_failed_document_is_put_back(
         document_service.retry_document(
             db_session, user=user, project=project, document=document, storage=LocalFileStorage("x")
         )
+
+
+class TestMissingModel:
+    """The similarity model is gone (ADR-40): the analysis waits for it and uses up no attempt."""
+
+    @pytest.fixture
+    def analysis(
+        self,
+        db_session: Session,
+        document: Document,
+        worker: None,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> Document:
+        def missing(*_: object) -> None:
+            raise ModelUnavailableError
+
+        monkeypatch.setattr("app.embeddings.store.embed_document", missing)
+        jobs.enqueue(
+            db_session,
+            task=jobs.RUN_DOCUMENT,
+            subject_id=document.id,
+            project_id=document.project_id,
+        )
+        db_session.commit()
+        return document
+
+    def test_waits_without_using_up_attempts(self, db_session: Session, analysis: Document) -> None:
+        for _ in range(jobs.MAX_ATTEMPTS + 1):
+            assert tasks.run_document_task(str(analysis.id)) is None
+            job = job_of(db_session, analysis, jobs.RUN_DOCUMENT)
+            assert (job.status, job.attempts) == (JobStatus.PENDING, 0)
+            assert job.next_attempt_at > datetime.now(UTC) + timedelta(minutes=4)
+            assert job.last_error == "Waiting for the similarity model."
+
+    def test_gives_up_after_a_day(self, db_session: Session, analysis: Document) -> None:
+        job = job_of(db_session, analysis, jobs.RUN_DOCUMENT)
+        job.requested_at = datetime.now(UTC) - jobs.MAX_WAIT - timedelta(minutes=1)
+        db_session.commit()
+        tasks.run_document_task(str(analysis.id))
+        assert job_of(db_session, analysis, jobs.RUN_DOCUMENT).status is JobStatus.FAILED

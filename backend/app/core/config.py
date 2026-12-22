@@ -149,6 +149,11 @@ class Settings(BaseSettings):
     # artifact. Reaches dependencies worded differently; on benchmark v2 it fires on 30 pairs,
     # 11 of them labelled dependencies (eval/reports/handoff.md).
     candidate_handoff: bool = True
+    # ADR-40: the folder of installed models (``app.embeddings.artifacts``). The Docker image sets
+    # it to the models it was built with; unset, models come from the Hugging Face cache.
+    model_dir: Path | None = None
+    # True: never download a model, use only what is installed or cached.
+    models_offline: bool = False
     # ADR-38: a fine-tuned NLI cross-encoder orders the pending pairs of a run so the likeliest
     # conflicts and duplicates are classified first when the LLM budget runs out mid-run. A
     # Hugging Face model id or a local folder; empty switches it off (pairs keep the old order).

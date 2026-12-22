@@ -34,8 +34,9 @@ from app.models import Embedding, Project, Requirement
 
 
 class FakeModel:
-    def __init__(self, name: str, device: str) -> None:
+    def __init__(self, name: str, device: str, **source: Any) -> None:
         self.args = (name, device)
+        self.source = source
         self.calls: list[dict[str, Any]] = []
 
     def encode(self, texts: list[str], **kwargs: Any) -> list[list[float]]:
@@ -48,8 +49,8 @@ def fake_sentence_transformers(monkeypatch: pytest.MonkeyPatch) -> list[FakeMode
     built: list[FakeModel] = []
     module = types.ModuleType("sentence_transformers")
 
-    def factory(name: str, device: str) -> FakeModel:
-        built.append(FakeModel(name, device))
+    def factory(name: str, device: str, **source: Any) -> FakeModel:
+        built.append(FakeModel(name, device, **source))
         return built[-1]
 
     module.SentenceTransformer = factory  # type: ignore[attr-defined]

@@ -48,6 +48,7 @@ from app.api import (
     social,
     srs,
     suggestions,
+    system_status,
     timeline,
     workspaces,
 )
@@ -75,6 +76,7 @@ for _router in (
     context.router,
     documents.router,
     jobs.router,
+    system_status.router,
     requirements.router,
     requirements_compose.router,
     intake.router,

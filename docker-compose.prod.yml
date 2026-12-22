@@ -25,16 +25,29 @@ services:
     ports: !reset []
     volumes: !override
       - uploads:/data/uploads
-      - models:/home/app/.cache   # downloaded models survive a deploy (see the worker)
+      - models:/home/app/.cache   # optional models survive a deploy (see `models`)
     restart: unless-stopped
+
+  # The embedding model is in the image. This one-shot service fetches the optional NLI_MODEL (ADR-38,
+  # ~370 MB) into the volume before the worker starts; a failure is a warning, never a stopped deploy.
+  models:
+    build: ./backend
+    env_file: .env
+    entrypoint: ["python", "-m", "app.embeddings.artifacts", "prefetch"]
+    volumes:
+      - models:/home/app/.cache
+    healthcheck:
+      disable: true
+    restart: "no"
 
   # The image's healthcheck calls the API on :8000, which neither the worker nor beat serves.
   worker:
     volumes: !override
       - uploads:/data/uploads
-      # The embedding model and the NLI cross-encoder (ADR-38, ~370 MB) download on first use.
-      # Without this volume every deploy recreates the worker and downloads them again.
       - models:/home/app/.cache
+    depends_on:
+      models:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD-SHELL", "celery -A app.core.celery_app inspect ping -d celery@$$HOSTNAME --timeout 10"]
       interval: 60s

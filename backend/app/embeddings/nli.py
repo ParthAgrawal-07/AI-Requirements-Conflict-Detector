@@ -29,6 +29,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, aliased
 
 from app.core.config import get_settings
+from app.embeddings.artifacts import source_of
 from app.models import CandidatePair, Requirement
 
 logger = logging.getLogger(__name__)
@@ -78,7 +79,8 @@ class CrossEncoderScorer:
                 # Imported lazily, as in app.embeddings.model: torch is slow to import.
                 from sentence_transformers import CrossEncoder
 
-                model = CrossEncoder(self._model_name, device="cpu")
+                source = source_of(self._model_name)
+                model = CrossEncoder(source.name_or_path, device="cpu", **source.load_options())
                 labels = {
                     int(i): str(name).lower() for i, name in model.model.config.id2label.items()
                 }

@@ -3,19 +3,27 @@
 * ``/health``        — the process is up. Used by orchestrator *liveness* checks; touches nothing.
 * ``/health/ready``  — dependencies (PostgreSQL, Redis) answer. Used by deploy/readiness checks
                        and the docker-compose smoke test. Returns 503 when degraded.
+* ``/health/ready?require=worker,embeddings`` — also a running worker and a usable embedding model
+                       (ADR-40). A release waits for these (``scripts/deploy/release.sh``); the
+                       plain probe does not, because the API is still useful without them.
 """
 
 import logging
+from typing import Annotated
 
 import redis
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from app.core.config import get_settings
 from app.core.database import get_engine
+from app.core.errors import BadRequestError
+from app.services.system_status import Component, State, snapshot
 
 logger = logging.getLogger(__name__)
+
+REQUIRABLE = {"worker": Component.EXTRACTION, "embeddings": Component.EMBEDDINGS}
 
 router = APIRouter(tags=["health"])
 
@@ -49,11 +57,20 @@ def _check_redis() -> bool:
 
 
 @router.get("/health/ready")
-def readiness() -> JSONResponse:
-    checks = {
-        "database": "ok" if _check_database() else "error",
-        "redis": "ok" if _check_redis() else "error",
-    }
+def readiness(
+    require: Annotated[
+        str, Query(max_length=100, description="Also check `worker` and/or `embeddings`")
+    ] = "",
+) -> JSONResponse:
+    results = {"database": _check_database(), "redis": _check_redis()}
+    wanted = [name.strip() for name in require.split(",") if name.strip()]
+    if unknown := [name for name in wanted if name not in REQUIRABLE]:
+        raise BadRequestError(f"Cannot require {unknown[0]!r}; use worker or embeddings")
+    if wanted:
+        states = {part.component: part.state for part in snapshot(database_ok=results["database"])}
+        for name in wanted:
+            results[name] = states[REQUIRABLE[name]] is State.OPERATIONAL
+    checks = {name: "ok" if fine else "error" for name, fine in results.items()}
     healthy = all(value == "ok" for value in checks.values())
     return JSONResponse(
         status_code=200 if healthy else 503,

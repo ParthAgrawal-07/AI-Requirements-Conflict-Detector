@@ -10,17 +10,24 @@ Everything that embeds goes through :class:`Embedder`, so tests use :class:`Hash
 """
 
 import hashlib
+import logging
 import math
 import threading
+import time
 from collections.abc import Sequence
 from functools import lru_cache
 from typing import Any, Protocol
 
+from app.embeddings.artifacts import EMBEDDING_MODEL, ModelUnavailableError, source_of
 from app.models.embedding import EMBEDDING_DIM
+from app.services.system_status import Component, State, report
 
-MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
+MODEL_NAME = EMBEDDING_MODEL
 BGE_SMALL = "BAAI/bge-small-en-v1.5"  # ADR-31's model, pending the threshold re-tune
 BATCH_SIZE = 64
+RELOAD_AFTER_SECONDS = 30.0
+
+logger = logging.getLogger(__name__)
 
 
 def version_of(model_name: str) -> str:
@@ -40,22 +47,40 @@ class Embedder(Protocol):
 
 
 class SentenceTransformerEmbedder:
-    """The production embedder. The model loads on first use, once per process."""
+    """The production embedder. The model loads on first use, once per process, from the installed
+    or pinned files (:mod:`app.embeddings.artifacts`). A failed load is reported and raises
+    :class:`ModelUnavailableError`; it is tried again after :data:`RELOAD_AFTER_SECONDS`."""
 
     def __init__(self, model_name: str = MODEL_NAME) -> None:
         self._model_name = model_name
         self.version = version_of(model_name)
         self._model: Any = None
         self._lock = threading.Lock()
+        self._failed_at: float | None = None
 
     def _load(self) -> Any:
         with self._lock:
             if self._model is None:
+                now = time.monotonic()
+                if self._failed_at is not None and now - self._failed_at < RELOAD_AFTER_SECONDS:
+                    raise ModelUnavailableError  # do not make every request wait for a download
                 # Imported lazily: torch takes seconds to import and the API process never embeds
                 # until the first similar-hint request (Sprint 3).
-                from sentence_transformers import SentenceTransformer
+                source = source_of(self._model_name)
+                try:
+                    from sentence_transformers import SentenceTransformer
 
-                self._model = SentenceTransformer(self._model_name, device="cpu")
+                    self._model = SentenceTransformer(
+                        source.name_or_path, device="cpu", **source.load_options()
+                    )
+                except Exception as exc:
+                    self._failed_at = now
+                    logger.exception("The embedding model %s did not load", self.version)
+                    detail = f"The model did not load ({type(exc).__name__})."
+                    report(Component.EMBEDDINGS, State.UNAVAILABLE, detail)
+                    raise ModelUnavailableError from exc
+                self._failed_at = None
+            report(Component.EMBEDDINGS, State.OPERATIONAL, self.version)
         return self._model
 
     def embed(self, texts: Sequence[str]) -> list[list[float]]:

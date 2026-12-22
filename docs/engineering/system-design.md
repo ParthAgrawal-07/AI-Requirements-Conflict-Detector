@@ -540,7 +540,8 @@ storage. Railway/Render and Vercel were the original plan ([`devops-guide.md`](d
 - **Failures are visible.** A failed document ends `failed` with a readable reason prefixed by the stage (`[storage]`, `[extraction]`, `[persistence]`) — US-02/US-03 forbid silent drops. Raw exception text goes to the logs only.
 - **Bounded runtime.** Celery soft and hard time limits stop a stuck LLM or parser call from holding a worker forever.
 - **LLM calls (NFR-07).** Transports retry transient errors; invalid output is asked for again up to 3 times; a pair that still fails is recorded as failed (`classification_status`), never dropped. Groq is used only when Gemini is unavailable (ADR-31), and an exhausted budget parks the run until it returns (NFR-28).
-- **Health.** `/health` (liveness, touches nothing) and `/health/ready` (checks PostgreSQL and Redis, returns 503 when degraded).
+- **Health.** `/health` (liveness, touches nothing) and `/health/ready` (checks PostgreSQL and Redis, returns 503 when degraded). A release also waits for a running worker and a usable embedding model (`?require=worker,embeddings`).
+- **Degraded mode is visible (ADR-40).** Workers send a heartbeat, and the embedder and the LLM client report how their last use went, to Redis with an expiry (`app/services/system_status.py`). *Project settings → System status* shows each part. Without the similarity model, analysis of a document waits (`jobs.postpone`) and uses up no attempt; without an LLM the rules still run.
 
 ### 9.3 Performance and scalability
 
