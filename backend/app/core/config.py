@@ -43,6 +43,9 @@ class Settings(BaseSettings):
         extra="ignore",  # .env also carries POSTGRES_*, VITE_* etc. for other services
         case_sensitive=False,
         populate_by_name=True,
+        # One file per setting, e.g. /run/secrets/jwt_secret: Docker secrets, or the Azure Key Vault
+        # CSI/agent mount (ADR-42). Environment variables win.
+        secrets_dir="/run/secrets" if Path("/run/secrets").is_dir() else None,
     )
 
     # ── Runtime ───────────────────────────────────────────
@@ -119,6 +122,13 @@ class Settings(BaseSettings):
     # ── Uploads (FR-02, used from Sprint 1) ───────────────
     max_upload_size_mb: int = Field(default=25, ge=1, le=500)
     upload_dir: Path = Path("./uploads")
+    # ADR-42: uploads per person and per workspace in ten minutes, and what a workspace may store.
+    uploads_per_user: int = Field(default=30, ge=1, le=10_000)
+    uploads_per_workspace: int = Field(default=120, ge=1, le=10_000)
+    workspace_storage_quota_mb: int = Field(default=2048, ge=1)
+    # ADR-42: a ClamAV daemon that checks every upload; empty = no scan.
+    clamav_host: str = ""
+    clamav_port: int = Field(default=3310, ge=1, le=65535)
     # ADR-41. "local": files stay in UPLOAD_DIR. "azure": in a private Azure Blob container, and
     # UPLOAD_DIR only holds files on their way there.
     upload_storage: Literal["local", "azure"] = "local"

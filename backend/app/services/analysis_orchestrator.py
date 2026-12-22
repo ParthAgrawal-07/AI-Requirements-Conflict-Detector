@@ -43,6 +43,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from sqlalchemy import Row, or_, select, update
 from sqlalchemy.orm import Session
 
+from app.classification.ai_policy import external_ai_allowed
 from app.classification.grouping import PairGroup, plan_groups
 from app.core.celery_app import celery_app
 from app.core.config import get_settings
@@ -86,6 +87,10 @@ CLOSED = "closed"
 PARKED = "parked"
 NOT_ANALYSED = (RequirementState.REJECTED, RequirementState.DEPRECATED)
 DELIVERY_LEASE = timedelta(minutes=25)
+LOCAL_ONLY = (
+    "External AI is switched off for this project: rules checked it, and candidate pairs were found "
+    "but not classified."
+)
 NO_LLM = "No LLM is configured: candidate pairs were found but not classified."
 
 
@@ -303,8 +308,10 @@ def _fan_out(
     llm_configured: bool,
     dispatch: Dispatch,
 ) -> None:
-    if not llm_configured or not has_work:
-        _close(db, run, error=NO_LLM if not llm_configured and has_work else None)
+    allowed = external_ai_allowed(db, run.project_id)
+    if not llm_configured or not allowed or not has_work:
+        reason = LOCAL_ONLY if llm_configured else NO_LLM
+        _close(db, run, error=None if llm_configured and allowed or not has_work else reason)
         return
     dispatch_due_work(db, dispatch=dispatch, run_id=run.id)
 

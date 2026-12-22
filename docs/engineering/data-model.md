@@ -48,6 +48,10 @@ columns are gone. See `roles-and-access.md` for how they are used.
 | similarity_threshold, confidence_threshold | float 0–1 | Defaults 0.60 / 0.5 (team-tunable, US-06; similarity 0.60 since migration `0012c`, ADR-34) |
 | llm_budget_monthly_calls | int ≥ 0 | Default 2000 |
 | chat_detection_enabled | bool, default false | Chat text reaches the LLM only if a manager enables it (SX-04) |
+| ai_external_enabled | bool, default true | false = local only: no text goes to an AI provider (ADR-42, 0018) |
+| ai_providers | jsonb, nullable | Allowed providers (`gemini`, `groq`); null = every configured one (0018) |
+| ai_redaction_enabled, ai_redacted_terms | bool, default true; jsonb list | Confidential details, and the project's own terms, are replaced before sending (0018) |
+| document_retention_days | int 1–3650, nullable | Uploaded files are deleted after this many days; null = kept (0018) |
 | required_approvals | int 1–3 | Default 1 |
 | created_by | UUID (FK -> users, nullable) | |
 
@@ -65,7 +69,7 @@ the rows against `app/core/permissions.py`.
 `memberships`: `user_id`, `workspace_id`, `role_id` (RESTRICT — a role in use cannot be deleted),
 `stakeholder_group`, `joined_at`, `ended_at`. **At most one active membership per (user, workspace)** — a
 partial unique index `WHERE ended_at IS NULL`; ended rows are history, so rejoining never edits old rows.
-`member_permission_overrides`: PK `(membership_id, permission)`, `granted` (true = given on top of the role, false = taken away), `set_by`; cascades with the membership, so rejoining never restores them. `documents.archived_at/archived_by`: an uploaded SRS removed from the list (file deleted, requirements kept).
+`member_permission_overrides`: PK `(membership_id, permission)`, `granted` (true = given on top of the role, false = taken away), `set_by`; cascades with the membership, so rejoining never restores them. `documents.archived_at/archived_by`: an uploaded SRS removed from the list (file deleted, requirements kept). `documents.file_removed_at`: the retention period deleted the file, the document stays listed (ADR-42).
 
 `llm_usage_log`: one row per AI call: `project_id` (nullable, SET NULL), `at`, `model`, `status` (`ok`, `failed`, `blocked`), `input_tokens`, `output_tokens` (estimates, about four characters per token). "Used" this month = non-blocked rows since the 1st (UTC); the limit is `projects.llm_budget_monthly_calls`.
 

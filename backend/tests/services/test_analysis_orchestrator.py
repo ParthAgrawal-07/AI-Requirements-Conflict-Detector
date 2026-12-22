@@ -236,6 +236,21 @@ def test_a_second_run_pays_for_nothing_already_classified(
     assert rerun.status is AnalysisRunStatus.DONE and again.sent == []
 
 
+def test_a_local_only_project_is_checked_by_rules_and_nothing_is_sent_out(
+    db_session: Session, project: Project, document: Document
+) -> None:
+    """ADR-42: the project, not only the deployment, decides whether an AI provider is used."""
+    project.ai_external_enabled = False
+    db_session.flush()
+    recorder = Recorder()
+    run = orchestrator.start_document_run(
+        db_session, document.id, llm_configured=True, dispatch=recorder
+    )
+
+    assert run is not None and run.status is AnalysisRunStatus.DONE
+    assert run.error_message == orchestrator.LOCAL_ONLY and recorder.sent == []
+
+
 def test_without_an_llm_the_run_ends_after_candidates_and_says_so(
     db_session: Session, document: Document
 ) -> None:
