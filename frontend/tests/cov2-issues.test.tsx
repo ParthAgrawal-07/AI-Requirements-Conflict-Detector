@@ -8,7 +8,7 @@ import { IssueList } from "../src/features/issues/IssueList";
 import { IssuePage } from "../src/features/issues/IssuePage";
 import { RaiseConcernDialog } from "../src/features/issues/RaiseConcernDialog";
 import { myPermissions, page } from "./cov2-fixtures";
-import { mockApi, renderWithProviders, screen, waitFor, within } from "./test-utils";
+import { mockApi, pickMatch, renderWithProviders, screen, waitFor, within } from "./test-utils";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -152,9 +152,10 @@ describe("IssueList", () => {
     await user.click(screen.getByRole("button", { name: "New issue" }));
     const form = screen.getByRole("dialog", { name: "New issue" });
     await user.type(within(form).getByRole("textbox", { name: "Title" }), " Session timeouts ");
-    const picker = within(form).getByRole("listbox", { name: "Requirements it is about" });
-    expect(await within(picker).findByRole("option", { name: `Unnumbered — ${"x".repeat(59)}…` })).toBeInTheDocument();
-    await user.selectOptions(picker, ["1"]);
+    const picker = within(form).getByRole("combobox", { name: "Requirements it is about" });
+    await pickMatch(user, picker, new RegExp(`^Unnumbered — ${"x".repeat(59)}…$`));
+    await pickMatch(user, picker, /^REQ-1 /);
+    await user.click(within(form).getByRole("button", { name: /^Remove Unnumbered/ }));
     await user.type(within(form).getByRole("textbox", { name: "Description" }), "They differ");
     await user.type(within(form).getByRole("textbox", { name: /Labels/ }), "ux, , auth");
     await user.click(within(form).getByRole("button", { name: "Open issue" }));
@@ -178,7 +179,7 @@ describe("IssueList", () => {
     await user.click(await screen.findByRole("button", { name: "New issue" }));
     const form = screen.getByRole("dialog", { name: "New issue" });
     await user.type(within(form).getByRole("textbox", { name: "Title" }), "Session timeouts");
-    await user.selectOptions(await within(form).findByRole("listbox"), ["1"]);
+    await pickMatch(user, within(form).getByRole("combobox"), /^REQ-1 /);
     await user.click(within(form).getByRole("button", { name: "Open issue" }));
     expect(await screen.findByText("Pick a requirement")).toBeInTheDocument();
 
@@ -211,7 +212,7 @@ describe("IssueList", () => {
     await user.click(screen.getByRole("button", { name: "Raise a concern" }));
     const form = screen.getByRole("dialog", { name: "Raise a concern" });
     await user.selectOptions(within(form).getByRole("combobox", { name: "What is wrong?" }), "Ambiguous");
-    await user.selectOptions(await within(form).findByRole("combobox", { name: "Requirement" }), "1");
+    await pickMatch(user, within(form).getByRole("combobox", { name: "Requirement" }), /^REQ-1 /);
     await user.type(within(form).getByRole("textbox", { name: "Explain it" }), "Promptly is not measurable.");
     await user.click(within(form).getByRole("button", { name: "Raise concern" }));
     expect(await screen.findByText("ISS-7 opened — the analysis had not reported this")).toBeInTheDocument();
@@ -237,9 +238,10 @@ describe("RaiseConcernDialog", () => {
     expect(calls.some((c) => c.method === "POST")).toBe(false);
 
     const second = within(form).getByRole("combobox", { name: "Second requirement" });
-    expect(await within(second).findByRole("option", { name: /^Unnumbered/ })).toBeInTheDocument();
-    expect(within(second).queryByRole("option", { name: /^REQ-1/ })).not.toBeInTheDocument();
-    await user.selectOptions(second, "2");
+    await user.click(second);
+    expect(await screen.findByRole("option", { name: /^Unnumbered/ })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /^REQ-1/ })).not.toBeInTheDocument();
+    await pickMatch(user, second, /^Unnumbered/);
     await user.type(within(form).getByRole("textbox", { name: "Explain it" }), "They contradict each other.");
     await user.type(within(form).getByRole("textbox", { name: /What it is based on/ }), " Contract §7 ");
     await user.selectOptions(within(form).getByRole("combobox", { name: "Severity" }), "high");
@@ -279,7 +281,7 @@ describe("RaiseConcernDialog", () => {
     const { user } = renderWithProviders(<RaiseConcernDialog open onClose={onClose} projectId="p1" />);
     const form = screen.getByRole("dialog", { name: "Raise a concern" });
     await user.selectOptions(within(form).getByRole("combobox", { name: "What is wrong?" }), "Incomplete");
-    await user.selectOptions(await within(form).findByRole("combobox", { name: "Requirement" }), "2");
+    await pickMatch(user, within(form).getByRole("combobox", { name: "Requirement" }), /^Unnumbered/);
     await user.type(within(form).getByRole("textbox", { name: "Explain it" }), "No timeout value given.");
     await user.click(within(form).getByRole("button", { name: "Raise concern" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());

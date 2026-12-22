@@ -1668,3 +1668,19 @@ a.stat-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
 .status-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
 .status-list li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .status-list li > strong { min-width: 200px; }
+
+/* Search picker: a field that searches a list on the server. */
+.search-picker { position: relative; display: grid; gap: 6px; }
+.search-picker > label { font-weight: 550; font-size: 14px; }
+.search-picker-pop {
+  position: absolute; top: 100%; left: 0; right: 0; z-index: 30; margin-top: 4px; padding: var(--space-2);
+  background: var(--paper-raised); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / 14%);
+}
+.search-picker-pop ul { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow-y: auto; }
+.search-picker-pop li { padding: var(--space-2); border-radius: 6px; cursor: pointer; font-size: 14px; }
+.search-picker-pop li:hover, .search-picker-pop li[data-active] { background: var(--hover); }
+.search-picker-pop li[data-active] { outline: 2px solid var(--accent); outline-offset: -2px; }
+.search-picker-pop li[aria-selected="true"] { font-weight: 600; }
+.search-picker-pop p { margin: var(--space-2) 0 0; }
+.picked-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.picked-list li { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); font-size: 14px; }

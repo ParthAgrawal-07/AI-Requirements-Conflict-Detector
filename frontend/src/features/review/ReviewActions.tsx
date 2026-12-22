@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { ApiError } from "../../api/client";
+import { fetchAllPages } from "../../api/pages";
 import { usePermissions } from "../../app/usePermissions";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
@@ -9,7 +11,6 @@ import {
   PAIR_CATEGORIES,
   SINGLE_CATEGORIES,
   STATUS_LABEL,
-  useFindings,
   useReviewFinding,
   type Finding,
   type FindingCategory,
@@ -44,10 +45,12 @@ export function ReviewActions({ finding, projectId }: ReviewActionsProps) {
   const [reason, setReason] = useState("");
   const [category, setCategory] = useState<FindingCategory | "">("");
   const [target, setTarget] = useState("");
-  const others = useFindings(projectId, {
-    category: finding.category,
-    limit: 50,
-    offset: 0,
+  // Every finding of the category, asked for only when someone merges.
+  const others = useQuery({
+    queryKey: ["findings", projectId, "merge-targets", finding.category],
+    enabled: mode === "merge",
+    queryFn: ({ signal }) =>
+      fetchAllPages<Finding>(`/projects/${projectId}/findings`, { category: finding.category }, signal),
   });
 
   const guarded = isProtected(finding);

@@ -320,7 +320,7 @@ describe("RequireAuth and RootRedirect", () => {
       "POST /api/v1/auth/refresh": TOKEN,
       "GET /api/v1/auth/me": ME,
       "GET /api/v1/workspaces": [{ id: "w1", name: "IT314", role: "Owner" }],
-      "GET /api/v1/workspaces/w1/projects": { items: [{ id: "p1", name: "RCD" }], total: 1 },
+      "GET /api/v1/projects/p1": { id: "p1", workspace_id: "w1", name: "RCD", status: "active" },
     });
     renderRoot();
     expect(await screen.findByText("at /w/w1/p/p1")).toBeInTheDocument();
