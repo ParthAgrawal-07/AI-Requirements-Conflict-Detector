@@ -27,6 +27,7 @@ const NAMES: Record<string, string> = {
   embeddings: "Similarity model",
   ai_classification: "AI classification",
   rule_based_analysis: "Rule-based analysis",
+  backups: "Backups",
 };
 
 const STATES: Record<ComponentState, { tone: BadgeTone; label: string; icon?: string }> = {

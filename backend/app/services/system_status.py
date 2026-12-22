@@ -19,6 +19,8 @@ from functools import lru_cache
 from typing import Any
 
 import redis
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 
@@ -41,6 +43,7 @@ class Component(StrEnum):
     EMBEDDINGS = "embeddings"
     AI = "ai_classification"
     RULES = "rule_based_analysis"
+    BACKUPS = "backups"
 
 
 class State(StrEnum):
@@ -141,6 +144,28 @@ def snapshot(*, database_ok: bool) -> list[ComponentStatus]:
         _ai(reports),
         _worker(Component.RULES, "analysis", workers),
     ]
+
+
+def backup_status(db: Session) -> ComponentStatus:
+    """Whether the database ships its changes to the backup repository (ADR-41). How old the last
+    backup is and how the last restore test went is the health of the ``backup`` container."""
+    row = db.execute(
+        text(
+            "SELECT current_setting('archive_mode'), last_archived_time, last_failed_time "
+            "FROM pg_stat_archiver"
+        )
+    ).one()
+    mode, archived, failed = row
+    if mode == "off":
+        return ComponentStatus(
+            Component.BACKUPS, State.NOT_CONFIGURED, "This database is not backed up continuously."
+        )
+    if failed is not None and (archived is None or failed > archived):
+        detail = "The latest changes could not be copied to the backup storage."
+        return ComponentStatus(Component.BACKUPS, State.UNAVAILABLE, detail, failed)
+    if archived is None:
+        return ComponentStatus(Component.BACKUPS, State.UNKNOWN, "Nothing was copied yet.")
+    return ComponentStatus(Component.BACKUPS, State.OPERATIONAL, reported_at=archived)
 
 
 def _core(component: Component, ok: bool) -> ComponentStatus:
