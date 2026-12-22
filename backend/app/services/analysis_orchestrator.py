@@ -63,6 +63,7 @@ from app.models import (
 from app.models.analysis import AnalysisWorkItem
 from app.realtime import bus
 from app.realtime.events import analysis_completed
+from app.services import jobs
 
 if TYPE_CHECKING:
     from app.classification.budget import BudgetGuard
@@ -74,7 +75,7 @@ Dispatch = Callable[[str, list[str]], bool | None]
 WorkKind = Literal["pair", "check"]
 Outcome = Literal["done", "failed", "budget"]
 
-RUN_DOCUMENT = "analysis.run_document"
+RUN_DOCUMENT = jobs.RUN_DOCUMENT
 RUN_REQUIREMENT = "analysis.run_requirement"
 CLASSIFY_PAIR = "analysis.classify_pair"
 CLASSIFY_GROUP = "analysis.classify_group"
@@ -98,10 +99,6 @@ def send(name: str, args: list[str]) -> bool:
     return True
 
 
-def dispatch_document(document_id: uuid.UUID, dispatch: Dispatch = send) -> None:
-    dispatch(RUN_DOCUMENT, [str(document_id)])
-
-
 def analyse_project(db: Session, project_id: uuid.UUID, dispatch: Dispatch = send) -> int:
     """Queue the analysis of every processed document of a project, and of every requirement
     posted while it was in Setup (e.g. when it becomes active). Returns how many were queued."""
@@ -112,8 +109,13 @@ def analyse_project(db: Session, project_id: uuid.UUID, dispatch: Dispatch = sen
             .order_by(Document.created_at)
         )
     )
-    for document_id in documents:
-        dispatch_document(document_id, dispatch)
+    analyses = [
+        jobs.enqueue(db, task=RUN_DOCUMENT, subject_id=document_id, project_id=project_id)
+        for document_id in documents
+    ]
+    db.commit()  # recorded first: a broker outage delays the analysis, never loses it (ADR-39)
+    for job in analyses:
+        jobs.deliver(db, job, dispatch=dispatch)
     queued = list(
         db.scalars(
             select(AnalysisRun.id)

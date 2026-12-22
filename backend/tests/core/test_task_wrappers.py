@@ -25,6 +25,7 @@ from app.embeddings import model as model_module
 from app.embeddings import store as store_module
 from app.models import ClassificationStatus
 from app.services import analysis_orchestrator as orchestrator
+from app.services import jobs
 from app.services import join_codes as join_codes_module
 
 pytestmark = pytest.mark.unit
@@ -94,12 +95,12 @@ def test_ping() -> None:
 
 
 class TestDispatchAnalysis:
-    def test_a_broker_failure_is_logged_not_raised(
+    def test_a_failure_is_logged_not_raised(
         self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
     ) -> None:
-        monkeypatch.setattr(tasks.celery_app, "send_task", _raise(ConnectionError("down")))
+        monkeypatch.setattr(tasks, "session_scope", _raise(ConnectionError("down")))
         tasks.dispatch_analysis("doc-1")
-        assert "Could not queue analysis of document doc-1" in caplog.text
+        assert "Could not send the analysis of document doc-1" in caplog.text
 
 
 def test_expire_join_codes(db: FakeSession, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -108,6 +109,12 @@ def test_expire_join_codes(db: FakeSession, monkeypatch: pytest.MonkeyPatch) -> 
 
 
 class TestRunDocument:
+    """The job around the task (attempts, retries) is tested in tests/services/test_jobs.py."""
+
+    @pytest.fixture(autouse=True)
+    def _no_job_row(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(jobs, "begin", lambda *_: None)
+
     @pytest.mark.parametrize(("run", "expected"), [(SimpleNamespace(id="r1"), "r1"), (None, None)])
     def test_embeds_then_starts_a_run(
         self, db: FakeSession, monkeypatch: pytest.MonkeyPatch, run: Any, expected: str | None

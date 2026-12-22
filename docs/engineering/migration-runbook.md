@@ -84,6 +84,12 @@ The recovery task reconstructs outstanding work for older runs from the current 
 and check state. Extraction attempts from before the migration have no lease and are eligible
 for recovery. The migration retains historical pairs and marks obsolete AI findings and consequence reports stale.
 
+### Background jobs (0017)
+
+Adds `background_jobs` and a job for every document that is `queued` or `processing`. After the deploy those documents are
+processed within a minute: that includes uploads stranded long ago, so expect a short burst of work. Celery beat must be
+running (`jobs.deliver`). Older code ignores the table, so a rollback needs nothing.
+
 ## 7. Expand, then contract
 
 A rollback keeps the database where it is and starts the **previous** code on it (`scripts/deploy/release.sh`, migrations

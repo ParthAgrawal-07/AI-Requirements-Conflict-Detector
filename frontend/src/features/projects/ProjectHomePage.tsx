@@ -8,7 +8,7 @@ import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { useToast } from "../../components/Toast";
 import { Icon } from "../../components/Icon";
-import { useArchiveDocument, useDocuments, useProject } from "./api";
+import { useArchiveDocument, useDocuments, useProject, useRetryDocument } from "./api";
 import { UsagePanel } from "../usage/UsagePanel";
 import { ProjectOverview } from "./ProjectOverview";
 import { DocumentProgressList, UploadDialog } from "./UploadDialog";
@@ -24,6 +24,7 @@ export function ProjectHomePage() {
   const { can } = usePermissions({ projectId });
   const [uploading, setUploading] = useState(false);
   const archive = useArchiveDocument(projectId);
+  const retry = useRetryDocument(projectId);
   const toast = useToast();
 
   if (project.isLoading) return <p className="page-state">Loading project…</p>;
@@ -107,6 +108,16 @@ export function ProjectHomePage() {
         ) : (
           <DocumentProgressList
             documents={docs}
+            onRetry={
+              canUpload
+                ? (doc) =>
+                    retry.mutate(doc.document_id, {
+                      onSuccess: () => toast(`${doc.filename} is being processed again.`, "success"),
+                      onError: (error) =>
+                        toast(error instanceof ApiError ? error.message : "It could not be started again.", "error"),
+                    })
+                : undefined
+            }
             onRemove={
               can("baseline.manage")
                 ? (doc) => {

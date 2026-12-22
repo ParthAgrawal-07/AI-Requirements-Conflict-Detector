@@ -88,6 +88,16 @@ export function useUploadDocument(projectId: string) {
   });
 }
 
+/** Process a failed SRS again from the file the server already has (no new upload). */
+export function useRetryDocument(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (documentId: string) =>
+      apiFetch<DocumentRead>(`/documents/${documentId}/retry`, { method: "POST" }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["documents", projectId] }),
+  });
+}
+
 /** Remove an uploaded SRS from the list (the requirements it produced stay). */
 export function useArchiveDocument(projectId: string) {
   const queryClient = useQueryClient();

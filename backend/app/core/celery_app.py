@@ -54,6 +54,8 @@ celery_app.conf.update(
     beat_schedule={
         "expire-join-codes": {"task": "join_codes.expire", "schedule": 15 * 60},  # US-25
         # US-31, NFR-28: runs parked for budget resume when the project has calls left again.
+        # ADR-39: background jobs that were not delivered, or that a worker never finished.
+        "deliver-background-jobs": {"task": "jobs.deliver", "schedule": 30},
         "recover-analysis-work": {"task": "analysis.recover", "schedule": 60},
         "resume-waiting-runs": {"task": "analysis.resume_waiting", "schedule": 10 * 60},
     },
