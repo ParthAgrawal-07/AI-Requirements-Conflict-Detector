@@ -10,11 +10,11 @@ from typing import Annotated
 
 from fastapi import APIRouter
 
-from app.api.deps import requires
+from app.api.deps import DbSession, requires
 from app.schemas.common import ErrorResponse
 from app.schemas.system_status import ComponentRead, SystemStatusRead
 from app.services.access import AccessContext
-from app.services.system_status import snapshot
+from app.services.system_status import backup_status, snapshot
 
 router = APIRouter(tags=["system status"])
 
@@ -28,6 +28,7 @@ router = APIRouter(tags=["system status"])
 def system_status(
     project_id: uuid.UUID,
     ctx: Annotated[AccessContext, requires("project.manage")],
+    db: DbSession,
 ) -> SystemStatusRead:
     # The access check just read the database, so it answers.
     return SystemStatusRead(
@@ -39,6 +40,6 @@ def system_status(
                 detail=part.detail,
                 reported_at=part.reported_at,
             )
-            for part in snapshot(database_ok=True)
+            for part in [*snapshot(database_ok=True), backup_status(db)]
         ],
     )

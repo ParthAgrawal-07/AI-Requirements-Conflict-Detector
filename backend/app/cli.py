@@ -3,6 +3,7 @@
 Run inside the backend container (or a local venv)::
 
     python -m app.cli create-admin --email ana@example.com --name "Ana Shah"
+    python -m app.cli copy-uploads  # existing uploads -> Azure Blob storage (ADR-41)
     python -m app.cli seed-demo     # dev only: "Demo Workspace" with one member per default role
 
 There is deliberately no open sign-up (SX-02): people join with a code (``POST /auth/signup``).
@@ -25,9 +26,10 @@ from app.core.database import session_scope
 from app.core.errors import ConflictError
 from app.core.permissions import DefaultRole
 from app.core.security import WeakPasswordError
-from app.models import PlatformRole, Project, ProjectStatus, Workspace
+from app.models import Document, PlatformRole, Project, ProjectStatus, Workspace
 from app.services.membership import active_membership, add_member, get_default_role
 from app.services.projects import create_project
+from app.services.storage import AzureBlobStorage, LocalFileStorage, get_storage
 from app.services.users import create_user, get_user_by_email
 from app.services.workspaces import create_workspace
 
@@ -127,6 +129,37 @@ def _cmd_seed_demo(_: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_copy_uploads(_: argparse.Namespace) -> int:
+    """Existing uploads -> the container of UPLOAD_STORAGE=azure. Safe to run again: files that are
+    there already are skipped, and nothing is deleted on either side."""
+    settings = get_settings()
+    source, target = LocalFileStorage(settings.upload_dir), get_storage()
+    if not isinstance(target, AzureBlobStorage):
+        print("Set UPLOAD_STORAGE=azure and AZURE_STORAGE_CONNECTION_STRING first", file=sys.stderr)
+        return 1
+    copied = present = 0
+    missing: list[str] = []
+    with session_scope() as db:
+        keys = db.scalars(
+            select(Document.storage_path)
+            .where(Document.archived_at.is_(None))
+            .order_by(Document.id)
+        )
+        for key in keys:
+            if target.exists(key):
+                present += 1
+            elif source.exists(key):
+                with source.local_copy(key) as path, path.open("rb") as file:
+                    target.commit(target.stage(file, max_bytes=path.stat().st_size), key)
+                copied += 1
+            else:
+                missing.append(key)
+    print(f"Copied {copied}, already there {present}, missing on this disk {len(missing)}")
+    for key in missing:
+        print(f"  missing: {key}")
+    return 1 if missing else 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -147,6 +180,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Create a demo workspace, one member per default role (development/test only)",
     )
     seed.set_defaults(handler=_cmd_seed_demo)
+
+    copy = sub.add_parser(
+        "copy-uploads", help="Copy the files in UPLOAD_DIR to the Azure container (ADR-41)"
+    )
+    copy.set_defaults(handler=_cmd_copy_uploads)
     return parser
 
 

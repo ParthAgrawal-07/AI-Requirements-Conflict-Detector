@@ -1,0 +1,25 @@
+name: Backup drill
+
+# Backs up, breaks and restores a throwaway database (scripts/backup/drill.sh), so a change to the
+# backup tooling is proven before anyone needs it. Weekly too, because the packages in the image move.
+on:
+  push:
+    paths:
+      - "ops/postgres/**"
+      - "scripts/backup/**"
+      - "docker-compose*.yml"
+      - ".github/workflows/backup-drill.yml"
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/backup/drill.sh

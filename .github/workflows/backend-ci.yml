@@ -71,6 +71,13 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      # Azure Blob storage, emulated (tests/services/test_azure_storage.py). The account is made up.
+      azurite:
+        image: mcr.microsoft.com/azure-storage/azurite:3.38.0
+        env:
+          AZURITE_ACCOUNTS: "rcdtest:cmNkLXRlc3Qta2V5"
+        ports:
+          - 10000:10000
     env:
       # A single, disposable database — no "_test" suffix trick needed like local dev, since
       # the service container is already exclusive to this job. See tests/conftest.py.
