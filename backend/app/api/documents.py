@@ -41,7 +41,6 @@ _UPLOAD_ERRORS: dict[int | str, dict[str, object]] = {
     403: {"model": ErrorResponse, "description": "Missing the permission for this import mode"},
     404: {"model": ErrorResponse, "description": "Not a member, or no such project"},
     413: {"model": ErrorResponse, "description": "File exceeds the configured size limit"},
-    503: {"model": ErrorResponse, "description": "Processing queue unavailable; retry"},
 }
 
 
@@ -136,6 +135,47 @@ def get_document(
     if found is None:
         raise NotFoundError("Document not found")
     document, requirement_count = found
+    return DocumentRead.from_model(document, requirement_count=requirement_count)
+
+
+@router.post(
+    "/documents/{document_id}/retry",
+    status_code=202,
+    response_model=DocumentRead,
+    summary="Process a failed SRS again from the stored file (no new upload)",
+    responses={
+        403: {"model": ErrorResponse},
+        404: {"model": ErrorResponse},
+        409: {
+            "model": ErrorResponse,
+            "description": "It has not failed (`document_not_failed`), or its file is gone "
+            "(`stored_file_missing`)",
+        },
+    },
+)
+def retry_document(
+    document_id: uuid.UUID,
+    ctx: Annotated[AccessContext, requires_any("doc.upload", "baseline.manage")],
+    db: DbSession,
+    storage: Annotated[LocalFileStorage, Depends(get_storage)],
+) -> DocumentRead:
+    found = (
+        None
+        if ctx.project_id is None
+        else document_service.get_document(db, ctx.project_id, document_id)
+    )
+    project = None if ctx.project_id is None else project_service.get_project(db, ctx.project_id)
+    if found is None or project is None:
+        raise NotFoundError("Document not found")
+    document, requirement_count = found
+    # The same permission as uploading it that way: a baseline import approves its requirements.
+    if not ctx.can(
+        "baseline.manage" if document.import_mode is ImportMode.BASELINE else "doc.upload"
+    ):
+        raise ForbiddenError()
+    document_service.retry_document(
+        db, user=ctx.user, project=project, document=document, storage=storage
+    )
     return DocumentRead.from_model(document, requirement_count=requirement_count)
 
 

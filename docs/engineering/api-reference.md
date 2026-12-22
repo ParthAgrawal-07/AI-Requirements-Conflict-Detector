@@ -305,7 +305,10 @@ QA Engineer and Stakeholder). `duplicate_of` is informational: a re-upload is st
 | 404 | `not_found` | the project does not exist or the caller is not a member of its workspace |
 | 413 | `payload_too_large` | larger than the limit — refused **before** the body is read when the client declares its size, and cut off mid-stream when it doesn't |
 | 422 | `validation_error` | no `file` part, or an unknown `import_mode` |
-| 503 | `queue_unavailable` | the job queue is down; nothing was stored — retry |
+
+**An accepted upload is never lost** (ADR-39). The document and its background job are stored in one transaction. If
+the job queue is down the answer is still `202`; the document stays `queued` and is sent as soon as the queue is back.
+A crash or a passing failure is retried up to 4 times with growing pauses, then the document is `failed`.
 
 Validation looks at the file's **content** (magic bytes, PDF end marker, DOCX structure), never at the
 client's `Content-Type`. The client filename is sanitised and is used for display only; stored files are
@@ -321,8 +324,20 @@ the upload response. Needs `view`.
 
 Returns one document. Poll this for status: `queued` → `processing` (`progress_percent` 10) → `done` (100)
 or `failed`. A failed document carries a readable `error_message` prefixed with the stage that failed:
-`[storage]`, `[extraction]` or `[persistence]`. A document in a workspace the caller does not belong to is a
+`[storage]`, `[extraction]`, `[persistence]`, or `[processing]` when its job gave up. A document in a workspace the caller does not belong to is a
 **404**, not a 403. Needs `view`.
+
+### `POST /documents/{id}/retry`  *(implemented — US-03, ADR-39)*
+
+Processes a `failed` document again from the stored file and answers `202` with the document (`queued`). Needs the
+permission that uploading it that way needs. `409 document_not_failed` when it has not failed; `409 stored_file_missing`
+when the file is gone and has to be uploaded again.
+
+### `GET /projects/{p}/jobs` · `POST /projects/{p}/jobs/{id}/retry`  *(implemented — US-03, ADR-39)*
+
+The project's background jobs (`task`, `subject_id`, `status` = `pending | sent | running | done | failed`, `attempts`,
+`last_error`), filtered with `?status=failed` for the ones that gave up, and starting one of those again (`202`;
+`409 job_not_failed` otherwise). Both need `project.manage`.
 
 ### `GET /projects/{p}/requirements`  *(implemented — US-04)*
 
@@ -517,7 +532,10 @@ in [`docs/contracts/permissions.md`](../contracts/permissions.md). The WebSocket
 | documents | `DELETE` | `/api/v1/documents/{document_id}` | Remove an uploaded SRS from the project (its requirements and baselines stay) |
 | documents | `GET` | `/api/v1/documents/{document_id}` | Get a document's processing status and progress |
 | documents | `GET` | `/api/v1/projects/{project_id}/documents` | List the project's documents |
+| documents | `POST` | `/api/v1/documents/{document_id}/retry` | Process a failed SRS again from the stored file (no new upload) |
 | documents | `POST` | `/api/v1/projects/{project_id}/documents` | Upload an SRS document into a project and queue it for extraction |
+| jobs | `GET` | `/api/v1/projects/{project_id}/jobs` | The project's background jobs, latest change first (filter by status) |
+| jobs | `POST` | `/api/v1/projects/{project_id}/jobs/{job_id}/retry` | Start a failed background job again |
 | exports | `GET` | `/api/v1/baselines/{baseline_id}/export` | Template SRS of a labelled baseline (DOCX, PDF or Markdown) |
 | exports | `GET` | `/api/v1/baselines/{baseline_id}/open-items` | Open-items report beside a labelled baseline (Markdown, PDF or JSON) |
 | exports | `GET` | `/api/v1/projects/{project_id}/export` | Template SRS of the current baseline (DOCX, PDF or Markdown) |

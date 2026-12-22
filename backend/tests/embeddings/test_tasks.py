@@ -15,20 +15,12 @@ def test_the_task_has_a_stable_name_and_goes_to_the_analysis_queue() -> None:
     assert route["queue"].name == "analysis"
 
 
-def test_a_done_document_queues_its_analysis_which_embeds_first(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    sent: list[tuple[str, list[str]]] = []
+@pytest.fixture(autouse=True)
+def _no_job_row(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests fake the session; the job around the task has its own tests (test_jobs.py)."""
+    from app.services import jobs
 
-    def record(name: str, args: list[str], **_: object) -> None:
-        sent.append((name, args))
-
-    monkeypatch.setattr(celery_app, "send_task", record)
-    document_id = str(uuid.uuid4())
-
-    tasks.dispatch_analysis(document_id)
-
-    assert sent == [("analysis.run_document", [document_id])]
+    monkeypatch.setattr(jobs, "begin", lambda *_: None)
 
 
 def test_a_failed_document_does_not_queue_analysis(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -85,14 +77,3 @@ def test_a_skipped_document_does_not_queue_analysis(monkeypatch: pytest.MonkeyPa
 
     assert outcome == ProcessingOutcome.SKIPPED.value
     assert dispatched == []
-
-
-def test_a_broker_outage_does_not_fail_the_extraction_task(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    def down(*_: object, **__: object) -> None:
-        raise ConnectionError("broker down")
-
-    monkeypatch.setattr(celery_app, "send_task", down)
-
-    tasks.dispatch_analysis(str(uuid.uuid4()))  # logs, does not raise

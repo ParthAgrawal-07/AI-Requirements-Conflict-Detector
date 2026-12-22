@@ -34,6 +34,7 @@ from app.models import (
     AnalysisRun,
     AnalysisRunStatus,
     AnalysisScope,
+    BackgroundJob,
     Baseline,
     ChangeRequest,
     Channel,
@@ -47,6 +48,7 @@ from app.models import (
     GraphState,
     Issue,
     IssueRequirement,
+    JobStatus,
     JoinRequest,
     Message,
     OwnershipRequest,
@@ -114,6 +116,7 @@ class World:
     other_requirement: Requirement  # a second requirement of `document` (links)
     link: RequirementLink  # the finding's requirement depends on `other_requirement`
     srs: tuple[SrsDocument, SrsDocument]
+    job: BackgroundJob  # the analysis of `document` gave up
     db: Session
 
 
@@ -154,6 +157,10 @@ CASES = [
     Case("GET", "/api/v1/projects/{project_id}/documents"),
     Case("GET", "/api/v1/documents/{document_id}"),
     Case("DELETE", "/api/v1/documents/{document_id}", ok=204),
+    # The world's document is done, so a holder gets 409 (nothing to retry) past the permission.
+    Case("POST", "/api/v1/documents/{document_id}/retry", needs="doc.upload"),
+    Case("GET", "/api/v1/projects/{project_id}/jobs", ok=200),
+    Case("POST", "/api/v1/projects/{project_id}/jobs/{job_id}/retry", ok=202),
     Case("GET", "/api/v1/projects/{project_id}/requirements"),
     Case(
         "POST",
@@ -664,6 +671,11 @@ def world(
     db_session.add(SrsSection(srs_id=srs[0].id, key="1.1_purpose", order=1, title="1.1 Purpose",
                               kind="narrative", body="Why.", source="llm", status="pending"))  # fmt: skip
     db_session.commit()
+    job = BackgroundJob(key=f"analysis.run_document:{document.id}", task="analysis.run_document",
+                        args=[str(document.id)], project_id=project.id, subject_id=document.id,
+                        status=JobStatus.FAILED)  # fmt: skip
+    db_session.add(job)
+    db_session.commit()
     return World(
         workspace=workspace,
         project=project,
@@ -688,6 +700,7 @@ def world(
         other_requirement=other,
         link=link,
         srs=(srs[0], srs[1]),
+        job=job,
         db=db_session,
     )
 
@@ -749,6 +762,7 @@ def _call(api: TestClient, case: Case, world: World, user: User) -> int:
         issue_id=world.issue.id,
         change_request_id=change_request_id,
         suggestion_id=world.suggestion.id,
+        job_id=world.job.id,
         decision_rule_id=world.decision_rule_id,
         baseline_id=world.baselines[0].id,
         other_baseline_id=world.baselines[1].id,

@@ -2,12 +2,19 @@
 
 import logging
 import uuid
+from typing import TYPE_CHECKING
 
 from celery import Task
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.core.celery_app import celery_app
 from app.core.database import session_scope
 from app.core.errors import AppError
+
+if TYPE_CHECKING:
+    from app.services.jobs import Attempt
+    from app.services.processing import ProcessingOutcome
 
 logger = logging.getLogger(__name__)
 
@@ -23,27 +30,75 @@ def process_document_task(document_id: str) -> str:
     """Extract and persist the requirements of an uploaded document (US-01 -> US-02 -> US-04).
 
     Takes the id as a string because task arguments travel as JSON. Returns the outcome
-    (``done`` / ``failed`` / ``skipped``). See ``app.services.processing`` for semantics.
+    (``done`` / ``failed`` / ``skipped`` / ``retry``). See ``app.services.processing`` for
+    semantics, and ``app.services.jobs`` for how a crash or a passing failure is retried.
     """
     # Imported here so the API process, which only *sends* this task, never loads the PDF/DOCX
     # parsing stack.
+    from app.services import jobs
     from app.services.processing import ProcessingOutcome, process_document
 
+    subject = uuid.UUID(document_id)
     with session_scope() as db:
-        outcome = process_document(db, uuid.UUID(document_id))
+        attempt = jobs.begin(db, jobs.PROCESS_DOCUMENT, subject)
+        if attempt is None or attempt.is_last:
+            outcome = process_document(db, subject)
+        else:
+            outcome = process_document(db, subject, final_attempt=False)
+        _settle_document_job(db, attempt, subject, outcome)
     if outcome is ProcessingOutcome.DONE:
         dispatch_analysis(document_id)
     return outcome.value
 
 
+def _settle_document_job(
+    db: Session, attempt: "Attempt | None", document_id: uuid.UUID, outcome: "ProcessingOutcome"
+) -> None:
+    from app.models import Document, DocumentStatus
+    from app.services import jobs
+    from app.services.processing import ProcessingOutcome, Stage
+
+    if attempt is None:
+        return
+    document = db.get(Document, document_id, populate_existing=True)
+    if outcome is ProcessingOutcome.SKIPPED:
+        # Another worker still holds the document: its own delivery settles the job.
+        if document is None or document.status is not DocumentStatus.PROCESSING:
+            jobs.finish(db, attempt)
+        return
+    reason = (document and document.error_message) or "The document could not be processed."
+    if outcome is ProcessingOutcome.RETRY:
+        jobs.retry(db, attempt, error=reason)
+    elif outcome is ProcessingOutcome.FAILED and not reason.startswith(f"[{Stage.EXTRACTION}]"):
+        jobs.finish(db, attempt, error=reason)
+    else:  # done, or a document nobody could read: the job did its work either way
+        jobs.finish(db, attempt)
+
+
 def dispatch_analysis(document_id: str) -> None:
-    """Queue the analysis of a processed document: embedding, candidates, classification
-    (``app.services.analysis_orchestrator``). By task name, so this module never imports the model
-    stack. Best effort: the document is already ``done``, and the analysis can be re-run."""
+    """Send the analysis of a processed document: embedding, candidates, classification
+    (``app.services.analysis_orchestrator``). Its job was stored with the requirements, so if the
+    broker is down here the next delivery round sends it."""
+    from app.models import BackgroundJob
+    from app.services import jobs
+
     try:
-        celery_app.send_task("analysis.run_document", args=[document_id], retry=False)
+        with session_scope() as db:
+            key = jobs.job_key(jobs.RUN_DOCUMENT, document_id)
+            job = db.scalar(select(BackgroundJob).where(BackgroundJob.key == key))
+            if job is not None:
+                jobs.deliver(db, job)
     except Exception:
-        logger.warning("Could not queue analysis of document %s", document_id, exc_info=True)
+        logger.warning("Could not send the analysis of document %s", document_id, exc_info=True)
+
+
+@celery_app.task(name="jobs.deliver")
+def deliver_jobs_task() -> int:
+    """Send pending background jobs, and again those a worker or the broker lost (Celery beat)."""
+    from app.services import jobs
+
+    with session_scope() as db:
+        return jobs.deliver_due(db)
 
 
 @celery_app.task(name="join_codes.expire")
@@ -63,13 +118,24 @@ def run_document_task(document_id: str) -> str | None:
     from app.classification.llm_client import get_llm_client
     from app.embeddings.model import get_embedder
     from app.embeddings.store import embed_document
+    from app.services import jobs
     from app.services.analysis_orchestrator import start_document_run
 
+    subject = uuid.UUID(document_id)
     with session_scope() as db:
-        embed_document(db, uuid.UUID(document_id), get_embedder())
-        run = start_document_run(
-            db, uuid.UUID(document_id), llm_configured=get_llm_client() is not None
-        )
+        attempt = jobs.begin(db, jobs.RUN_DOCUMENT, subject)
+        try:
+            embed_document(db, subject, get_embedder())
+            run = start_document_run(db, subject, llm_configured=get_llm_client() is not None)
+        except Exception as exc:
+            if attempt is None:
+                raise
+            db.rollback()
+            logger.exception("Analysis of document %s could not start", document_id)
+            # The type only: messages of model and database errors can hold paths or content.
+            jobs.retry(db, attempt, error=f"The analysis could not start ({type(exc).__name__}).")
+            return None
+        jobs.finish(db, attempt)
         return str(run.id) if run else None
 
 
@@ -123,16 +189,12 @@ def resume_waiting_task() -> list[str]:
 
 @celery_app.task(name="analysis.recover")
 def recover_analysis_task() -> None:
-    """Retry analysis deliveries and reclaim expired extraction attempts (US-03)."""
+    """Retry the deliveries of running analyses (US-03). Whole documents: ``jobs.deliver``."""
     from app.classification.llm_client import get_llm_client
-    from app.services.analysis_orchestrator import recover_analysis, send
-    from app.services.processing import expired_documents
+    from app.services.analysis_orchestrator import recover_analysis
 
     with session_scope() as db:
         recover_analysis(db, llm_configured=get_llm_client() is not None)
-        document_ids = expired_documents(db)
-    for document_id in document_ids:
-        send("documents.process", [str(document_id)])
 
 
 def _backoff(retries: int) -> int:
@@ -180,8 +242,6 @@ def classify_pair_in_run_task(self: Task, run_id: str, pair_id: str) -> str:
 def classify_group_in_run_task(self: Task, run_id: str, anchor_id: str, *pair_ids: str) -> str:
     """Classify the pairs of one group (all share ``anchor_id``) in one LLM call and count each
     (done, failed or waiting for budget). A retry pays only for the pairs still pending."""
-    from sqlalchemy import select
-
     from app.classification.budget import BudgetExceededError
     from app.classification.llm_client import LLMUnavailableError, get_llm_client
     from app.classification.tasks import classify_pair_group
