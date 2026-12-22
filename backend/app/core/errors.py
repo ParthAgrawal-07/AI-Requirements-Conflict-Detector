@@ -77,8 +77,8 @@ class PayloadTooLargeError(AppError):
     status_code = 413
     code = "payload_too_large"
 
-    def __init__(self, message: str) -> None:
-        super().__init__(message)
+    def __init__(self, message: str, *, code: str | None = None) -> None:
+        super().__init__(message, code=code)
 
 
 class ServiceUnavailableError(AppError):

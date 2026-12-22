@@ -84,6 +84,11 @@ The recovery task reconstructs outstanding work for older runs from the current 
 and check state. Extraction attempts from before the migration have no lease and are eligible
 for recovery. The migration retains historical pairs and marks obsolete AI findings and consequence reports stale.
 
+### AI data policy and file retention (0018)
+
+Adds columns only, with defaults, so the release before keeps working on the new schema. Existing projects keep external
+AI on and start with the hiding of confidential details on.
+
 ### Background jobs (0017)
 
 Adds `background_jobs` and a job for every document that is `queued` or `processing`. After the deploy those documents are

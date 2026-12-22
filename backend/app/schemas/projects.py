@@ -2,9 +2,11 @@
 
 import uuid
 from datetime import datetime
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.classification.redaction import MAX_TERMS
 from app.models import Project
 from app.models.enums import ProjectStatus
 from app.schemas.auth import RoleRef
@@ -32,6 +34,24 @@ class ProjectSettings(BaseModel):
     llm_budget_monthly_calls: int | None = Field(default=None, ge=0, le=1_000_000)
     required_approvals: int | None = Field(default=None, ge=1, le=3)
     chat_detection_enabled: bool | None = None
+    # ADR-42: what may be sent to an AI provider, and how long uploaded files are kept.
+    ai_external_enabled: bool | None = None
+    ai_providers: list[Literal["gemini", "groq"]] | None = Field(default=None, max_length=2)
+    ai_redaction_enabled: bool | None = None
+    ai_redacted_terms: list[Annotated[str, Field(min_length=2, max_length=100)]] | None = Field(
+        default=None, max_length=MAX_TERMS
+    )
+    document_retention_days: int | None = Field(default=None, ge=1, le=3650)
+
+    @field_validator("ai_redacted_terms")
+    @classmethod
+    def _terms(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        terms = list(dict.fromkeys(term.strip() for term in value))
+        if any(len(term) < 2 for term in terms):
+            raise ValueError("a term needs at least two characters")
+        return terms
 
 
 class ProjectCreate(ProjectSettings):
@@ -45,7 +65,8 @@ class ProjectCreate(ProjectSettings):
 
 
 class ProjectUpdate(ProjectSettings):
-    """Partial update: send only the fields to change. ``description: null`` clears it."""
+    """Partial update: send only the fields to change. ``null`` clears ``description``, allows every
+    AI provider (``ai_providers``) and keeps files (``document_retention_days``)."""
 
     name: str | None = Field(default=None, min_length=1, max_length=120)
     description: str | None = Field(default=None, max_length=2000)
@@ -56,8 +77,9 @@ class ProjectUpdate(ProjectSettings):
         return None if value is None else _clean_name(value)
 
     @model_validator(mode="after")
-    def _no_nulls_except_description(self) -> "ProjectUpdate":
-        for field in self.model_fields_set - {"description"}:
+    def _no_other_nulls(self) -> "ProjectUpdate":
+        may_be_null = {"description", "ai_providers", "document_retention_days"}
+        for field in self.model_fields_set - may_be_null:
             if getattr(self, field) is None:
                 raise ValueError(f"{field} cannot be null")
         return self
@@ -79,6 +101,11 @@ class ProjectRead(BaseModel):
     llm_budget_monthly_calls: int
     required_approvals: int
     chat_detection_enabled: bool
+    ai_external_enabled: bool
+    ai_providers: list[str] | None
+    ai_redaction_enabled: bool
+    ai_redacted_terms: list[str]
+    document_retention_days: int | None
     created_at: datetime
 
     @classmethod
@@ -96,6 +123,11 @@ class ProjectRead(BaseModel):
             llm_budget_monthly_calls=project.llm_budget_monthly_calls,
             required_approvals=project.required_approvals,
             chat_detection_enabled=project.chat_detection_enabled,
+            ai_external_enabled=project.ai_external_enabled,
+            ai_providers=project.ai_providers,
+            ai_redaction_enabled=project.ai_redaction_enabled,
+            ai_redacted_terms=project.ai_redacted_terms,
+            document_retention_days=project.document_retention_days,
             created_at=project.created_at,
         )
 

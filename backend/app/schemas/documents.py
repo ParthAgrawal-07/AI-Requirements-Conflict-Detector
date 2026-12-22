@@ -35,6 +35,8 @@ class DocumentRead(BaseModel):
     stakeholder_group: str | None
     uploaded_by: uuid.UUID
     uploaded_at: datetime
+    # When the project's retention period removed the stored file; its requirements stay (ADR-42).
+    file_removed_at: datetime | None
     # Set only on the upload response: the earlier document in this project with identical
     # content, if any. Informational — the upload is still accepted.
     duplicate_of: uuid.UUID | None = None
@@ -61,6 +63,7 @@ class DocumentRead(BaseModel):
             stakeholder_group=document.stakeholder_group,
             uploaded_by=document.uploaded_by,
             uploaded_at=document.uploaded_at,
+            file_removed_at=document.file_removed_at,
             duplicate_of=duplicate_of,
         )
 

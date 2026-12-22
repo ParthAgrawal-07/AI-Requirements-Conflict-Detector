@@ -25,6 +25,7 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin, enum_column
@@ -48,6 +49,9 @@ class Project(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         CheckConstraint("baseline_revision >= 0", name="baseline_revision_non_negative"),
         CheckConstraint(
             "feedback_alert_threshold BETWEEN 1 AND 100", name="feedback_alert_threshold_range"
+        ),
+        CheckConstraint(
+            "document_retention_days BETWEEN 1 AND 3650", name="document_retention_range"
         ),
         Index("ix_projects_workspace_id_status", "workspace_id", "status"),
     )
@@ -92,6 +96,16 @@ class Project(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     # US-15 (migration 0009a): false-positive dismissals of one pattern that surface it for tuning
     # in the AI feedback report. A signal for people; nothing retrains itself.
     feedback_alert_threshold: Mapped[int] = mapped_column(default=5, server_default=text("5"))
+
+    # ADR-42 (migration 0018): what may leave our servers, enforced in ``LLMClient``.
+    ai_external_enabled: Mapped[bool] = mapped_column(default=True, server_default=text("true"))
+    ai_providers: Mapped[list[str] | None] = mapped_column(JSONB)  # None: every configured one
+    ai_redaction_enabled: Mapped[bool] = mapped_column(default=True, server_default=text("true"))
+    ai_redacted_terms: Mapped[list[str]] = mapped_column(
+        JSONB, default=list, server_default=text("'[]'::jsonb")
+    )
+    # Days an uploaded file is kept once it is processed; None: until someone removes the document.
+    document_retention_days: Mapped[int | None]
 
     # Users are deactivated, never deleted, so SET NULL only matters for odd cleanup scripts.
     created_by: Mapped[uuid.UUID | None] = mapped_column(
