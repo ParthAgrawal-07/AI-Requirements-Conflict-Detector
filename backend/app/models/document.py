@@ -85,6 +85,9 @@ class Document(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     archived_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT")
     )
+    # Set when the project's retention period removed the stored file (ADR-42). The document stays
+    # in the list, and so does what was extracted from it.
+    file_removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     workspace: Mapped[Workspace] = relationship(back_populates="documents")
     uploader: Mapped[User] = relationship(foreign_keys=[uploaded_by])

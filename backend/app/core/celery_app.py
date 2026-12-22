@@ -59,6 +59,8 @@ celery_app.conf.update(
         # US-31, NFR-28: runs parked for budget resume when the project has calls left again.
         # ADR-39: background jobs that were not delivered, or that a worker never finished.
         "deliver-background-jobs": {"task": "jobs.deliver", "schedule": 30},
+        # ADR-42: files past their project's retention period. Hourly, in batches.
+        "expire-files": {"task": "documents.expire_files", "schedule": 60 * 60},
         "recover-analysis-work": {"task": "analysis.recover", "schedule": 60},
         "resume-waiting-runs": {"task": "analysis.resume_waiting", "schedule": 10 * 60},
     },

@@ -643,3 +643,14 @@ def test_stored_format_comes_from_the_detected_content(
     assert document is not None
     assert document.format is DocumentFormat.PDF
     assert document.storage_path.endswith(".pdf")  # normalised from ".PDF"
+
+
+def test_too_many_uploads_have_to_wait(
+    api: TestClient, auth_headers: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR-42: per person, and per workspace however many people take part."""
+    monkeypatch.setattr(get_settings(), "uploads_per_user", 1)
+    assert upload(api, unique_docx(), "a.docx", auth_headers).status_code == 202
+    refused = upload(api, unique_docx(), "b.docx", auth_headers)
+    assert refused.status_code == 429
+    assert 0 < int(refused.headers["Retry-After"]) <= 600

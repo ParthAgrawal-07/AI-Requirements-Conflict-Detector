@@ -69,6 +69,15 @@ services:
     build: !reset null
     restart: unless-stopped
 
+  # ADR-42: scans every upload when .env has COMPOSE_PROFILES=clamav and CLAMAV_HOST=clamav. Needs
+  # about 1.5 GB of memory for its signatures, which it updates itself.
+  clamav:
+    image: clamav/clamav:stable
+    profiles: ["clamav"]
+    volumes:
+      - clamav:/var/lib/clamav
+    restart: unless-stopped
+
   beat:
     image: rcd-backend
     pull_policy: never
@@ -101,4 +110,5 @@ services:
 volumes:
   caddy_data:
   caddy_config:
+  clamav:
   models:

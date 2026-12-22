@@ -8,7 +8,7 @@ from one that doesn't exist. Requirement listing (US-04) lives here too.
 Upload ordering, with cleanup until the upload is accepted:
 
 1. stage the stream to a temp file (size-limited, hashed)      → discard on failure
-2. validate the content                                         → discard on failure
+2. validate the content, scan it for malware, check the quota    → discard on failure
 3. insert the ``documents`` row, its processing job and the audit record (flush, no commit)
 4. move the temp file to its final key
 5. commit: the upload is accepted                                → delete file on failure
@@ -24,6 +24,7 @@ from typing import Any, BinaryIO
 from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.errors import ConflictError, PayloadTooLargeError
 from app.models import (
     AuditAction,
@@ -36,7 +37,7 @@ from app.models import (
     Requirement,
     User,
 )
-from app.services import jobs
+from app.services import jobs, malware
 from app.services.storage import LocalFileStorage, StagedFile, UploadTooLargeError
 from app.services.upload_validation import sanitize_filename, validate_upload
 
@@ -89,6 +90,8 @@ def create_document_from_upload(
     staged = _stage(storage, source, max_upload_size_mb)
     try:
         detected_format = validate_upload(staged.path, safe_name)
+        malware.scan(staged.path)
+        _check_quota(db, project.workspace_id, staged.size_bytes)
         duplicate_of = find_duplicate(db, project.workspace_id, project.id, staged.sha256)
     except BaseException:
         storage.discard(staged)
@@ -128,6 +131,62 @@ def create_document_from_upload(
 
     _hand_over(db, document, job)
     return document, duplicate_of
+
+
+def _check_quota(db: Session, workspace_id: uuid.UUID, size_bytes: int) -> None:
+    """Refuse a file the workspace has no room for (ADR-42). Uploads of one workspace take turns
+    here until they commit, so two at once cannot both take the last free megabyte."""
+    db.execute(select(func.pg_advisory_xact_lock(func.hashtext(f"uploads:{workspace_id}"))))
+    quota = get_settings().workspace_storage_quota_mb * 1024 * 1024
+    if storage_used(db, workspace_id) + size_bytes > quota:
+        raise PayloadTooLargeError(
+            f"This workspace has used its {quota // (1024 * 1024)} MB of storage. "
+            "Remove documents that are no longer needed, or ask an administrator for more.",
+            code="storage_quota_exceeded",
+        )
+
+
+def storage_used(db: Session, workspace_id: uuid.UUID) -> int:
+    """Bytes of the workspace's files that are still stored."""
+    used = db.scalar(
+        select(func.coalesce(func.sum(Document.size_bytes), 0)).where(
+            Document.workspace_id == workspace_id,
+            Document.archived_at.is_(None),
+            Document.file_removed_at.is_(None),
+        )
+    )
+    return int(used or 0)
+
+
+def expire_files(db: Session, storage: LocalFileStorage, *, limit: int = 500) -> int:
+    """Remove stored files past their project's retention period (NFR-14, ADR-42).
+
+    Only the file goes: the document stays listed, and its requirements, findings and history stay
+    (ADR-06). A file that could not be removed is tried again in the next round. The policy change
+    is audited with the project's settings; ``file_removed_at`` says when it took effect."""
+    due = db.scalars(
+        select(Document)
+        .join(Project, Project.id == Document.project_id)
+        .where(
+            Document.file_removed_at.is_(None),
+            Document.archived_at.is_(None),
+            Document.status.in_((DocumentStatus.DONE, DocumentStatus.FAILED)),
+            Document.uploaded_at
+            < func.now() - func.make_interval(0, 0, 0, Project.document_retention_days),
+        )
+        .order_by(Document.uploaded_at)
+        .limit(limit)
+        .with_for_update(of=Document, skip_locked=True)
+    ).all()
+    removed = 0
+    for document in due:
+        storage.delete(document.storage_path)
+        if storage.exists(document.storage_path):
+            continue
+        document.file_removed_at = datetime.now(UTC)
+        removed += 1
+    db.commit()
+    return removed
 
 
 def _hand_over(db: Session, document: Document, job: BackgroundJob) -> None:

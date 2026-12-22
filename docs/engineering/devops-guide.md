@@ -212,6 +212,25 @@ vectors. A build with a missing or broken model fails; a running release never n
   `python -m app.embeddings.artifacts install <folder>` where there is access and set `MODEL_DIR` to a copy of the folder.
 * **Is it working?** *Project settings → System status*, or `/health/ready?require=worker,embeddings` for monitoring.
 
+### Secrets
+
+`.env` on the host works, and every setting can also come from a **file** in `/run/secrets` named like the setting
+(`/run/secrets/jwt_secret`), which keeps it out of `docker inspect` and process listings. That is what Docker secrets and
+the Azure Key Vault mounts produce. An environment variable wins over a file, so remove it from `.env` when you move it.
+
+| Secret | Changing it |
+|---|---|
+| `JWT_SECRET` | Everyone signs in again |
+| `JOIN_CODE_PEPPER` | Open join codes stop working; create new ones |
+| `GEMINI_API_KEY`, `GROQ_API_KEY` | Create the new key, deploy, delete the old one |
+| `AZURE_STORAGE_CONNECTION_STRING`, storage keys in `.env.backup` | The account has two keys: switch to the second, then renew the first |
+| `BACKUP_PASSPHRASE` | **Do not change it in place**: older backups need the old one. Start a new repository path |
+
+### Virus scan
+
+`COMPOSE_PROFILES=clamav` and `CLAMAV_HOST=clamav` in `.env` start ClamAV and scan every upload (ADR-42). It needs about
+1.5 GB of memory and a minute to load; until it is ready, uploads answer `503 scanner_unavailable`.
+
 ## 5. Production Considerations (NFR-08, NFR-09, NFR-23)
 
 - Target uptime: 99.5%, consistent with IT/DevOps support expectations (NFR-08).

@@ -21,7 +21,8 @@ from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
 from app.api.deps import DbSession, requires, requires_any
 from app.core.config import get_settings
 from app.core.errors import ForbiddenError, NotFoundError
-from app.models import DocumentStatus, ImportMode
+from app.core.rate_limit import RateLimiter, enforce, get_rate_limiter
+from app.models import DocumentStatus, ImportMode, Project, User
 from app.schemas.common import ErrorResponse, Page
 from app.schemas.documents import DocumentRead
 from app.services import documents as document_service
@@ -31,17 +32,39 @@ from app.services.storage import LocalFileStorage, get_storage
 
 router = APIRouter(tags=["documents"])
 
+UPLOAD_WINDOW_SECONDS = 600
+
 _UPLOAD_ERRORS: dict[int | str, dict[str, object]] = {
     400: {
         "model": ErrorResponse,
         "description": "Unsupported, empty, corrupted or mismatched file "
         "(`unsupported_file_type`, `empty_file`, `corrupted_file`, "
-        "`file_content_mismatch`, `unsafe_file`)",
+        "`file_content_mismatch`, `unsafe_file`, `malware_found`)",
     },
     403: {"model": ErrorResponse, "description": "Missing the permission for this import mode"},
     404: {"model": ErrorResponse, "description": "Not a member, or no such project"},
-    413: {"model": ErrorResponse, "description": "File exceeds the configured size limit"},
+    413: {
+        "model": ErrorResponse,
+        "description": "File exceeds the size limit, or the workspace its storage "
+        "quota (`storage_quota_exceeded`)",
+    },
+    429: {"model": ErrorResponse, "description": "Too many uploads in the last ten minutes"},
+    503: {
+        "model": ErrorResponse,
+        "description": "The virus scanner or the file storage does not answer "
+        "(`scanner_unavailable`, `storage_unavailable`)",
+    },
 }
+
+
+def _limit_uploads(limiter: RateLimiter, user: User, project: Project) -> None:
+    """ADR-42. Per person first, so one busy person does not use up everyone's share."""
+    settings = get_settings()
+    for key, limit in (
+        (f"upload:user:{user.id}", settings.uploads_per_user),
+        (f"upload:workspace:{project.workspace_id}", settings.uploads_per_workspace),
+    ):
+        enforce(limiter, key, limit=limit, window_seconds=UPLOAD_WINDOW_SECONDS)
 
 
 @router.post(
@@ -57,6 +80,7 @@ def upload_document(
     ctx: Annotated[AccessContext, requires_any("doc.upload", "baseline.manage")],
     db: DbSession,
     storage: Annotated[LocalFileStorage, Depends(get_storage)],
+    limiter: Annotated[RateLimiter, Depends(get_rate_limiter)],
     response: Response,
     import_mode: Annotated[
         ImportMode,
@@ -73,6 +97,7 @@ def upload_document(
     project = project_service.get_project(db, project_id)
     if project is None:  # cannot happen after the access check; defensive
         raise NotFoundError("Project not found")
+    _limit_uploads(limiter, ctx.user, project)
 
     group = (stakeholder_group or "").strip() or None
     document, duplicate_of = document_service.create_document_from_upload(

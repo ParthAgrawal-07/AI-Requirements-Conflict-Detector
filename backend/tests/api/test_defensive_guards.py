@@ -84,7 +84,7 @@ GUARDS: list[tuple[str, Callable[[], object]]] = [
     ("issues.create_issue", lambda: issues.create_issue(ID, None, CTX, DB)),
     (
         "documents.upload_document",
-        lambda: documents.upload_document(ID, None, CTX, DB, None, None),
+        lambda: documents.upload_document(ID, None, CTX, DB, None, None, None),
     ),
     (
         "documents.get_document without a project scope",

@@ -35,6 +35,11 @@ UPDATABLE_FIELDS = (
     "llm_budget_monthly_calls",
     "required_approvals",
     "chat_detection_enabled",
+    "ai_external_enabled",
+    "ai_providers",
+    "ai_redaction_enabled",
+    "ai_redacted_terms",
+    "document_retention_days",
 )
 
 
