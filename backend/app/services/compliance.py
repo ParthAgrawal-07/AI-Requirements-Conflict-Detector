@@ -481,7 +481,7 @@ CSV_COLUMNS = (
 _FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
 
 
-def _cell(value: str) -> str:
+def safe_cell(value: str) -> str:
     return f"'{value}" if value.startswith(_FORMULA_START) else value
 
 
@@ -493,10 +493,10 @@ def as_csv(rows: list[TrailRow]) -> str:
         writer.writerow(
             [
                 row.at.astimezone(UTC).isoformat(),
-                _cell(row.actor_name or ""),
+                safe_cell(row.actor_name or ""),
                 str(row.actor_id),
                 row.action,
-                _cell(row.requirement_label or ""),
+                safe_cell(row.requirement_label or ""),
                 str(row.requirement_id or ""),
                 str(row.finding_id or ""),
                 json.dumps(row.details, sort_keys=True),

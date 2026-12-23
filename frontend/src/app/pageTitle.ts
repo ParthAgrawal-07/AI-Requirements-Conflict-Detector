@@ -29,6 +29,7 @@ const TITLES: [path: string, title: string][] = [
   [`${PROJECT}/changes/new`, "New change request"],
   [`${PROJECT}/changes/:changeRequestId`, "Change request"],
   [`${PROJECT}/changes`, "Change requests"],
+  [`${PROJECT}/traceability`, "Traceability"],
   [`${PROJECT}/baselines/srs`, "Updated SRS"],
   [`${PROJECT}/baselines`, "Baselines"],
   [`${PROJECT}/insights/ai-feedback`, "AI feedback"],

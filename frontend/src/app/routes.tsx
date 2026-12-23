@@ -293,6 +293,13 @@ export const routes: RouteObject[] = [
                 ),
               },
               {
+                path: "traceability",
+                lazy: page(
+                  () => import("../features/traceability/TraceabilityPage"),
+                  (m) => m.TraceabilityPage,
+                ),
+              },
+              {
                 path: "baselines/srs",
                 lazy: page(
                   () => import("../features/srs/SrsPage"),

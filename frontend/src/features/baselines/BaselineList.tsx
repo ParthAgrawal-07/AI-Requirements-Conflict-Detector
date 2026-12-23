@@ -59,7 +59,10 @@ export function BaselineList() {
             Frozen snapshots of the approved and implemented requirements. Snapshots never change.
           </p>
         </div>
-        <Link to={`/w/${workspaceId}/p/${projectId}/baselines/srs`}>Updated SRS →</Link>
+        <div className="page-actions">
+          <Link to={`/w/${workspaceId}/p/${projectId}/traceability`}>Traceability →</Link>
+          <Link to={`/w/${workspaceId}/p/${projectId}/baselines/srs`}>Updated SRS →</Link>
+        </div>
       </header>
 
       <ExcludedBanner

@@ -51,6 +51,7 @@ from app.api import (
     suggestions,
     system_status,
     timeline,
+    traceability,
     workspaces,
 )
 from app.core.auth import get_current_user
@@ -107,6 +108,7 @@ for _router in (
     change_summary.router,
     compliance.router,
     timeline.router,
+    traceability.router,
     review_center.router,
     severity.router,
     ai_feedback.router,

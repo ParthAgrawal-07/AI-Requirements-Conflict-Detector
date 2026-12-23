@@ -1698,6 +1698,14 @@ a.stat-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
 .status-list li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .status-list li > strong { min-width: 200px; }
 
+/* Traceability matrix */
+.trace-table { min-width: 980px; }
+.trace-table tbody th { font-weight: 400; text-align: left; max-width: 320px; white-space: normal; }
+.trace-table tbody th p { margin: 4px 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.trace-table td { vertical-align: top; overflow-wrap: anywhere; }
+.trace-table ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.trace-table td .badge { margin: 0 4px 4px 0; white-space: nowrap; }
+
 /* First steps on Home: the way to the first baseline. */
 .first-steps { border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-4); margin-bottom: var(--space-5); }
 .first-steps header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
