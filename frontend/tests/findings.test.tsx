@@ -119,4 +119,15 @@ describe("FindingsPage", () => {
     renderWithProviders(<FindingsPage />, { route: "/w/w1/p/p1/findings", path: PATH });
     expect(await screen.findByText(/No findings yet/)).toBeInTheDocument();
   });
+
+  it("shows the best supported findings first, or the most severe on request (ADR-44)", async () => {
+    const { fetchMock } = mockApi({ "GET /api/v1/projects/p1/findings": page([CONFLICT]) });
+    const asked = (query: string) => fetchMock.mock.calls.some(([input]) => String(input).includes(query));
+    const { user } = renderWithProviders(<FindingsPage />, { route: "/w/w1/p/p1/findings", path: PATH });
+
+    await screen.findByRole("article", { name: /Conflicting finding/ });
+    expect(asked("sort=evidence")).toBe(true);
+    await user.selectOptions(screen.getByLabelText("Show first"), "severity");
+    await vi.waitFor(() => expect(asked("sort=severity")).toBe(true));
+  });
 });

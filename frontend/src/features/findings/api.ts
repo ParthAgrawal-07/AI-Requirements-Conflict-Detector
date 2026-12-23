@@ -64,6 +64,8 @@ export interface Finding {
   low_confidence: boolean;
   /** How often AI findings like this were right when measured; null when nobody measured it. */
   reliability?: Reliability | null;
+  /** What rule checks say when they find the same conflict in the stated values (ADR-44). */
+  rules_agreeing?: string[];
   explanation: string;
   evidence_spans: EvidenceSpan[];
   requirements: FindingRequirement[];
@@ -125,6 +127,8 @@ export interface FindingFilters {
   source?: string; // "ai", "rule", "person" (comma-separated)
   /** Dismissed findings too: the dashboard counts them (US-15 hides them by default). */
   include_dismissed?: boolean;
+  /** "evidence": most often right in the measured runs first (ADR-44). */
+  sort?: "evidence" | "severity";
   limit: number;
   offset: number;
 }

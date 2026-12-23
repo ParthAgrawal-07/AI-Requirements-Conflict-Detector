@@ -3,13 +3,14 @@
 import importlib
 import json
 import sys
+from collections.abc import Iterator
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
 from app.classification import reliability
 from app.classification.prompting import GROUP_PROMPT_LABEL, SINGLE_PROMPT_VERSION
-from app.schemas.findings import ReliabilityRead
 
 GROQ = "groq/openai/gpt-oss-120b"
 EVAL = Path(__file__).parents[3] / "eval"
@@ -44,7 +45,18 @@ def test_the_prompts_in_use_are_measured(category: str, prompt: str) -> None:
 )
 def test_another_model_or_prompt_has_no_figure(model: str | None, prompt: str | None) -> None:
     assert reliability.measured(model, prompt, "Conflicting") is None
-    assert ReliabilityRead.of(model, prompt, "Conflicting") is None
+
+
+def test_a_conflict_a_rule_check_agrees_with_is_counted_apart() -> None:
+    """ADR-44: with a rule's agreement 13 of 13 were right, without it 11 of 19."""
+    alone = reliability.measured(GROQ, GROUP_PROMPT_LABEL, "Conflicting")
+    agreed = reliability.measured(GROQ, GROUP_PROMPT_LABEL, "Conflicting", rule_agrees=True)
+    assert alone is not None and agreed is not None
+    assert agreed.share > alone.share
+    # only conflicts are split: a rule says nothing about a duplicate
+    assert reliability.measured(
+        GROQ, GROUP_PROMPT_LABEL, "Duplicate", rule_agrees=True
+    ) == reliability.measured(GROQ, GROUP_PROMPT_LABEL, "Duplicate")
 
 
 def test_a_perfect_small_sample_is_not_certain() -> None:
@@ -54,20 +66,44 @@ def test_a_perfect_small_sample_is_not_certain() -> None:
     assert reliability.wilson_interval(0, 0) == (0.0, 1.0)
 
 
-@pytest.mark.skipif(not EVAL.exists(), reason="eval/ is not mounted")
-def test_the_table_is_what_the_recorded_runs_say(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The counts shown to people come from the recordings and labels, not from hand edits."""
-    monkeypatch.syspath_prepend(str(EVAL))
+@pytest.fixture(scope="module")
+def calibration() -> Iterator[ModuleType]:
+    if not EVAL.exists():
+        pytest.skip("eval/ is not mounted")
     before = set(sys.modules)
+    sys.path.insert(0, str(EVAL))
     try:
-        calibration = importlib.import_module("calibration")
-        outcomes = calibration.pair_outcomes() + calibration.single_outcomes()
-        committed = json.loads(reliability.TABLE_PATH.read_text(encoding="utf-8"))
-        assert calibration.table(outcomes) == committed
-        measures = calibration.measure(outcomes)
-        report = json.loads((EVAL / "reports" / "calibration.json").read_text(encoding="utf-8"))
-        assert {k: report[k] for k in measures} == measures
+        yield importlib.import_module("calibration")
     finally:
+        sys.path.remove(str(EVAL))
         for name in set(sys.modules) - before:
             if str(getattr(sys.modules[name], "__file__", "")).startswith(str(EVAL)):
                 del sys.modules[name]
+
+
+def test_the_table_is_what_the_recorded_runs_say(calibration: ModuleType) -> None:
+    """The counts shown to people come from the recordings and labels, not from hand edits."""
+    outcomes = calibration.pair_outcomes() + calibration.single_outcomes()
+    committed = json.loads(reliability.TABLE_PATH.read_text(encoding="utf-8"))
+    assert calibration.table(outcomes, calibration.rule_outcomes()) == committed
+    measures = calibration.measure(outcomes)
+    report = json.loads((EVAL / "reports" / "calibration.json").read_text(encoding="utf-8"))
+    assert {k: report[k] for k in measures} == measures
+
+
+def test_accuracy_did_not_get_worse(calibration: ModuleType) -> None:
+    """The regression gate (US-05, NFR-21). Today's prompts, parsing, Dependent gate and rule checks
+    answer benchmark v2 from the recorded replies; no category may lose a right finding or gain a
+    wrong one. It also fails when a prompt's wording changed: that needs a new live run
+    (.github/workflows/ai-benchmark.yml). After a real improvement run
+    ``python eval/calibration.py --write`` and commit the new baseline."""
+    baseline = json.loads((EVAL / "baseline.json").read_text(encoding="utf-8"))
+    now = calibration.quality()
+    worse = [
+        f"{category} ({split}): {name} {before[name]} -> {now[category][split][name]}"
+        for category, splits in baseline.items()
+        for split, before in splits.items()
+        for name, sign in (("right", 1), ("wrong", -1), ("missed", -1))
+        if sign * now[category][split][name] < sign * before[name]
+    ]
+    assert not worse

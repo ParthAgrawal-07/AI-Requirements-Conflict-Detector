@@ -30,6 +30,8 @@ the score does not separate right from wrong at all (57% and 48%). The earlier "
 | Category | dev | held-out | both | 95% interval |
 |---|---|---|---|---|
 | Conflicting | 14/18 | 10/14 | **24/32 (75%)** | 58–87% |
+| … a rule check agrees | 6/6 | 7/7 | **13/13** | 77–100% |
+| … no rule check agrees | 8/12 | 3/7 | **11/19 (58%)** | 36–77% |
 | Duplicate | 11/11 | 4/4 | **15/15** | 80–100% |
 | Dependent | 5/9 | 3/7 | **8/16 (50%)** | 28–72% |
 | Ambiguous | 10/11 | 4/5 | **14/16 (88%)** | 64–97% |
@@ -49,7 +51,23 @@ The share of right findings per category, with one right and one wrong added, fi
 So the category says more about a finding than the model's own number. The app shows the score by its name ("AI score")
 and the counts of §2 beside it.
 
-## 4. Limits
+## 4. What separates right from wrong conflicts
+
+The rule checks (US-58) compare stated values without AI. Where one finds the same contradiction as the AI, the AI's
+conflict was right 13 of 13 times; elsewhere 11 of 19 (§2). Counting these apart, fitted on dev and read on held-out:
+
+| | Brier score | Calibration error | A right finding ranked above a wrong one |
+|---|---|---|---|
+| The model's score | 0.322 | 0.314 | 73% |
+| A share per category | 0.222 | **0.124** | 66% |
+| **… and rule agreement** | **0.202** | 0.163 | **79%** |
+
+The findings page therefore lists the best supported findings first (ADR-44). With 23 right and 13 wrong held-out
+findings, a few of them decide these differences. Nothing is hidden: the 19 conflicts without agreement include 11
+real ones. In the app the rule checks may also use values a model read from text the patterns cannot parse; that was
+not part of this measurement.
+
+## 5. Limits
 
 * **Small.** 36 held-out findings; one finding moves a held-out category by 7 to 25 points. That is why the app shows
   counts and an interval, and not one precise percentage. No claim is made for documents of other kinds.
@@ -61,11 +79,11 @@ and the counts of §2 beside it.
   prompt v2, so v6 has never been measured end to end; two of the nine were flagged and are left out here.
 * **Severity** still uses the raw score (High needs 0.85 or more), which nearly every conflict passes.
 
-## 5. Repeat
+## 6. Repeat
 
 ```bash
 python eval/calibration.py            # print
-python eval/calibration.py --write    # update calibration.json and the app's reliability.json
+python eval/calibration.py --write    # update calibration.json, baseline.json and the app's reliability.json
 ```
 
 A new prompt version or model shows "not measured" until it is run on the benchmark and this script is pointed at the

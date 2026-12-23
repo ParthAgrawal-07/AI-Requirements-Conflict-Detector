@@ -1,0 +1,62 @@
+{
+  "Conflicting": {
+    "dev": {
+      "right": 15,
+      "wrong": 4,
+      "missed": 0
+    },
+    "heldout": {
+      "right": 10,
+      "wrong": 4,
+      "missed": 0
+    }
+  },
+  "Duplicate": {
+    "dev": {
+      "right": 11,
+      "wrong": 0,
+      "missed": 3
+    },
+    "heldout": {
+      "right": 4,
+      "wrong": 0,
+      "missed": 0
+    }
+  },
+  "Dependent": {
+    "dev": {
+      "right": 5,
+      "wrong": 5,
+      "missed": 5
+    },
+    "heldout": {
+      "right": 3,
+      "wrong": 4,
+      "missed": 1
+    }
+  },
+  "Ambiguous": {
+    "dev": {
+      "right": 10,
+      "wrong": 1,
+      "missed": 0
+    },
+    "heldout": {
+      "right": 4,
+      "wrong": 1,
+      "missed": 0
+    }
+  },
+  "Incomplete": {
+    "dev": {
+      "right": 9,
+      "wrong": 2,
+      "missed": 0
+    },
+    "heldout": {
+      "right": 2,
+      "wrong": 4,
+      "missed": 0
+    }
+  }
+}

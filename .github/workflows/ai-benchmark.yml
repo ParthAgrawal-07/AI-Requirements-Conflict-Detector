@@ -1,0 +1,62 @@
+name: AI benchmark (live)
+
+# Asks the real model every question of benchmark v2 and saves its replies (NFR-21, ADR-44). Started by
+# hand only: it uses the provider's quota. Run it when a prompt or the model changes; until then the
+# regression test in backend CI answers from the recorded replies.
+# Needs the repository secret GROQ_API_KEY.
+
+on:
+  workflow_dispatch:
+    inputs:
+      group_version:
+        description: Group prompt version (pairs)
+        default: v3
+      single_version:
+        description: Single-requirement prompt version
+        default: v3
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350 # the free tier allows 8,000 tokens a minute
+    env:
+      LLM_PROVIDER: groq
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      GROUP_VERSION: ${{ inputs.group_version }}
+      SINGLE_VERSION: ${{ inputs.single_version }}
+      # Settings the app requires at start; the benchmark uses neither a database nor Redis.
+      DATABASE_URL: postgresql://unused:unused@localhost/unused
+      REDIS_URL: redis://localhost:6379/0
+      JWT_SECRET: not-a-secret-the-benchmark-signs-nothing
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that the key is set
+        run: test -n "$GROQ_API_KEY" || { echo "::error::Add the repository secret GROQ_API_KEY"; exit 1; }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: backend/requirements*
+      - name: Install dependencies
+        working-directory: backend
+        run: |
+          pip install -r requirements-torch.txt
+          pip install --no-deps --require-hashes -r requirements-dev.lock
+      - name: Single requirements
+        run: >-
+          python eval/single_prompt_eval.py --version "$SINGLE_VERSION" --split all --llm live
+          --record single_pack.json --json single_all.json
+      - name: Pairs
+        run: >-
+          python eval/pair_prompt_eval.py --mode group --group-version "$GROUP_VERSION"
+          --candidates hybrid-adr35 --threshold 0.60 --dependent-gate --split all --llm live
+          --record group_pack.json --json group_all.json
+      - name: Keep the replies
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-benchmark
+          path: "*_*.json"

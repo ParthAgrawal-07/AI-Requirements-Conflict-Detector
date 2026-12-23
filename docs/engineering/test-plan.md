@@ -86,6 +86,7 @@ Accuracy is measured as precision, recall and F1 **per category** on a labelled 
 - **Context ablation:** each category with and without the context pack at CP1 and in the final report (NFR-39).
 - **Suggestions:** distribution of the six structured outcomes per category, plus an expert-rated correctness score on at least 30 suggestions, because acceptance is not correctness (NFR-36).
 - **Confidence (NFR-22):** `eval/calibration.py` compares the model's score with the share of findings that are right, per category, from the recorded runs; the counts shown in the app come from it (ADR-43). Re-run it when a prompt or model changes.
+- **Regression gate:** `test_accuracy_did_not_get_worse` replays the recorded replies through today's code in backend CI and compares with `eval/baseline.json` (ADR-44). A new live run is started by hand with `ai-benchmark.yml`.
 - In use, the share of human-raised findings that AI and rules had not flagged ("AI misses") is tracked per category.
 
 ## 5. Definition of Done (testing items)
