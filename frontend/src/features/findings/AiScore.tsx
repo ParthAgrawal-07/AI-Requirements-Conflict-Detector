@@ -1,8 +1,11 @@
+import { Badge } from "../../components/Badge";
 import type { Finding } from "./api";
 
-type Scored = Pick<Finding, "source" | "category" | "ai_category" | "confidence_percent" | "reliability">;
+type Scored = Pick<Finding, "source" | "category" | "ai_category" | "confidence_percent" | "reliability" | "rules_agreeing">;
 
 const measuredCategory = (finding: Scored) => finding.ai_category ?? finding.category;
+
+const agrees = (finding: Scored) => (finding.rules_agreeing ?? []).length > 0;
 
 /** The AI's own score, named as such, beside how often findings like it were right when measured
  *  (US-07, ADR-43). The score averaged 95% where 75% were right, so it is never shown alone as
@@ -13,6 +16,14 @@ export function AiScore({ finding }: { finding: Scored }) {
   return (
     <span className="ai-score">
       <span className="confidence">AI score {finding.confidence_percent}%</span>
+      {agrees(finding) && (
+        <>
+          {" "}
+          <Badge tone="approved" icon="✓">
+            A rule check agrees
+          </Badge>
+        </>
+      )}
       {measured && (
         <span className="muted small">
           {" "}
@@ -29,10 +40,11 @@ export function AiScoreNote({ finding }: { finding: Scored }) {
   const measured = finding.reliability;
   return (
     <p className="small ai-score-note">
+      {agrees(finding) && <>A rule check found the same conflict: {finding.rules_agreeing?.join("; ").toLowerCase()}. </>}
       The AI scored this {finding.confidence_percent}% itself.{" "}
       {measured ? (
         <>
-          In tests, {measured.right} of {measured.findings} {measuredCategory(finding).toLowerCase()} findings were right.
+          In tests, {measured.right} of {measured.findings} {measuredCategory(finding).toLowerCase()} findings {agrees(finding) ? "with that agreement " : ""}were right.
           That is a small sample, so expect between {measured.low_percent}% and {measured.high_percent}%.
         </>
       ) : (

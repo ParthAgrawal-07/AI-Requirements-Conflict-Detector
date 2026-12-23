@@ -106,7 +106,9 @@ def category_guidance(
 def _lint_patterns() -> tuple[tuple[re.Pattern[str], str], ...]:
     entries = json.loads(LINT_CATALOGUE.read_text(encoding="utf-8"))["entries"]
     return tuple(
-        (re.compile(entry["pattern"], re.IGNORECASE), entry["message"])
+        # ``prompt_pattern``: the wording the measured runs used, where the composer's lint has
+        # since been corrected. Changing it changes prompts, so it needs a benchmark run.
+        (re.compile(entry.get("prompt_pattern", entry["pattern"]), re.IGNORECASE), entry["message"])
         for entry in entries
         if entry.get("category") == "vague"
     )

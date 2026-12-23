@@ -5,7 +5,8 @@
     {
       "id": "vague.speed",
       "category": "vague",
-      "pattern": "\\b(fast|quick|quickly|rapid|rapidly|responsive|promptly|in a timely manner|without delay)\\b",
+      "pattern": "\\b(fast|quick|quickly|rapid|rapidly|responsive|promptly|in a timely (?:manner|fashion|way)|without delay|frequently|regularly|often)\\b",
+      "prompt_pattern": "\\b(fast|quick|quickly|rapid|rapidly|responsive|promptly|in a timely manner|without delay)\\b",
       "message": "Speed word without a number.",
       "hint": "Say how fast, e.g. \"within 2 seconds for 95% of requests\".",
       "severity": "warning"
@@ -29,7 +30,8 @@
     {
       "id": "vague.quantity",
       "category": "vague",
-      "pattern": "\\b(some|several|many|few|a lot of|large|small|most|minimal|sufficient|adequate|appropriate|reasonable)\\b",
+      "pattern": "\\b(some|several|many|few|a lot of|large|small|most(?!\\s+(?:\\d|an?\\b|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve))|minimal|sufficient|adequate|appropriate|reasonable)\\b",
+      "prompt_pattern": "\\b(some|several|many|few|a lot of|large|small|most|minimal|sufficient|adequate|appropriate|reasonable)\\b",
       "message": "Quantity word without a number.",
       "hint": "Replace it with a number or a range.",
       "severity": "warning"
@@ -53,7 +55,7 @@
     {
       "id": "unbounded.universal",
       "category": "unbounded",
-      "pattern": "\\b(all|every|always|never|any|none|unlimited|infinite)\\b",
+      "pattern": "\\b(all|every(?!\\s+(?:\\d|second|minute|hour|day|week|month|quarter|year|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve))|always|never|any|none|unlimited|infinite)\\b",
       "message": "Absolute word: is there really no exception?",
       "hint": "Keep it only if no exception exists; otherwise name the scope.",
       "severity": "info"

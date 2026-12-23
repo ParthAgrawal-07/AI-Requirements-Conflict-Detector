@@ -390,8 +390,9 @@ Response 200 (list):
       "id": "uuid", "project_id": "uuid", "source": "AI",
       "category": "Conflicting", "status": "flagged", "severity": null,
       "confidence": 0.87, "confidence_percent": 87, "low_confidence": false,
-      "reliability": {"right": 24, "findings": 32, "percent": 75, "low_percent": 58, "high_percent": 87,
+      "reliability": {"right": 13, "findings": 13, "percent": 100, "low_percent": 77, "high_percent": 100,
                       "dataset": "benchmark v2 (planted SRS and posts)"},
+      "rules_agreeing": ["Different limits for the same measure"],
       "explanation": "REQ-014 requires a reply within 2 s; REQ-041 allows 10 s.",
       "evidence_spans": [{"requirement_id": "uuid", "label": "REQ-014", "quote": "within 2 seconds", "start": 31, "end": 47}],
       "requirements": [{"id": "uuid", "label": "REQ-014", "body": "...", "state": "approved", "is_protected": false, ...}],
@@ -405,7 +406,8 @@ Response 200 (list):
 
 `confidence` is the model's own score, not a chance of being right. `reliability` is what was measured for the same
 model, prompt version and AI category, with a 95% interval; `null` when nobody measured it and for rule and person
-findings (ADR-43).
+findings (ADR-43). `rules_agreeing` says what rule checks found on the same pair when they see the same conflict.
+`sort` is `confidence` (default), `evidence` (most often right in the measured runs first, ADR-44) or `severity`.
 
 ### `PATCH /findings/{id}`
 

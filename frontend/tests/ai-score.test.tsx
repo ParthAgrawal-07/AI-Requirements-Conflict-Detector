@@ -43,4 +43,17 @@ describe("AiScore (US-07, ADR-43)", () => {
     );
     expect(container).toBeEmptyDOMElement();
   });
+
+  it("says when a rule check found the same conflict", () => {
+    const agreed = { ...finding, category: "Conflicting" as const, ai_category: null, rules_agreeing: ["Different limits for the same measure"] };
+    const { container } = render(
+      <>
+        <AiScore finding={agreed} />
+        <AiScoreNote finding={agreed} />
+      </>,
+    );
+    expect(screen.getByText("A rule check agrees")).toBeInTheDocument();
+    expect(container).toHaveTextContent("A rule check found the same conflict: different limits for the same measure.");
+    expect(container).toHaveTextContent("8 of 16 conflicting findings with that agreement were right");
+  });
 });
