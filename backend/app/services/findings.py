@@ -189,28 +189,24 @@ _ORDER = {
 }
 
 
-def _mentions(text: str) -> ColumnElement[bool]:
+def _mentions(project_id: uuid.UUID, text: str) -> ColumnElement[bool]:
     """The explanation, or the ID or text of a requirement involved, contains the words."""
 
-    def of(column: Any) -> ColumnElement[bool]:
-        return column.in_(  # type: ignore[no-any-return]
-            select(Requirement.id).where(
-                Requirement.project_id == Finding.project_id,
-                or_(
-                    Requirement.source_req_id.icontains(text, autoescape=True),
-                    Requirement.body.icontains(text, autoescape=True),
-                ),
-            )
-        )
-
-    pair = aliased(CandidatePair)
+    # Not correlated with the finding, so the database reads the requirements once, not per row.
+    hits = select(Requirement.id).where(
+        Requirement.project_id == project_id,
+        or_(
+            Requirement.source_req_id.icontains(text, autoescape=True),
+            Requirement.body.icontains(text, autoescape=True),
+        ),
+    )
+    pairs = select(CandidatePair.id).where(
+        or_(CandidatePair.requirement_a_id.in_(hits), CandidatePair.requirement_b_id.in_(hits))
+    )
     return or_(
         Finding.explanation.icontains(text, autoescape=True),
-        of(Finding.requirement_id),
-        exists().where(
-            pair.id == Finding.candidate_pair_id,
-            or_(of(pair.requirement_a_id), of(pair.requirement_b_id)),
-        ),
+        Finding.requirement_id.in_(hits),
+        Finding.candidate_pair_id.in_(pairs),
     )
 
 
@@ -247,7 +243,7 @@ def list_findings(
     if reviewer_id is not None:
         conditions.append(Finding.reviewer_id == reviewer_id)
     if text and text.strip():
-        conditions.append(_mentions(text.strip()))
+        conditions.append(_mentions(project.id, text.strip()))
     if about is not None and about.any:  # a filtered dashboard card's drill-down (B16)
         conditions.append(
             analytics.findings_about(analytics.matching_requirements(project.id, about))
