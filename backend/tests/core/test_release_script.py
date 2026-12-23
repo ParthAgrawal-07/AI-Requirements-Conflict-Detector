@@ -166,17 +166,26 @@ def test_it_explains_itself_without_arguments(host: Host) -> None:
     assert host.run().returncode == 2
 
 
-def test_backups_are_part_of_a_release_only_when_switched_on(host: Host) -> None:
+@pytest.mark.parametrize(
+    ("switch", "layer"),
+    [
+        ("BACKUPS_ENABLED", "docker-compose.backup.yml"),
+        ("MONITORING_ENABLED", "docker-compose.monitoring.yml"),
+    ],
+)
+def test_optional_parts_are_released_only_when_switched_on(
+    host: Host, switch: str, layer: str
+) -> None:
     host.works(*host.shas)
-    (host.clone / ".env").write_text("BACKUPS_ENABLED=true\n")
-    host.run(host.shas[1])  # a revision from before backups existed
-    assert not any("docker-compose.backup.yml" in call for call in host.calls)
+    (host.clone / ".env").write_text(f"{switch}=true\n")
+    host.run(host.shas[1])  # a revision from before it existed
+    assert not any(layer in call for call in host.calls)
 
-    (host.clone / "docker-compose.backup.yml").touch()
+    (host.clone / layer).touch()
     host.run(host.shas[2])
-    assert any("docker-compose.backup.yml" in call and " up " in call for call in host.calls)
+    assert any(layer in call and " up " in call for call in host.calls)
 
-    (host.clone / ".env").write_text("BACKUPS_ENABLED=false\n")
+    (host.clone / ".env").write_text(f"{switch}=false\n")
     host.calls_file.write_text("")
     host.run(host.shas[2])
-    assert not any("docker-compose.backup.yml" in call for call in host.calls)
+    assert not any(layer in call for call in host.calls)

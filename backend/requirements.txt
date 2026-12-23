@@ -28,6 +28,10 @@ pgvector>=0.3,<1
 celery>=5.4,<6
 redis>=5.0,<9
 
+# ── Monitoring (ADR-45) ──────────────────────────────────
+prometheus-client>=0.21,<1         # GET /metrics, off unless METRICS_ENABLED
+sentry-sdk>=3.1,<4                 # unexpected errors without their content, off unless SENTRY_DSN
+
 # ── File storage (ADR-41) ────────────────────────────────
 azure-storage-blob>=12.20,<13      # UPLOAD_STORAGE=azure
 
