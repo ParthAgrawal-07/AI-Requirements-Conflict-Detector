@@ -115,6 +115,7 @@ class AuditAction(StrEnum):
     PROTECTION_CHANGED = "protection_changed"
     SIGNED_OFF = "signed_off"
     ESCALATED = "escalated"  # A2 — escalations are audited (FR-36)
+    REVIEWER_ASSIGNED = "reviewer_assigned"  # ADR-46
     # Tenancy (Sprint 0–1). Identifiers only — never requirement or message text (CR-04).
     WORKSPACE_CREATED = "workspace_created"
     WORKSPACE_UPDATED = "workspace_updated"

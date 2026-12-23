@@ -62,6 +62,9 @@ PROTECTED_ONLY_OPT_INS: set[tuple[str, str]] = {
     # US-10 / CR-19: ``app.services.review_state.may_review`` (tests/api/test_finding_review.py).
     ("POST", "/api/v1/findings/{finding_id}/review"),
     ("PATCH", "/api/v1/findings/{finding_id}/severity"),
+    # ADR-46: the same guard, per finding (tests/api/test_review_center.py).
+    ("PUT", "/api/v1/findings/{finding_id}/assignment"),
+    ("POST", "/api/v1/projects/{project_id}/findings/dismiss"),
 }
 
 

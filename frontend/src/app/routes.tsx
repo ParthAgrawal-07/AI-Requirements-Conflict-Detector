@@ -216,6 +216,13 @@ export const routes: RouteObject[] = [
                 ),
               },
               {
+                path: "review",
+                lazy: page(
+                  () => import("../features/review/ReviewCenterPage"),
+                  (m) => m.ReviewCenterPage,
+                ),
+              },
+              {
                 path: "map",
                 lazy: page(
                   () => import("../features/map/MapPage"),
