@@ -88,10 +88,13 @@ describe("Go to (Ctrl+K)", () => {
   });
 
   it("finds a requirement and opens it on the map", async () => {
-    const { user } = show("p1");
+    const { user, calls } = show("p1");
     await user.click(screen.getByRole("button", { name: /Go to/ }));
     await user.type(await field(), "014");
     await user.click(await screen.findByRole("option", { name: /^REQ-014/ }));
+    // Only what was typed is ever asked: a list of everything would put another one first.
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.every((call) => call.path.includes("q=014"))).toBe(true);
     expect(address).toBe("/w/w1/p/p1/map?focus=r1");
   });
 

@@ -19,10 +19,11 @@ export function requirementLabel(requirement: { source_req_id: string | null; bo
  *  wanted is cancelled (its signal aborts the request). */
 export function useRequirementSearch(projectId: string, typed: string, enabled = true) {
   const q = useDebounced(typed.trim(), SEARCH_DEBOUNCE_MS);
+  const settled = q === typed.trim();
   const search = useInfiniteQuery({
     queryKey: ["requirements", projectId, "search", q],
     initialPageParam: 0,
-    enabled,
+    enabled: enabled && settled, // never for the words of a moment ago
     queryFn: ({ pageParam, signal }) =>
       apiFetch<Page<RequirementRead>>(`/projects/${projectId}/requirements`, {
         query: { q, sort: "match", limit: PAGE, offset: pageParam },
@@ -37,7 +38,9 @@ export function useRequirementSearch(projectId: string, typed: string, enabled =
   return {
     options: pages.flatMap((page) => page.items).map((r) => ({ id: r.requirement_id, label: requirementLabel(r) })),
     total: pages[0]?.total ?? 0,
-    loading: search.isFetching || q !== typed.trim(),
+    loading: search.isFetching || !settled,
+    /** The options answer what is typed now, not what was typed a moment ago. */
+    settled,
     failed: search.isError,
     more: search.hasNextPage ? () => void search.fetchNextPage() : undefined,
   };

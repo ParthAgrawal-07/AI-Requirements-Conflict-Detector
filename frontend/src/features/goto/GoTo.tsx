@@ -85,7 +85,8 @@ function Finder({ workspaceId, projectId = "", onDone }: { workspaceId?: string;
     { id: "/account", label: "Your account" },
     { id: "/help", label: "Help" },
   ].filter((page) => page.label.toLowerCase().includes(typed));
-  const requirements = searching
+  // Not while the list still answers earlier words: Enter would open the wrong requirement.
+  const requirements = searching && found.settled
     ? found.options.map((option) => ({ id: `${base}/map?focus=${option.id}`, label: option.label }))
     : [];
 
