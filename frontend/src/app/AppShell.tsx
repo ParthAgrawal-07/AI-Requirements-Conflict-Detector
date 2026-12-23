@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { ProjectUsageNotice, UsageChip } from "../features/usage/UsagePanel";
 import { NavLink, Outlet, useNavigate, useParams } from "react-router-dom";
 import { ChannelList } from "../features/channels/ChannelList";
@@ -9,6 +9,7 @@ import { BrandMark } from "../components/BrandMark";
 import { Button } from "../components/Button";
 import { Icon, type IconName } from "../components/Icon";
 import { useAuth } from "./auth";
+import { usePageFocus } from "./usePageFocus";
 import { usePermissions } from "./usePermissions";
 
 const PROJECT_NAV: { to: string; label: string; icon: IconName; end?: boolean }[] = [
@@ -47,6 +48,8 @@ export function AppShell() {
   useEffect(() => {
     if (workspaceId) rememberLastProject(workspaceId, projectId);
   }, [workspaceId, projectId]);
+  const content = useRef<HTMLElement>(null);
+  usePageFocus(content);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const { can } = usePermissions(navProjectId ? { projectId: navProjectId } : null);
@@ -55,6 +58,16 @@ export function AppShell() {
 
   return (
     <div className="shell">
+      <a
+        href="#main"
+        className="skip-link"
+        onClick={(event) => {
+          event.preventDefault(); // focus only: the address stays the page's own
+          content.current?.focus();
+        }}
+      >
+        Skip to the page content
+      </a>
       <header className="topbar">
         <NavLink to="/" className="logo" aria-label="CohereSpace home">
           <BrandMark />
@@ -137,7 +150,7 @@ export function AppShell() {
         )}
       </nav>
 
-      <main className="main" id="main">
+      <main className="main" id="main" ref={content} tabIndex={-1}>
         {workspaceId && projectId && <ProjectUsageNotice projectId={projectId} />}
         {/* Do not carry dialogs, drafts or previous query results into another project. */}
         <Outlet key={`${workspaceId}/${projectId}`} />

@@ -14,7 +14,8 @@ type Notify = (message: string, tone?: ToastTone) => void;
 const ToastContext = createContext<Notify | null>(null);
 const DURATION_MS = 5000;
 
-/** Short status messages in a polite live region (errors are assertive). */
+/** Short status messages in a polite live region (errors are assertive). An error stays until it
+ *  is dismissed: nobody should have to read what went wrong against a clock (WCAG 2.2.1). */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
 
@@ -26,7 +27,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     (message, tone = "info") => {
       const id = Date.now() + Math.random();
       setItems((current) => [...current, { id, tone, message }]);
-      setTimeout(() => dismiss(id), DURATION_MS);
+      if (tone !== "error") setTimeout(() => dismiss(id), DURATION_MS);
     },
     [dismiss],
   );

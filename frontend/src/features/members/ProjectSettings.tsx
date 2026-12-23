@@ -49,7 +49,7 @@ function usePreview(projectId: string, similarity: number, confidence: number) {
 function Examples({ title, rows }: { title: string; rows: PairExample[] }) {
   return (
     <div>
-      <h3 className="eyebrow">{title}</h3>
+      <h2 className="eyebrow">{title}</h2>
       {rows.length === 0 ? (
         <p className="muted small">None</p>
       ) : (

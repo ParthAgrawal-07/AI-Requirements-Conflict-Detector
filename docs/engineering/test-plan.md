@@ -25,7 +25,7 @@
 | Real-time | WebSocket tests | Delivery, tenant isolation over sockets, socket closed on removal within 5 s (NFR-27) | Affan |
 | Load | Load tests | NFR-24, NFR-25, NFR-26, NFR-32, NFR-33 | Affan, Dhavni didi |
 | Security | Permission matrix, abuse tests | Permission × default role; join-code expiry, use limit, brute force; rate limits; injection in posts | Affan, Madhav |
-| Accessibility | Manual + automated checks | WCAG 2.1 AA on core flows; never colour alone (NFR-29) | Affan |
+| Accessibility | Manual + automated checks | WCAG 2.1 AA on core flows; never colour alone (NFR-29). `e2e/a11y.spec.ts` also applies the WCAG 2.2 AA rules axe knows, on a desktop and at 320 px, and fails when a screen scrolls sideways at 320, 375, 768, 1024 or 1440 px. Not covered: a session with a real screen reader | Affan |
 | Usability | US-22 sessions | Low-fidelity prototypes; onboarding within 5 minutes (NFR-31) | Abhyudit, Affan, Abhijeet |
 
 ## 2. Testing Plan by Sprint
