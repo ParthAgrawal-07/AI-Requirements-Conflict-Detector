@@ -241,7 +241,7 @@ describe("MapPage focus, moves and panels", () => {
     await user.click(await within(await screen.findByRole("region", { name: "canvas" })).findByRole("button", { name: "A" }));
     expect(screen.getByText("drawer a")).toBeInTheDocument();
     expect(within(canvas()).getByText("focus a depth 1")).toBeInTheDocument();
-    await user.selectOptions(screen.getByRole("combobox", { name: /Focus/ }), "2");
+    await user.selectOptions(screen.getByRole("combobox", { name: /Relationships within/ }), "2");
     expect(within(canvas()).getByText("focus a depth 2")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "close drawer" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -485,5 +485,32 @@ describe("TableView", () => {
     expect(within(relationships).getByText("A conflicts with Unnumbered")).toBeInTheDocument();
     expect(within(relationships).getByText("— is linked to —")).toBeInTheDocument();
     expect(within(relationships).getAllByText("—").length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("MapPage around one requirement", () => {
+  it("keeps only the requirement of the link and what it relates to, and goes back to the whole map", async () => {
+    const chain = [...NODES, graphNode("d", {}), graphNode("e", {})];
+    api({
+      "GET /api/v1/projects/p1/graph": snapshot(chain, [...EDGES, graphEdge("bd", "b", "d")]),
+      "GET /api/v1/projects/p1/requirements": page([]),
+    });
+    const { user } = renderWithProviders(<MapPage />, { route: `${ROUTE}?around=a`, path: PATH });
+    expect(await screen.findByText(/and 1 related within 1 hop/)).toBeInTheDocument();
+    const canvas = screen.getByRole("region", { name: "canvas" });
+    expect(within(canvas).queryByText(/^d in/)).not.toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText(/Relationships within/), "2");
+    expect(within(canvas).getByText(/^d in/)).toBeInTheDocument();
+    expect(within(canvas).queryByText(/^e in/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Show the whole map" }));
+    expect(within(canvas).getByText(/^e in/)).toBeInTheDocument();
+  });
+
+  it("says so when the filters hide the requirement", async () => {
+    api({ "GET /api/v1/projects/p1/requirements": page([]) });
+    renderWithProviders(<MapPage />, { route: `${ROUTE}?around=c`, path: PATH }); // rejected: hidden by default
+    expect(await screen.findByText(/not on the map with these filters/)).toBeInTheDocument();
   });
 });

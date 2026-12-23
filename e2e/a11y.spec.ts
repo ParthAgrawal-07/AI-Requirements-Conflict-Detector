@@ -223,6 +223,17 @@ test.describe("core screens", () => {
     await expect(requirementButton).toBeFocused();
   });
 
+  test("the map can show one requirement and what it relates to", async () => {
+    await page.goto(`${base}/map`);
+    await page.getByLabel("Show the relationships of one requirement").fill("REQ-014");
+    await page.locator(".map-explore").getByRole("option", { name: /^REQ-014 / }).click();
+    await expect(page.getByText(/^Showing REQ-014 and \d+ related within 1 hop/)).toBeVisible();
+    await expect(page).toHaveURL(/[?&]around=/);
+    await expectAccessible(page, "Map around one requirement");
+    await page.getByRole("button", { name: "Show the whole map" }).click();
+    await expect(page).not.toHaveURL(/around=/);
+  });
+
   test("the time slider moves with the arrow keys", async ({ request }) => {
     const projectId = base.split("/p/")[1];
     const snapshot = await request.post(`${API}/projects/${projectId}/baselines`, {
@@ -241,5 +252,6 @@ test.describe("core screens", () => {
     await expect(slider).toHaveValue("1");
     await slider.press("End");
     await expect(slider).toHaveValue(before);
+    await expectFits(page, "Map with its history");
   });
 });

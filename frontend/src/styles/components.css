@@ -1126,6 +1126,14 @@ td.row-actions > * + * { margin-left: var(--space-1); }
 .map-page { display: flex; flex-direction: column; gap: var(--space-3); }
 .map-toolbar { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
 .map-toolbar fieldset { border: 0; margin: 0; padding: 0; }
+.map-explore { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); }
+.map-explore .search-picker { flex: 0 1 420px; min-width: 0; }
+.map-explore p { margin: 0; }
+.map-page:fullscreen { background: var(--paper-raised); overflow: auto; }
+/* Full screen is for the map itself: the legend and the change list stay on the page. */
+.map-page:fullscreen .map-legend, .map-page:fullscreen .changes-panel { display: none; }
+.map-page:fullscreen .map-body { grid-template-columns: minmax(0, 1fr); }
+.map-page:fullscreen .graph-canvas { height: max(360px, calc(100vh - 420px)); }
 .graph-canvas {
   height: min(70vh, 640px);
   min-height: 360px;
@@ -1452,11 +1460,14 @@ mark.tbd { background: var(--proposed-soft); color: var(--proposed); font-weight
 .time-ticks { grid-column: 2; display: flex; justify-content: space-between; list-style: none; margin: 0; padding: 0; font-family: var(--font-mono); font-size: 11px; color: var(--ink-faint); }
 .time-ticks .tick-baseline { color: var(--ink); font-weight: 600; }
 .time-slider-empty { margin: 0; }
-.changes-panel { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--paper-sunken); padding: var(--space-4); display: grid; gap: var(--space-3); }
+.changes-panel { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--paper-sunken); padding: var(--space-4); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
 .changes-panel h2 { margin: 0; font-size: 16px; }
 .changes-panel .feed-list { max-height: 420px; }
 .changes-filters { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
-.summary-box { border-top: 1px solid var(--line); padding-top: var(--space-3); display: grid; gap: var(--space-2); }
+.changes-panel label { min-width: 0; max-width: 100%; }
+.changes-panel .input, .changes-panel .select { max-width: 100%; }
+.changes-filters .input { width: auto; }
+.summary-box { border-top: 1px solid var(--line); padding-top: var(--space-3); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
 .ai-paragraph { border-left: 3px solid var(--ai); padding-left: var(--space-3); }
 .timeline { display: grid; gap: var(--space-2); }
 .timeline h3 { margin: 0; font-size: 15px; }
