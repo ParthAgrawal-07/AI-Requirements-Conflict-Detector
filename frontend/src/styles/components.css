@@ -1673,3 +1673,30 @@ a.stat-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
 .search-picker-pop p { margin: var(--space-2) 0 0; }
 .picked-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
 .picked-list li { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); font-size: 14px; }
+
+/* ── Review Center (US-10, ADR-46) ───────────────────────── */
+.review-progress { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); font-size: 14px; }
+.review-progress progress { flex: 1 1 200px; max-width: 420px; height: 8px; accent-color: var(--approved, currentColor); }
+.review-last { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: 14px; }
+.review-columns { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+.review-columns > .review-main:only-child { grid-column: 1 / -1; }
+.review-queue { position: sticky; top: 0; }
+.review-queue h2 { font-size: 15px; margin: 0 0 var(--space-2); }
+.review-queue ol { list-style: none; margin: var(--space-2) 0 0; padding: 0; max-height: 70vh; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+.review-queue li { display: flex; align-items: center; gap: var(--space-2); padding-left: var(--space-2); border-bottom: 1px solid var(--line); }
+.review-queue li:last-child { border-bottom: 0; }
+.review-queue li[data-current] { background: var(--paper-sunken); box-shadow: inset 3px 0 0 var(--line-strong); }
+.review-queue li button { flex: 1; min-width: 0; min-height: 44px; display: grid; gap: 2px; padding: var(--space-2); border: 0; background: none; color: inherit; font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.review-steps { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.review-steps h2 { flex: 1 1 240px; margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+.review-steps h2:focus { outline: none; }
+.review-assign { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); margin: var(--space-4) 0; font-size: 14px; }
+.review-assign label { display: grid; gap: var(--space-1); }
+.review-discussion { margin-top: var(--space-2); }
+.review-discussion summary { cursor: pointer; font-size: 14px; }
+.review-keys { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-5); }
+@media (max-width: 860px) {
+  .review-columns { grid-template-columns: minmax(0, 1fr); }
+  .review-queue { position: static; }
+  .review-queue ol { max-height: 220px; }
+}

@@ -19,7 +19,7 @@ const TOPICS: Topic[] = [
         </p>
         <ol>
           <li>Open a project and choose <strong>Upload SRS</strong> (PDF or Word).</li>
-          <li>Review the <strong>Findings</strong> the analysis reports; confirm or dismiss each.</li>
+          <li>Review the <strong>Findings</strong> the analysis reports; confirm or dismiss each. <strong>Review one by one</strong> takes you through the undecided ones.</li>
           <li>Fix real problems with a <strong>change request</strong>; reviewers approve it; it is merged.</li>
           <li>Freeze a <strong>baseline</strong> and publish the updated <strong>SRS</strong> under Baselines.</li>
         </ol>

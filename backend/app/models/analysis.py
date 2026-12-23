@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import (
     CheckConstraint,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -189,6 +190,11 @@ class Finding(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         ForeignKey("users.id", ondelete="SET NULL")
     )
     severity_set_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Who should decide it, and by when (ADR-46). A re-analysis that replaces the finding drops it.
+    reviewer_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    review_due_on: Mapped[date | None] = mapped_column(Date)
     # Verbatim classifier output — kept even after a human corrects the finding (FR-20).
     original_ai_output: Mapped[dict[str, Any]] = mapped_column(JSONB)
     reviewed_by: Mapped[uuid.UUID | None] = mapped_column(

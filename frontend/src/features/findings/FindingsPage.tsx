@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../app/auth";
 import { useProjectRealtime } from "../../app/socket";
 import { Button } from "../../components/Button";
@@ -80,6 +80,7 @@ export function FindingsPage() {
             Found by AI analysis and rule checks — both can miss issues, and people decide.
           </p>
         </div>
+        <Link className="btn btn-primary" to={`/w/${workspaceId}/p/${projectId}/review`}>Review one by one</Link>
       </div>
       <ScopeNote
         scope={scope}

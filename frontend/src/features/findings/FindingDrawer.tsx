@@ -7,7 +7,7 @@ import { Button } from "../../components/Button";
 import { Drawer } from "../../components/Drawer";
 import { SourceBadge } from "../../components/SourceBadge";
 import { useToast } from "../../components/Toast";
-import { ReviewActions } from "../review/ReviewActions";
+import { ReviewActions, type ReviewControl } from "../review/ReviewActions";
 import { AiScore, AiScoreNote } from "./AiScore";
 import { SeverityControl } from "./SeverityControl";
 import { SuggestionPanel } from "./SuggestionPanel";
@@ -135,57 +135,52 @@ function Provenance({ finding }: { finding: Finding }) {
   );
 }
 
-export function FindingDrawer({ projectId, findingId, onClose }: FindingDrawerProps) {
-  const finding = useFinding(findingId);
-  const data = finding.data;
+/** Everything about one finding, for the drawer and the Review Center. */
+export function FindingBody({ projectId, finding: data, review }: { projectId: string; finding: Finding; review?: ReviewControl }) {
   return (
-    <Drawer open={findingId !== null} title={data ? `${data.category} finding` : "Finding"} onClose={onClose}>
-      {finding.isLoading && <p className="muted">Loading…</p>}
-      {finding.isError && <p role="alert">This finding could not be loaded.</p>}
-      {data && (
+    <>
+      <p>
+        <Badge tone={data.category === "Conflicting" ? "conflict" : "proposed"} icon={CATEGORY_ICONS[data.category]}>
+          {data.category}
+        </Badge>{" "}
+        <AiScore finding={data} /> <SourceBadge source={data.source} />
+      </p>
+      <SeverityControl projectId={projectId} finding={data} />
+      {data.source === "AI" && data.low_confidence && (
+        <p className="low-confidence" role="note">
+          <span aria-hidden="true">⚠ </span>Low confidence — recommend manual review
+        </p>
+      )}
+      <AiScoreNote finding={data} />
+      {data.requirements.length === 2 ? (
+        <div className="finding-sides two">
+          <RequirementPanel finding={data} requirement={data.requirements[0]} />
+          <span className="finding-link" data-category={data.category} aria-hidden="true" />
+          <RequirementPanel finding={data} requirement={data.requirements[1]} />
+        </div>
+      ) : (
+        <div className="finding-sides">
+          {data.requirements.map((requirement) => (
+            <RequirementPanel key={requirement.id} finding={data} requirement={requirement} />
+          ))}
+        </div>
+      )}
+      <h3>Why</h3>
+      <p>{data.explanation}</p>
+      {data.vague_terms.length > 0 && (
+        <p>
+          <strong>Vague wording:</strong> {data.vague_terms.map((term) => `“${term}”`).join(", ")}
+        </p>
+      )}
+      {data.missing_information.length > 0 && (
         <>
-          <p>
-            <Badge tone={data.category === "Conflicting" ? "conflict" : "proposed"} icon={CATEGORY_ICONS[data.category]}>
-              {data.category}
-            </Badge>{" "}
-            <AiScore finding={data} /> <SourceBadge source={data.source} />
-          </p>
-          <SeverityControl projectId={projectId} finding={data} />
-          {data.source === "AI" && data.low_confidence && (
-            <p className="low-confidence" role="note">
-              <span aria-hidden="true">⚠ </span>Low confidence — recommend manual review
-            </p>
-          )}
-          <AiScoreNote finding={data} />
-          {data.requirements.length === 2 ? (
-            <div className="finding-sides two">
-              <RequirementPanel finding={data} requirement={data.requirements[0]} />
-              <span className="finding-link" data-category={data.category} aria-hidden="true" />
-              <RequirementPanel finding={data} requirement={data.requirements[1]} />
-            </div>
-          ) : (
-            <div className="finding-sides">
-              {data.requirements.map((requirement) => (
-                <RequirementPanel key={requirement.id} finding={data} requirement={requirement} />
-              ))}
-            </div>
-          )}
-          <h3>Why</h3>
-          <p>{data.explanation}</p>
-          {data.vague_terms.length > 0 && (
-            <p>
-              <strong>Vague wording:</strong> {data.vague_terms.map((term) => `“${term}”`).join(", ")}
-            </p>
-          )}
-          {data.missing_information.length > 0 && (
-            <>
-              <strong>What is missing</strong>
-              <ul>
-                {data.missing_information.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            </>
+          <strong>What is missing</strong>
+          <ul>
+            {data.missing_information.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </>
           )}
           <p className={data.source === "AI" ? "small finding-provenance" : "muted small"}>
             <Provenance finding={data} /> People decide what to do with it.
@@ -194,9 +189,19 @@ export function FindingDrawer({ projectId, findingId, onClose }: FindingDrawerPr
             <ClarificationPanel projectId={projectId} finding={data} clarification={data.clarification} />
           )}
           <SuggestionPanel findingId={data.id} />
-          <ReviewActions finding={data} projectId={projectId} />
+          <ReviewActions finding={data} projectId={projectId} {...review} />
         </>
-      )}
+  );
+}
+
+export function FindingDrawer({ projectId, findingId, onClose }: FindingDrawerProps) {
+  const finding = useFinding(findingId);
+  const data = finding.data;
+  return (
+    <Drawer open={findingId !== null} title={data ? `${data.category} finding` : "Finding"} onClose={onClose}>
+      {finding.isLoading && <p className="muted">Loading…</p>}
+      {finding.isError && <p role="alert">This finding could not be loaded.</p>}
+      {data && <FindingBody projectId={projectId} finding={data} />}
     </Drawer>
   );
 }

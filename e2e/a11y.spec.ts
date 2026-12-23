@@ -111,6 +111,7 @@ test.describe("core screens", () => {
     ["/requirements", "Requirements"],
     ["/requirements/new", "Composer"],
     ["/findings", "Findings"],
+    ["/review", "Review Center"],
     ["/issues", "Issues"],
     ["/changes", "Change requests"],
     ["/changes/new", "Change editor"],
