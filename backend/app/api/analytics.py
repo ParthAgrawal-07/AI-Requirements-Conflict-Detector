@@ -15,13 +15,14 @@ from dataclasses import replace
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 
 from app.api.deps import DbSession, requires
 from app.core.errors import NotFoundError
 from app.models import Project, RequirementState
 from app.schemas.common import ErrorResponse
-from app.services import analytics
+from app.services import analytics, attention
 from app.services.access import AccessContext
 
 router = APIRouter(tags=["analytics"])
@@ -78,6 +79,44 @@ def project_analytics(
     board = analytics.project_dashboard(db, project, filters)
     board["suggested_filters"] = {} if ctx.can("baseline.manage") else {"owner": str(ctx.user.id)}
     return board
+
+
+class AttentionItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    key: str
+
+
+class AttentionEntry(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    key: Literal["conflicts", "overdue", "my_findings", "my_reviews", "my_issues", "failed_jobs"]
+    count: int
+    items: list[AttentionItem]
+
+
+class Attention(BaseModel):
+    analysis: Literal["complete", "running", "failed"]
+    entries: list[AttentionEntry]
+
+
+@router.get(
+    "/projects/{project_id}/attention",
+    response_model=Attention,
+    summary="What needs me first in this project, most urgent first",
+    responses=_ERRORS,
+)
+def project_attention(
+    project_id: uuid.UUID, ctx: Annotated[AccessContext, requires("view")], db: DbSession
+) -> Attention:
+    return Attention.model_validate(
+        {
+            "analysis": attention.analysis_state(db, project_id),
+            "entries": attention.for_person(db, ctx, project_id),
+        },
+        from_attributes=True,
+    )
 
 
 @router.get(

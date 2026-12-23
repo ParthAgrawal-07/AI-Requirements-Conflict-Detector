@@ -459,6 +459,7 @@ in [`docs/contracts/permissions.md`](../contracts/permissions.md). The WebSocket
 | ai-feedback | `PUT` | `/api/v1/projects/{project_id}/ai-feedback/threshold` | How many dismissals of one pattern surface it for tuning |
 | analysis | `GET` | `/api/v1/analysis-runs/{analysis_run_id}` | One analysis run with its findings (the result card's data) |
 | analytics | `GET` | `/api/v1/projects/{project_id}/analytics` | The project's quality dashboard counts |
+| analytics | `GET` | `/api/v1/projects/{project_id}/attention` | What needs me first in this project, most urgent first |
 | analytics | `GET` | `/api/v1/workspaces/{workspace_id}/analytics` | Every project's headline numbers |
 | auth | `POST` | `/api/v1/auth/login` | Authenticate and receive a JWT |
 | auth | `POST` | `/api/v1/auth/logout` | End this browser's session (revokes the refresh cookie) |

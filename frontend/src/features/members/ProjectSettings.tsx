@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { ApiError, apiFetch } from "../../api/client";
 import { usePermissions } from "../../app/usePermissions";
 import { Button } from "../../components/Button";
@@ -167,7 +167,9 @@ export function ThresholdsTab({ projectId }: { projectId: string }) {
 export function ProjectSettings({ tab: initial = "thresholds" }: { tab?: "thresholds" | "decision-rules" }) {
   const { workspaceId = "", projectId = "" } = useParams();
   const { can } = usePermissions({ projectId });
-  const [tab, setTab] = useState<string>(initial);
+  // ?tab=system-status: "background jobs failed" on Home opens the right one.
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<string>(params.get("tab") ?? initial);
   const tabs = [
     ...(can("project.manage") ? [{ id: "thresholds", label: "Thresholds" }] : []),
     { id: "decision-rules", label: "Decision rules" },

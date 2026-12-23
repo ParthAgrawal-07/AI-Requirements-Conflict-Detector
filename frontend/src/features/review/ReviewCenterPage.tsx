@@ -60,6 +60,7 @@ export function ReviewCenterPage() {
     category: CATEGORIES.find((item) => item === params.get("category")),
     severity: SEVERITIES.find((item) => item === params.get("severity")),
     reviewer: mine ? user?.id : undefined,
+    overdue: params.get("overdue") === "true" || undefined,
     q: q || undefined,
     sort: params.get("sort") === "severity" ? "severity" : "evidence",
   });
@@ -191,6 +192,11 @@ export function ReviewCenterPage() {
         <label className="checkbox">
           <input type="checkbox" checked={mine} onChange={(e) => update("mine", e.target.checked ? "true" : "")} />
           Assigned to me
+        </label>
+        <label className="checkbox">
+          <input type="checkbox" checked={params.get("overdue") === "true"}
+            onChange={(e) => update("overdue", e.target.checked ? "true" : "")} />
+          Past the due date
         </label>
       </div>
 

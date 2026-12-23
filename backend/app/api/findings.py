@@ -55,6 +55,7 @@ def list_findings(
         bool, Query(description="Show dismissed findings too (hidden by default, US-15)")
     ] = False,
     reviewer: Annotated[uuid.UUID | None, Query(description="Assigned to this person")] = None,
+    overdue: Annotated[bool, Query(description="Past the day to decide them by")] = False,
     q: Annotated[
         str | None, Query(max_length=200, description="In a requirement's ID or text, or the why")
     ] = None,
@@ -79,6 +80,7 @@ def list_findings(
         severity=severity,
         include_dismissed=include_dismissed,
         reviewer_id=reviewer,
+        overdue=overdue,
         text=q,
         about=about,
         sort=sort,

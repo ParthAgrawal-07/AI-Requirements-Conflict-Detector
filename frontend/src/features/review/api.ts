@@ -14,7 +14,7 @@ export function labelsOf(finding: Finding): string {
   return finding.requirements.map((r) => r.label ?? "Unnumbered").join(" ↔ ");
 }
 
-export type QueueFilters = Pick<FindingFilters, "category" | "severity" | "reviewer" | "q" | "sort">;
+export type QueueFilters = Pick<FindingFilters, "category" | "severity" | "reviewer" | "overdue" | "q" | "sort">;
 
 /** Findings nobody has decided yet, loaded in pages as the reviewer moves on. */
 export function useReviewQueue(projectId: string, filters: QueueFilters) {
