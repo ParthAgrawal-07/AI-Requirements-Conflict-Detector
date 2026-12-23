@@ -21,6 +21,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query, Response
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.api.deps import DbSession, requires
@@ -91,9 +92,22 @@ def _template(
 
 
 def _open_items(
-    db: Session, ctx: AccessContext, project: Project, baseline: Baseline | None, fmt: str
+    db: Session,
+    ctx: AccessContext,
+    project: Project,
+    baseline: Baseline | None,
+    fmt: str,
+    counts_only: bool,
 ) -> Response:
     revision = baseline.baseline_revision if baseline else project.baseline_revision
+    if counts_only:
+        return JSONResponse(
+            {
+                "baseline_revision": revision,
+                "baseline_label": baseline.label if baseline else None,
+                "counts": open_items.excluded_counts(db, project.id),
+            }
+        )
     report = open_items.build(
         db,
         project,
@@ -143,9 +157,10 @@ def baseline_open_items(
     ctx: Annotated[AccessContext, requires("view")],
     db: DbSession,
     format: Annotated[Literal["md", "pdf", "json"], Query()] = "pdf",
+    counts_only: Annotated[bool, Query(description="Only how many, for a banner")] = False,
 ) -> Response:
     baseline, project = _baseline(db, baseline_id)
-    return _open_items(db, ctx, project, baseline, format)
+    return _open_items(db, ctx, project, baseline, format, counts_only)
 
 
 @router.get(
@@ -158,5 +173,6 @@ def project_open_items(
     ctx: Annotated[AccessContext, requires("view")],
     db: DbSession,
     format: Annotated[Literal["md", "pdf", "json"], Query()] = "pdf",
+    counts_only: Annotated[bool, Query(description="Only how many, for a banner")] = False,
 ) -> Response:
-    return _open_items(db, ctx, _project(db, project_id), None, format)
+    return _open_items(db, ctx, _project(db, project_id), None, format, counts_only)

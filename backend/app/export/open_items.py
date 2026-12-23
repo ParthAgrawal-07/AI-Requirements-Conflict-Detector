@@ -165,27 +165,31 @@ def build(
             }  # fmt: skip
         )
 
+    # Columns, not objects: a large project has tens of thousands of findings here.
     rows = db.execute(
-        select(Finding, CandidatePair)
+        select(
+            Finding.id,
+            Finding.category,
+            Finding.source,
+            Finding.severity,
+            Finding.status,
+            Finding.requirement_id,
+            CandidatePair.requirement_a_id,
+            CandidatePair.requirement_b_id,
+        )
         .outerjoin(CandidatePair, CandidatePair.id == Finding.candidate_pair_id)
         .where(Finding.project_id == project.id, ~Finding.is_stale, Finding.status.in_(LIVE))
     ).all()
-    involved_ids = {
-        x
-        for f, p in rows
-        for x in ([p.requirement_a_id, p.requirement_b_id] if p else [f.requirement_id])
-        if x
-    }
     labels = {
-        r.id: _label(r)
-        for r in (
-            db.scalars(select(Requirement).where(Requirement.id.in_(involved_ids)))
-            if involved_ids
-            else []
+        rid: source_id or f"requirement {str(rid)[:8]}"
+        for rid, source_id in db.execute(
+            select(Requirement.id, Requirement.source_req_id).where(
+                Requirement.project_id == project.id
+            )
         )
     }
-    for finding, pair in rows:
-        ids = [pair.requirement_a_id, pair.requirement_b_id] if pair else [finding.requirement_id]
+    for finding in rows:
+        ids = [finding.requirement_a_id, finding.requirement_b_id, finding.requirement_id]
         severity = finding.severity.value if finding.severity else None
         report.findings.append(
             {

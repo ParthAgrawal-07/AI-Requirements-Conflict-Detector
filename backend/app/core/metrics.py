@@ -6,6 +6,10 @@ analyses, AI calls) is read from the database when Prometheus asks, see
 
 Labels are route templates, methods and status codes. Never a path, an ID, a name or any text a
 person wrote: those would put customer content into telemetry and make one series per requirement.
+
+With several API processes (``WEB_CONCURRENCY``) Prometheus reaches one of them at random. When
+``PROMETHEUS_MULTIPROC_DIR`` is set, as docker-compose.monitoring.yml does, they count into shared
+files there and :func:`app.api.metrics.metrics` adds them up.
 """
 
 import time
@@ -23,7 +27,10 @@ REQUESTS = Histogram(
     registry=REGISTRY,
 )
 LIVE_CONNECTIONS = Gauge(
-    "rcd_live_connections", "Open WebSocket connections of signed-in people.", registry=REGISTRY
+    "rcd_live_connections",
+    "Open WebSocket connections of signed-in people.",
+    registry=REGISTRY,
+    multiprocess_mode="livesum",
 )
 LIVE_CONNECTIONS_OPENED = Counter(
     "rcd_live_connections_opened",
