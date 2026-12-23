@@ -1,0 +1,27 @@
+r1,r2,category,note
+C-01,C-02,Conflicting,Different cancellation limits for the same appointment: 24 hours and 2 hours.
+C-05,C-06,Conflicting,Only doctors may sign; nurses sign too.
+C-11,C-12,Conflicting,A record cannot be kept for 10 years and erased within 30 days on request.
+C-17,C-18,Conflicting,The diagnosis is hidden on and shown on the same screen.
+W-01,W-02,Conflicting,Signed out after 10 minutes against open until the worker signs out.
+W-05,W-06,Conflicting,Different maximum loads for a pallet.
+W-12,W-13,Conflicting,Shelved the same day against a check that takes three working days.
+W-14,W-15,Conflicting,Kept for 7 years against deleted after 2 years.
+C-03,C-04,Duplicate,The same reminder in other words.
+W-08,W-09,Duplicate,The same e-mail in other words.
+C-08,C-07,Dependent,The page shows the signature that C-07 records.
+W-03,W-04,Dependent,Restocking uses the minimum level that W-04 sets.
+W-19,W-18,Dependent,Sorting uses the destination printed on the label.
+C-09,,Ambiguous,"""Quickly"" has no number."
+C-15,,Ambiguous,"""Easy to use"" cannot be tested."
+W-10,,Ambiguous,"""In a timely manner"" has no number."
+C-10,,Incomplete,Does not say how the clinic is notified.
+C-19,,Incomplete,Does not say where the appointments go or who is told.
+W-11,,Incomplete,Does not say who reports it or to whom.
+W-20,,Incomplete,Does not say which formats.
+C-13,C-14,None,Different people: a doctor and a nurse.
+W-05,W-07,None,Different things: a pallet and a shelf.
+W-06,W-07,None,Different things: a pallet and a shelf.
+W-16,W-17,None,Different screens.
+C-10,C-19,None,Both about appointments that do not take place; both can hold.
+W-10,W-12,None,The second is one way to meet the first.

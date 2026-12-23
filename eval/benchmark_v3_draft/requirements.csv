@@ -1,0 +1,41 @@
+id,domain,text
+C-01,clinic,The system shall let a patient cancel an appointment up to 24 hours before it starts.
+C-02,clinic,Patients shall be able to cancel an appointment until 2 hours before its start time.
+C-03,clinic,The system shall send a reminder by text message 48 hours before each appointment.
+C-04,clinic,"Two days ahead of every appointment, the patient shall receive a reminder by text message."
+C-05,clinic,Only a doctor shall sign a prescription.
+C-06,clinic,Nurses shall sign prescriptions for repeat medication.
+C-07,clinic,The system shall record the name of the doctor who signed each prescription.
+C-08,clinic,The prescription history page shall show who signed each prescription.
+C-09,clinic,The appointment page shall load quickly.
+C-10,clinic,The system shall notify the clinic when a patient misses an appointment.
+C-11,clinic,Patient records shall be kept for 10 years after the last visit.
+C-12,clinic,"When a patient asks, the clinic shall erase that patient's record within 30 days."
+C-13,clinic,A doctor shall have at most 25 appointments per day.
+C-14,clinic,A nurse shall have at most 40 appointments per day.
+C-15,clinic,The booking form shall be easy to use for older patients.
+C-16,clinic,The system shall export the appointment list as a CSV file.
+C-17,clinic,The system shall not show a patient's diagnosis on the reception screen.
+C-18,clinic,The reception screen shall show each waiting patient's name and diagnosis.
+C-19,clinic,"When a doctor is ill, the system shall move the day's appointments."
+C-20,clinic,Test results shall be shown to the patient within 5 minutes of the doctor releasing them.
+W-01,warehouse,The scanner shall sign the worker out after 10 minutes without a scan.
+W-02,warehouse,Scanner sessions shall stay open until the worker signs out.
+W-03,warehouse,The system shall create a restock order when a product falls below its minimum stock level.
+W-04,warehouse,The warehouse manager shall set a minimum stock level for each product.
+W-05,warehouse,Each pallet shall carry at most 800 kg.
+W-06,warehouse,A pallet shall be loaded with no more than 1000 kg.
+W-07,warehouse,A shelf shall hold at most 500 kg.
+W-08,warehouse,"When a parcel leaves the dock, the system shall e-mail the customer a tracking link."
+W-09,warehouse,The customer shall be sent a tracking link by e-mail as soon as the parcel leaves the dock.
+W-10,warehouse,The system shall process returned parcels in a timely manner.
+W-11,warehouse,Damaged goods shall be reported.
+W-12,warehouse,Returned goods shall go back on the shelf the same day.
+W-13,warehouse,No returned product shall be shelved before a quality check that takes three working days.
+W-14,warehouse,The system shall keep stock movements for 7 years.
+W-15,warehouse,Stock movements shall be deleted after 2 years.
+W-16,warehouse,The dock screen shall refresh every 30 seconds.
+W-17,warehouse,The office dashboard shall refresh every 5 minutes.
+W-18,warehouse,The system shall print a label for each parcel that shows its weight and destination.
+W-19,warehouse,The sorting belt shall send each parcel to the lane for the destination printed on its label.
+W-20,warehouse,The system shall support several barcode formats.

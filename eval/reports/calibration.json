@@ -4,36 +4,41 @@
  "mean_score_right": 0.957,
  "mean_score_wrong": 0.929,
  "scores_of_0.90_or_more": 90,
- "score_separates_right_from_wrong_auc": 0.787,
+ "right_ranked_above_wrong_by_score": 0.787,
  "heldout": {
   "findings": 36,
   "right": 23,
-  "model_score": {
-   "mean": 0.953,
-   "brier": 0.322,
-   "calibration_error": 0.314
-  },
-  "one_share_right_fitted_on_dev": {
-   "brier": 0.259,
-   "calibration_error": 0.168
-  },
-  "share_right_per_category_fitted_on_dev": {
-   "mean": 0.746,
-   "brier": 0.222,
-   "calibration_error": 0.124,
-   "chance": {
-    "Conflicting": 0.75,
-    "Duplicate": 0.923,
-    "Dependent": 0.545,
-    "Ambiguous": 0.846,
-    "Incomplete": 0.769
+  "fitted_on_dev_unless_model_score": {
+   "model_score": {
+    "brier": 0.322,
+    "calibration_error": 0.314,
+    "right_ranked_above_wrong": 0.732
+   },
+   "one_share": {
+    "brier": 0.259,
+    "calibration_error": 0.168,
+    "right_ranked_above_wrong": 0.732
+   },
+   "share_per_category": {
+    "brier": 0.222,
+    "calibration_error": 0.124,
+    "right_ranked_above_wrong": 0.657
+   },
+   "share_per_category_and_rule_agreement": {
+    "brier": 0.202,
+    "calibration_error": 0.163,
+    "right_ranked_above_wrong": 0.793
    }
   }
  },
- "by_category": {
-  "Conflicting": {
-   "dev": "14/18",
-   "heldout": "10/14"
+ "by_kind": {
+  "Conflicting, a rule check agrees": {
+   "dev": "6/6",
+   "heldout": "7/7"
+  },
+  "Conflicting, no rule check agrees": {
+   "dev": "8/12",
+   "heldout": "3/7"
   },
   "Duplicate": {
    "dev": "11/11",
@@ -59,7 +64,8 @@
    "prompt": "group-v3",
    "category": "Conflicting",
    "score": 0.97,
-   "right": true
+   "right": true,
+   "rule_agrees": false
   },
   {
    "subject": "P-02/P-18",
@@ -67,7 +73,8 @@
    "prompt": "group-v3",
    "category": "Dependent",
    "score": 0.95,
-   "right": false
+   "right": false,
+   "rule_agrees": null
   },
   {
    "subject": "P-02/P-31",
@@ -75,7 +82,8 @@
    "prompt": "group-v3",
    "category": "Conflicting",
    "score": 0.96,
-   "right": true
+   "right": true,
+   "rule_agrees": true
   },
   {
    "subject": "P-02/REQ-034",
@@ -83,7 +91,8 @@
    "prompt": "group-v3",
    "category": "Conflicting",
    "score": 0.96,
-   "right": true
+   "right": true,
+   "rule_agrees": true
   },
   {
    "subject": "P-02/REQ-035",
@@ -91,7 +100,8 @@
    "prompt": "group-v3",
    "category": "Conflicting",
    "score": 0.95,
-   "right": true
+   "right": true,
+   "rule_agrees": true
   },
   {
    "subject": "P-03/REQ-021",
@@ -99,7 +109,8 @@
    "prompt": "group-v3",
    "category": "Conflicting",
    "score": 0.98,
-   "right": true
+   "right": true,
+   "rule_agrees": true
   },
   {
    "subject": "P-03/REQ-023",
@@ -107,7 +118,8 @@
    "prompt": "group-v3",
    "category": "Conflicting",
    "score": 0.97,
-   "right": true
+   "right": true,
+   "rule_agrees": true
   },
   {
    "subject": "P-04/P-28",
@@ -115,7 +127,8 @@
    "prompt": "group-v3",
    "category": "Conflicting",
    "score": 0.88,
-   "right": false
+   "right": false,
+   "rule_agrees": false
   },
   {
    "subject": "P-04/REQ-026",
@@ -123,7 +136,8 @@
    "prompt": "group-v3",
    "category": "Conflicting",
    "score": 0.92,
-   "right": true
+   "right": true,
+   "rule_agrees": false
   },
   {
    "subject": "P-05/REQ-059",
@@ -131,7 +145,8 @@
    "prompt": "group-v3",
    "category": "Conflicting",
    "score": 0.98,
-   "right": true
+   "right": true,
+   "rule_agrees": false
   },
   {
    "subject": "P-06/P-14",
@@ -139,7 +154,8 @@
    "prompt": "group-v3",
    "category": "Conflicting",
    "score": 0.96,
-   "right": false
+   "right": false,
+   "rule_agrees": false
   },
   {
    "subject": "P-06/REQ-048",
@@ -147,7 +163,8 @@
    "prompt": "group-v3",
    "category": "Conflicting",
    "score": 0.96,
-   "right": true
+   "right": true,
+   "rule_agrees": false
   },
   {
    "subject": "P-06/REQ-049",
@@ -155,7 +172,8 @@
    "prompt": "group-v3",
    "category": "Conflicting",
    "score": 0.98,
-   "right": true
+   "right": true,
+   "rule_agrees": true
   },
   {
    "subject": "P-07/REQ-036",
@@ -163,7 +181,8 @@
    "prompt": "group-v3",
    "category": "Conflicting",
    "score": 0.96,
-   "right": true
+   "right": true,
+   "rule_agrees": false
   },
   {
    "subject": "P-07/REQ-037",
@@ -171,7 +190,8 @@
    "prompt": "group-v3",
    "category": "Conflicting",
    "score": 0.96,
-   "right": true
+   "right": true,
+   "rule_agrees": false
   },
   {
    "subject": "P-08/REQ-027",
@@ -179,7 +199,8 @@
    "prompt": "group-v3",
    "category": "Conflicting",
    "score": 0.97,
-   "right": true
+   "right": true,
+   "rule_agrees": true
   },
   {
    "subject": "P-09/REQ-010",
@@ -187,7 +208,8 @@
    "prompt": "group-v3",
    "category": "Duplicate",
    "score": 0.96,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "P-09/REQ-014",
@@ -195,7 +217,8 @@
    "prompt": "group-v3",
    "category": "Duplicate",
    "score": 0.96,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "P-10/REQ-003",
@@ -203,7 +226,8 @@
    "prompt": "group-v3",
    "category": "Duplicate",
    "score": 0.98,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "P-10/REQ-031",
@@ -211,7 +235,8 @@
    "prompt": "group-v3",
    "category": "Duplicate",
    "score": 0.98,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "P-10/REQ-045",
@@ -219,7 +244,8 @@
    "prompt": "group-v3",
    "category": "Dependent",
    "score": 0.87,
-   "right": false
+   "right": false,
+   "rule_agrees": null
   },
   {
    "subject": "P-11/REQ-002",
@@ -227,7 +253,8 @@
    "prompt": "group-v3",
    "category": "Duplicate",
    "score": 0.97,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "P-11/REQ-012",
@@ -235,7 +262,8 @@
    "prompt": "group-v3",
    "category": "Conflicting",
    "score": 0.96,
-   "right": true
+   "right": true,
+   "rule_agrees": false
   },
   {
    "subject": "P-11/REQ-024",
@@ -243,7 +271,8 @@
    "prompt": "group-v3",
    "category": "Conflicting",
    "score": 0.96,
-   "right": false
+   "right": false,
+   "rule_agrees": false
   },
   {
    "subject": "P-12/REQ-038",
@@ -251,7 +280,8 @@
    "prompt": "group-v3",
    "category": "Conflicting",
    "score": 0.92,
-   "right": false
+   "right": false,
+   "rule_agrees": false
   },
   {
    "subject": "P-12/REQ-042",
@@ -259,7 +289,8 @@
    "prompt": "group-v3",
    "category": "Duplicate",
    "score": 0.96,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "P-12/REQ-043",
@@ -267,7 +298,8 @@
    "prompt": "group-v3",
    "category": "Duplicate",
    "score": 0.98,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "P-13/REQ-024",
@@ -275,7 +307,8 @@
    "prompt": "group-v3",
    "category": "Conflicting",
    "score": 0.97,
-   "right": true
+   "right": true,
+   "rule_agrees": false
   },
   {
    "subject": "P-13/REQ-028",
@@ -283,7 +316,8 @@
    "prompt": "group-v3",
    "category": "Duplicate",
    "score": 0.98,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "P-14/REQ-048",
@@ -291,7 +325,8 @@
    "prompt": "group-v3",
    "category": "Duplicate",
    "score": 0.96,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "P-14/REQ-049",
@@ -299,7 +334,8 @@
    "prompt": "group-v3",
    "category": "Dependent",
    "score": 0.93,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "P-16/REQ-005",
@@ -307,7 +343,8 @@
    "prompt": "group-v3",
    "category": "Dependent",
    "score": 0.95,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "P-16/REQ-019",
@@ -315,7 +352,8 @@
    "prompt": "group-v3",
    "category": "Dependent",
    "score": 0.94,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "P-18/P-31",
@@ -323,7 +361,8 @@
    "prompt": "group-v3",
    "category": "Dependent",
    "score": 0.95,
-   "right": false
+   "right": false,
+   "rule_agrees": null
   },
   {
    "subject": "P-18/REQ-034",
@@ -331,7 +370,8 @@
    "prompt": "group-v3",
    "category": "Dependent",
    "score": 0.95,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "P-18/REQ-035",
@@ -339,7 +379,8 @@
    "prompt": "group-v3",
    "category": "Conflicting",
    "score": 0.94,
-   "right": false
+   "right": false,
+   "rule_agrees": false
   },
   {
    "subject": "P-31/REQ-034",
@@ -347,7 +388,8 @@
    "prompt": "group-v3",
    "category": "Conflicting",
    "score": 0.98,
-   "right": true
+   "right": true,
+   "rule_agrees": true
   },
   {
    "subject": "P-31/REQ-035",
@@ -355,7 +397,8 @@
    "prompt": "group-v3",
    "category": "Conflicting",
    "score": 0.97,
-   "right": true
+   "right": true,
+   "rule_agrees": true
   },
   {
    "subject": "REQ-002/REQ-012",
@@ -363,7 +406,8 @@
    "prompt": "group-v3",
    "category": "Conflicting",
    "score": 0.95,
-   "right": true
+   "right": true,
+   "rule_agrees": false
   },
   {
    "subject": "REQ-002/REQ-024",
@@ -371,7 +415,8 @@
    "prompt": "group-v3",
    "category": "Conflicting",
    "score": 0.95,
-   "right": false
+   "right": false,
+   "rule_agrees": false
   },
   {
    "subject": "REQ-002/REQ-028",
@@ -379,7 +424,8 @@
    "prompt": "group-v3",
    "category": "Conflicting",
    "score": 0.94,
-   "right": false
+   "right": false,
+   "rule_agrees": false
   },
   {
    "subject": "REQ-003/REQ-031",
@@ -387,7 +433,8 @@
    "prompt": "group-v3",
    "category": "Duplicate",
    "score": 0.97,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-003/REQ-044",
@@ -395,7 +442,8 @@
    "prompt": "group-v3",
    "category": "Dependent",
    "score": 0.88,
-   "right": false
+   "right": false,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-003/REQ-045",
@@ -403,7 +451,8 @@
    "prompt": "group-v3",
    "category": "Dependent",
    "score": 0.95,
-   "right": false
+   "right": false,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-004/REQ-032",
@@ -411,7 +460,8 @@
    "prompt": "group-v3",
    "category": "Conflicting",
    "score": 0.92,
-   "right": true
+   "right": true,
+   "rule_agrees": true
   },
   {
    "subject": "REQ-005/REQ-019",
@@ -419,7 +469,8 @@
    "prompt": "group-v3",
    "category": "Duplicate",
    "score": 0.95,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-010/REQ-014",
@@ -427,7 +478,8 @@
    "prompt": "group-v3",
    "category": "Duplicate",
    "score": 0.96,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-013/REQ-017",
@@ -435,7 +487,8 @@
    "prompt": "group-v3",
    "category": "Dependent",
    "score": 0.96,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-020/REQ-032",
@@ -443,7 +496,8 @@
    "prompt": "group-v3",
    "category": "Conflicting",
    "score": 0.96,
-   "right": true
+   "right": true,
+   "rule_agrees": true
   },
   {
    "subject": "REQ-021/REQ-023",
@@ -451,7 +505,8 @@
    "prompt": "group-v3",
    "category": "Conflicting",
    "score": 0.96,
-   "right": true
+   "right": true,
+   "rule_agrees": true
   },
   {
    "subject": "REQ-024/REQ-028",
@@ -459,7 +514,8 @@
    "prompt": "group-v3",
    "category": "Conflicting",
    "score": 0.95,
-   "right": true
+   "right": true,
+   "rule_agrees": false
   },
   {
    "subject": "REQ-031/REQ-044",
@@ -467,7 +523,8 @@
    "prompt": "group-v3",
    "category": "Dependent",
    "score": 0.96,
-   "right": false
+   "right": false,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-031/REQ-045",
@@ -475,7 +532,8 @@
    "prompt": "group-v3",
    "category": "Dependent",
    "score": 0.95,
-   "right": false
+   "right": false,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-034/REQ-035",
@@ -483,7 +541,8 @@
    "prompt": "group-v3",
    "category": "Conflicting",
    "score": 0.96,
-   "right": true
+   "right": true,
+   "rule_agrees": true
   },
   {
    "subject": "REQ-038/REQ-039",
@@ -491,7 +550,8 @@
    "prompt": "group-v3",
    "category": "Conflicting",
    "score": 0.95,
-   "right": true
+   "right": true,
+   "rule_agrees": false
   },
   {
    "subject": "REQ-038/REQ-043",
@@ -499,7 +559,8 @@
    "prompt": "group-v3",
    "category": "Conflicting",
    "score": 0.8,
-   "right": false
+   "right": false,
+   "rule_agrees": false
   },
   {
    "subject": "REQ-040/REQ-041",
@@ -507,7 +568,8 @@
    "prompt": "group-v3",
    "category": "Duplicate",
    "score": 0.97,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-040/REQ-050",
@@ -515,7 +577,8 @@
    "prompt": "group-v3",
    "category": "Dependent",
    "score": 0.93,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-041/REQ-050",
@@ -523,7 +586,8 @@
    "prompt": "group-v3",
    "category": "Dependent",
    "score": 0.92,
-   "right": false
+   "right": false,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-042/REQ-043",
@@ -531,7 +595,8 @@
    "prompt": "group-v3",
    "category": "Duplicate",
    "score": 0.98,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-044/REQ-045",
@@ -539,7 +604,8 @@
    "prompt": "group-v3",
    "category": "Duplicate",
    "score": 0.96,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-046/REQ-047",
@@ -547,7 +613,8 @@
    "prompt": "group-v3",
    "category": "Dependent",
    "score": 0.92,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-048/REQ-049",
@@ -555,7 +622,8 @@
    "prompt": "group-v3",
    "category": "Dependent",
    "score": 0.96,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-019",
@@ -563,7 +631,8 @@
    "prompt": "v3",
    "category": "Incomplete",
    "score": 0.95,
-   "right": false
+   "right": false,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-022",
@@ -571,7 +640,8 @@
    "prompt": "v3",
    "category": "Incomplete",
    "score": 0.93,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-037",
@@ -579,7 +649,8 @@
    "prompt": "v3",
    "category": "Ambiguous",
    "score": 0.96,
-   "right": false
+   "right": false,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-041",
@@ -587,7 +658,8 @@
    "prompt": "v3",
    "category": "Incomplete",
    "score": 0.96,
-   "right": false
+   "right": false,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-057",
@@ -595,7 +667,8 @@
    "prompt": "v3",
    "category": "Incomplete",
    "score": 0.85,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-038",
@@ -603,7 +676,8 @@
    "prompt": "v3",
    "category": "Incomplete",
    "score": 0.88,
-   "right": false
+   "right": false,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-042",
@@ -611,7 +685,8 @@
    "prompt": "v3",
    "category": "Incomplete",
    "score": 0.94,
-   "right": false
+   "right": false,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-043",
@@ -619,7 +694,8 @@
    "prompt": "v3",
    "category": "Incomplete",
    "score": 0.93,
-   "right": false
+   "right": false,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-011",
@@ -627,7 +703,8 @@
    "prompt": "v3",
    "category": "Incomplete",
    "score": 0.96,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-052",
@@ -635,7 +712,8 @@
    "prompt": "v3",
    "category": "Ambiguous",
    "score": 0.96,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-056",
@@ -643,7 +721,8 @@
    "prompt": "v3",
    "category": "Incomplete",
    "score": 0.94,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-008",
@@ -651,7 +730,8 @@
    "prompt": "v3",
    "category": "Ambiguous",
    "score": 0.94,
-   "right": false
+   "right": false,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-030",
@@ -659,7 +739,8 @@
    "prompt": "v3",
    "category": "Incomplete",
    "score": 0.93,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-055",
@@ -667,7 +748,8 @@
    "prompt": "v3",
    "category": "Ambiguous",
    "score": 0.97,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-007",
@@ -675,7 +757,8 @@
    "prompt": "v3",
    "category": "Ambiguous",
    "score": 0.96,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-015",
@@ -683,7 +766,8 @@
    "prompt": "v3",
    "category": "Ambiguous",
    "score": 0.98,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-018",
@@ -691,7 +775,8 @@
    "prompt": "v3",
    "category": "Incomplete",
    "score": 0.95,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-029",
@@ -699,7 +784,8 @@
    "prompt": "v3",
    "category": "Ambiguous",
    "score": 0.97,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-051",
@@ -707,7 +793,8 @@
    "prompt": "v3",
    "category": "Ambiguous",
    "score": 0.96,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-053",
@@ -715,7 +802,8 @@
    "prompt": "v3",
    "category": "Ambiguous",
    "score": 0.95,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "REQ-054",
@@ -723,7 +811,8 @@
    "prompt": "v3",
    "category": "Ambiguous",
    "score": 0.96,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "P-12",
@@ -731,7 +820,8 @@
    "prompt": "v3",
    "category": "Incomplete",
    "score": 0.95,
-   "right": false
+   "right": false,
+   "rule_agrees": null
   },
   {
    "subject": "P-20",
@@ -739,7 +829,8 @@
    "prompt": "v3",
    "category": "Ambiguous",
    "score": 0.96,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "P-21",
@@ -747,7 +838,8 @@
    "prompt": "v3",
    "category": "Ambiguous",
    "score": 0.96,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "P-22",
@@ -755,7 +847,8 @@
    "prompt": "v3",
    "category": "Ambiguous",
    "score": 0.96,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "P-23",
@@ -763,7 +856,8 @@
    "prompt": "v3",
    "category": "Ambiguous",
    "score": 0.96,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "P-24",
@@ -771,7 +865,8 @@
    "prompt": "v3",
    "category": "Ambiguous",
    "score": 0.96,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "P-25",
@@ -779,7 +874,8 @@
    "prompt": "v3",
    "category": "Ambiguous",
    "score": 0.97,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "P-26",
@@ -787,7 +883,8 @@
    "prompt": "v3",
    "category": "Incomplete",
    "score": 0.96,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "P-27",
@@ -795,7 +892,8 @@
    "prompt": "v3",
    "category": "Incomplete",
    "score": 0.93,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "P-28",
@@ -803,7 +901,8 @@
    "prompt": "v3",
    "category": "Incomplete",
    "score": 0.95,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "P-29",
@@ -811,7 +910,8 @@
    "prompt": "v3",
    "category": "Incomplete",
    "score": 0.93,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   },
   {
    "subject": "P-30",
@@ -819,7 +919,8 @@
    "prompt": "v3",
    "category": "Incomplete",
    "score": 0.95,
-   "right": true
+   "right": true,
+   "rule_agrees": null
   }
  ]
 }

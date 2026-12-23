@@ -8,7 +8,7 @@ from typing import Any, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.classification.reliability import measured
+from app.classification.reliability import Reliability, measured, rule_checks
 from app.models import (
     Clarification,
     FindingCategory,
@@ -18,6 +18,7 @@ from app.models import (
     RequirementState,
     Severity,
 )
+from app.search.rule_checker import RULES
 from app.services.findings import FindingView
 from app.services.review_state import ReviewAction
 
@@ -93,10 +94,7 @@ class ReliabilityRead(BaseModel):
     dataset: str
 
     @classmethod
-    def of(
-        cls, llm_model: str | None, prompt_version: str | None, category: str
-    ) -> "ReliabilityRead | None":
-        found = measured(llm_model, prompt_version, category)
+    def of(cls, found: Reliability | None) -> "ReliabilityRead | None":
         if found is None:
             return None
         low, high = found.range_percent
@@ -133,9 +131,11 @@ class FindingRead(BaseModel):
     confidence_percent: int
     # Below the project's confidence threshold: "low confidence — recommend manual review".
     low_confidence: bool
-    # Measured for this model, prompt version and AI category; null when nobody measured it, and
-    # for rule and person findings.
+    # Measured for this model, prompt version and AI category, or for the rule checks; null when
+    # nobody measured it, and for a person's concern.
     reliability: ReliabilityRead | None = None
+    # What rule checks say about the same pair when they find the same conflict (ADR-44).
+    rules_agreeing: list[str] = []
     explanation: str
     evidence_spans: list[EvidenceSpan]
     requirements: list[FindingRequirement]
@@ -181,11 +181,8 @@ class FindingRead(BaseModel):
             confidence=finding.confidence,
             confidence_percent=round(finding.confidence * 100),
             low_confidence=view.low_confidence,
-            reliability=ReliabilityRead.of(
-                finding.llm_model, finding.prompt_version, (ai_category or finding.category).value
-            )
-            if finding.source == "ai"
-            else None,
+            reliability=ReliabilityRead.of(_measured(view, ai_category or finding.category)),
+            rules_agreeing=[RULES[rule] for rule in view.rules_agreeing if rule in RULES],
             explanation=finding.explanation or finding.rationale,
             evidence_spans=[EvidenceSpan.model_validate(s) for s in finding.evidence_spans or []],
             requirements=[
@@ -231,6 +228,20 @@ SOURCE_LABELS: dict[str, Literal["AI", "Rule", "Person"]] = {
     "rule": "Rule",
     "person": "Person",
 }
+
+
+def _measured(view: FindingView, category: FindingCategory) -> Reliability | None:
+    finding = view.finding
+    if finding.source == "rule":
+        return rule_checks()
+    if finding.source != "ai":
+        return None
+    return measured(
+        finding.llm_model,
+        finding.prompt_version,
+        category.value,
+        rule_agrees=bool(view.rules_agreeing),
+    )
 
 
 def _category(value: object) -> FindingCategory | None:

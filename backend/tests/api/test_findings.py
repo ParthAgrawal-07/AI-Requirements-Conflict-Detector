@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.classification.prompting import GROUP_PROMPT_LABEL, SINGLE_PROMPT_VERSION
 from app.core.permissions import DefaultRole
 from app.models import (
     AuditAction,
@@ -15,6 +16,7 @@ from app.models import (
     CandidatePair,
     Finding,
     FindingCategory,
+    FindingStatus,
     Project,
     Requirement,
     User,
@@ -195,3 +197,88 @@ def test_another_workspaces_project_findings_are_a_404(
         f"/api/v1/projects/{conflict.project_id}/findings", headers=headers_for(stranger)
     )
     assert response.status_code == 404
+
+
+GROQ = {"llm_model": "groq/openai/gpt-oss-120b"}
+
+
+def _rule_finding(conflict: Finding, status: FindingStatus = FindingStatus.FLAGGED) -> Finding:
+    return Finding(
+        project_id=conflict.project_id,
+        candidate_pair_id=conflict.candidate_pair_id,
+        category=FindingCategory.CONFLICTING,
+        confidence=0.8,
+        rationale="Two limits.",
+        original_ai_output={"rule_id": "numeric_limit"},
+        source="rule",
+        rule_id="numeric_limit",
+        status=status,
+    )
+
+
+def test_an_ai_conflict_says_when_a_rule_check_agrees(
+    client: TestClient, db_session: Session, user: User, conflict: Finding
+) -> None:
+    """ADR-44: the measured share is another one when the stated values contradict too."""
+    conflict.llm_model, conflict.prompt_version = GROQ["llm_model"], GROUP_PROMPT_LABEL
+    db_session.commit()
+    alone = client.get(f"/api/v1/findings/{conflict.id}", headers=headers_for(user)).json()
+    assert alone["rules_agreeing"] == []
+
+    rule = _rule_finding(conflict)
+    db_session.add(rule)
+    db_session.commit()
+    agreed = client.get(f"/api/v1/findings/{conflict.id}", headers=headers_for(user)).json()
+    assert agreed["rules_agreeing"] == ["Different limits for the same measure"]
+    assert agreed["reliability"]["percent"] > alone["reliability"]["percent"]
+    by_rule = client.get(f"/api/v1/findings/{rule.id}", headers=headers_for(user)).json()
+    assert by_rule["rules_agreeing"] == []
+    assert by_rule["reliability"]["findings"] > 0
+
+    rule.status = FindingStatus.DISMISSED  # a person found the rule wrong: it supports nothing
+    db_session.commit()
+    after = client.get(f"/api/v1/findings/{conflict.id}", headers=headers_for(user)).json()
+    assert after["rules_agreeing"] == []
+    assert after["reliability"] == alone["reliability"]
+
+
+def test_evidence_order_puts_the_most_often_right_first(
+    client: TestClient,
+    db_session: Session,
+    project: Project,
+    user: User,
+    conflict: Finding,
+    make_requirement: Callable[..., Requirement],
+) -> None:
+    conflict.llm_model, conflict.prompt_version = GROQ["llm_model"], GROUP_PROMPT_LABEL
+    conflict.confidence = 0.92
+    measured = {"original_ai_output": {}, "rationale": "r", "project_id": project.id, **GROQ}
+    vague = make_requirement("The page shall load fast.", source_req_id="REQ-050")
+    ambiguous = Finding(
+        requirement_id=vague.id, category=FindingCategory.AMBIGUOUS, confidence=0.95,
+        prompt_version=SINGLE_PROMPT_VERSION, **measured,
+    )  # fmt: skip
+    unmeasured = Finding(
+        requirement_id=vague.id, category=FindingCategory.INCOMPLETE, confidence=0.99,
+        prompt_version="v1", **measured,
+    )  # fmt: skip
+    db_session.add_all([ambiguous, unmeasured])
+    db_session.commit()
+
+    def order(sort: str) -> list[str]:
+        page = client.get(
+            f"/api/v1/projects/{project.id}/findings",
+            params={"sort": sort},
+            headers=headers_for(user),
+        ).json()
+        return [item["id"] for item in page["items"]]
+
+    assert order("confidence") == [str(unmeasured.id), str(ambiguous.id), str(conflict.id)]
+    assert order("evidence") == [str(ambiguous.id), str(conflict.id), str(unmeasured.id)]
+
+    rule = _rule_finding(conflict)
+    db_session.add(rule)
+    db_session.commit()
+    first, second, *rest = order("evidence")
+    assert {first, second} == {str(rule.id), str(conflict.id)}  # both now well supported
+    assert rest == [str(ambiguous.id), str(unmeasured.id)]

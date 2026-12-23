@@ -6,12 +6,14 @@ on:
     branches-ignore: [main]
     paths:
       - "backend/**"
+      - "eval/**" # the accuracy regression gate reads it
       - "docker-compose*.yml"
       - "scripts/**"
       - ".github/workflows/backend-ci.yml"
   pull_request:
     paths:
       - "backend/**"
+      - "eval/**" # the accuracy regression gate reads it
       - "docker-compose*.yml"
       - "scripts/**"
       - ".github/workflows/backend-ci.yml"

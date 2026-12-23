@@ -9,10 +9,12 @@ Reviewing findings (confirm, dismiss, merge, reclassify) is US-10, Sprint 3.
 
 import uuid
 from dataclasses import dataclass
+from typing import Any
 
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import ColumnElement, and_, case, exists, func, or_, select
 from sqlalchemy.orm import Session, aliased, selectinload
 
+from app.classification import reliability
 from app.core.errors import NotFoundError
 from app.models import (
     AnalysisRun,
@@ -36,6 +38,8 @@ class FindingView:
     finding: Finding
     requirements: list[Requirement]  # A then B for a pair; the one requirement otherwise
     confidence_threshold: float
+    # Rule checks that found the same contradiction on this pair, for an AI conflict (ADR-44).
+    rules_agreeing: tuple[str, ...] = ()
 
     @property
     def low_confidence(self) -> bool:
@@ -87,6 +91,91 @@ def _involved(db: Session, findings: list[Finding]) -> dict[uuid.UUID, list[Requ
     return involved
 
 
+def _agreeing_rule(finding: type[Finding]) -> Any:
+    """A live rule finding on the same pair that nobody dismissed."""
+    rule = aliased(Finding)
+    return exists().where(
+        rule.candidate_pair_id == finding.candidate_pair_id,
+        rule.source == "rule",
+        ~rule.is_stale,
+        rule.status != FindingStatus.DISMISSED,
+    )
+
+
+def _rules_agreeing(db: Session, findings: list[Finding]) -> dict[uuid.UUID, tuple[str, ...]]:
+    """The rule checks that agree with each AI conflict, by pair."""
+    pair_ids = [
+        f.candidate_pair_id
+        for f in findings
+        if f.candidate_pair_id and f.source == "ai" and f.category is FindingCategory.CONFLICTING
+    ]
+    agreeing: dict[uuid.UUID, tuple[str, ...]] = {}
+    if not pair_ids:
+        return agreeing
+    for pair_id, rule_id in db.execute(
+        select(Finding.candidate_pair_id, Finding.rule_id)
+        .where(
+            Finding.candidate_pair_id.in_(pair_ids),
+            Finding.source == "rule",
+            ~Finding.is_stale,
+            Finding.status != FindingStatus.DISMISSED,
+        )
+        .order_by(Finding.rule_id)
+    ):
+        if pair_id is not None and rule_id is not None:  # both set for every rule finding
+            agreeing[pair_id] = (*agreeing.get(pair_id, ()), rule_id)
+    return agreeing
+
+
+def _views(
+    db: Session,
+    project: Project,
+    findings: list[Finding],
+    involved: dict[uuid.UUID, list[Requirement]],
+) -> list[FindingView]:
+    rules = _rules_agreeing(db, findings)
+    return [
+        FindingView(
+            f,
+            involved[f.id],
+            project.confidence_threshold,
+            rules.get(f.candidate_pair_id, ())
+            if f.candidate_pair_id
+            and f.source == "ai"
+            and f.category is FindingCategory.CONFLICTING
+            else (),
+        )
+        for f in findings
+    ]
+
+
+def _evidence_order() -> tuple[Any, ...]:
+    """Most often right first (ADR-44): the measured share for the finding's model, prompt version,
+    category and rule agreement. A person's concern comes first, an unmeasured finding counts as
+    even. On the held-out split this order puts a right finding before a wrong one 79% of the
+    time, the AI's score 73% (eval/reports/calibration.md)."""
+    agrees = _agreeing_rule(Finding)
+    whens: list[tuple[ColumnElement[bool], float]] = [
+        (Finding.source == "person", 1.0),
+        (Finding.source == "rule", reliability.rule_checks().share),
+    ]
+    for key, counts in reliability.table().items():
+        conditions = [
+            Finding.llm_model == key.llm_model,
+            Finding.prompt_version == key.prompt_version,
+            Finding.category == FindingCategory(key.category),
+        ]
+        if key.rule_agrees is not None:
+            conditions.append(agrees if key.rule_agrees else ~agrees)
+        whens.append((and_(*conditions), counts.share))
+    return (
+        case(*whens, else_=0.5).desc(),
+        Finding.confidence.desc(),
+        Finding.created_at,
+        Finding.id,
+    )
+
+
 # Severity is stored as text: rank it explicitly so High sorts before Medium and Low.
 _SEVERITY_RANK = case(
     (Finding.severity == Severity.HIGH, 0),
@@ -116,8 +205,8 @@ def list_findings(
     limit: int = 50,
     offset: int = 0,
 ) -> tuple[list[FindingView], int]:
-    """A page of the project's live findings and the total: most confident first, or (Keval,
-    US-08) most severe first. Dismissed findings are hidden unless asked for (US-15) — by
+    """A page of the project's live findings and the total: most confident first, best
+    supported first (``evidence``, ADR-44), or (Keval, US-08) most severe first. Dismissed findings are hidden unless asked for (US-15) — by
     ``include_dismissed`` or by filtering on the dismissed status — and stay restorable."""
     conditions = [Finding.project_id == project.id, ~Finding.is_stale]
     if category is not None:
@@ -159,7 +248,13 @@ def list_findings(
             select(Finding)
             .options(selectinload(Finding.clarification))
             .where(*conditions)
-            .order_by(*_ORDER.get(sort, _ORDER["confidence"]))
+            .order_by(
+                *(
+                    _evidence_order()
+                    if sort == "evidence"
+                    else _ORDER.get(sort, _ORDER["confidence"])
+                )
+            )
             .limit(limit)
             .offset(offset)
         )
@@ -174,12 +269,7 @@ def list_findings(
                 involved.update(_involved(db, [finding]))
             except NotFoundError:
                 continue
-    views = [
-        FindingView(f, involved[f.id], project.confidence_threshold)
-        for f in rows
-        if f.id in involved
-    ]
-    return views, total
+    return _views(db, project, [f for f in rows if f.id in involved], involved), total
 
 
 def run_findings(
@@ -207,8 +297,7 @@ def run_findings(
 
 def views_of(db: Session, project: Project, findings: list[Finding]) -> list[FindingView]:
     """Finding cards for findings already loaded (e.g. one run's, US-31)."""
-    involved = _involved(db, findings)
-    return [FindingView(f, involved[f.id], project.confidence_threshold) for f in findings]
+    return _views(db, project, findings, _involved(db, findings))
 
 
 def get_finding(
@@ -221,7 +310,8 @@ def get_finding(
     project = db.get(Project, finding.project_id)
     if project is None:
         raise NotFoundError("Finding not found")
-    requirements = _involved(db, [finding])[finding.id]
+    involved = _involved(db, [finding])
+    requirements = involved[finding.id]
     for requirement in requirements:
         if requirement.is_protected:
             db.add(
@@ -234,7 +324,7 @@ def get_finding(
                 )
             )
     db.commit()
-    return FindingView(finding, requirements, project.confidence_threshold)
+    return _views(db, project, [finding], involved)[0]
 
 
 def _finding_scope(db: Session, finding_id: uuid.UUID) -> Scope | None:

@@ -16,6 +16,7 @@ from app.search.rule_checker import RuleChecker, unbounded, with_frequencies
     [
         ("Sessions shall remain active until the user explicitly logs out.", "timeout"),
         ("Tokens never expire.", "timeout"),
+        ("Scanner sessions shall stay open until the worker signs out.", "timeout"),
         ("Audit records shall be kept indefinitely.", "retention"),
         ("Invoices shall never be deleted.", "retention"),
         (
@@ -55,6 +56,14 @@ def _post(db: Session, project: Project, label: str, text: str) -> Requirement:
         ("The system shall allow at most 3 concurrent sessions per user.",
          "A user shall be able to stay signed in on any number of devices at the same time.",
          {"unbounded"}),
+        # other domains (eval/benchmark_v3_draft): weights, and other words for signing out
+        ("Each pallet shall carry at most 800 kg.",
+         "A pallet shall be loaded with no more than 1000 kg.", {"numeric_limit"}),
+        ("The scanner shall sign the worker out after 10 minutes without a scan.",
+         "Scanner sessions shall stay open until the worker signs out.", {"unbounded"}),
+        ("Each pallet shall carry at most 800 kg.", "A pallet shall carry at most 0.8 tonnes.",
+         set()),
+        ("Each pallet shall carry at most 800 kg.", "A shelf shall hold at most 500 kg.", set()),
         # planted dev pairs labelled None: they must stay quiet
         ("The system shall allow at most 3 concurrent sessions per user.",
          "Admin sessions shall expire after 5 minutes of inactivity.", set()),
