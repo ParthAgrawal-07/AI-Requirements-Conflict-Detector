@@ -89,6 +89,33 @@ def assigned(
         logger.exception("Assignment notifications for issue %s failed", issue.id)
 
 
+def review_requested(
+    db: Session,
+    finding: Finding,
+    labels: list[str],
+    user_id: uuid.UUID | None,
+    *,
+    actor_id: uuid.UUID,
+) -> None:
+    """Somebody was asked to decide a finding (ADR-46)."""
+    try:
+        project = db.get(Project, finding.project_id)
+        if project is None:  # pragma: no cover
+            return
+        NotificationService(db).notify(
+            [user_id],
+            ASSIGNED,
+            workspace_id=project.workspace_id,
+            project_id=project.id,
+            actor_id=actor_id,
+            subject=subjects.finding(db, finding, labels, "Please review {key}"),
+            finding_id=finding.id,
+        )
+    except Exception:
+        db.rollback()
+        logger.exception("The review request for finding %s was not delivered", finding.id)
+
+
 def _managers(db: Session, workspace_id: uuid.UUID, project_id: uuid.UUID | None) -> set[uuid.UUID]:
     """Current members who may decide join requests here (``members.manage``)."""
     members = db.scalars(

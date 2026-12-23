@@ -252,6 +252,7 @@ Work that must not get lost, stored in the transaction it belongs to (ADR-39, 00
 | status | varchar | flagged / confirmed / dismissed / merged / reclassified — FR-18 |
 | original_ai_output | jsonb | Preserved even after human correction — FR-20 |
 | severity | `low` / `medium` / `high`, nullable | US-08 (FR-42) — `critical` retired in migration 0003 |
+| reviewer_id, review_due_on | UUID (FK -> users, SET NULL), date; both nullable | Who should decide it, and by when — ADR-46 (0020) |
 
 ### audit_log
 

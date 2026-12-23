@@ -263,6 +263,18 @@ CASES = [
     # requirement, so a protected-only finding.review does not count (see the test below).
     Case("POST", "/api/v1/findings/{finding_id}/review", lambda _: {"action": "confirm"}),
     Case("GET", "/api/v1/findings/{finding_id}/reviews"),
+    # ADR-46 — Review Center
+    Case("GET", "/api/v1/projects/{project_id}/findings/review-progress"),
+    Case(
+        "PUT",
+        "/api/v1/findings/{finding_id}/assignment",
+        lambda _: {"reviewer_id": None, "due_on": None},
+    ),
+    Case(
+        "POST",
+        "/api/v1/projects/{project_id}/findings/dismiss",
+        lambda w: {"finding_ids": [str(w.finding.id)], "reason": "Not a real issue"},
+    ),
     Case(
         "PATCH",
         "/api/v1/findings/{finding_id}/severity",

@@ -54,6 +54,10 @@ def list_findings(
     include_dismissed: Annotated[
         bool, Query(description="Show dismissed findings too (hidden by default, US-15)")
     ] = False,
+    reviewer: Annotated[uuid.UUID | None, Query(description="Assigned to this person")] = None,
+    q: Annotated[
+        str | None, Query(max_length=200, description="In a requirement's ID or text, or the why")
+    ] = None,
     sort: Annotated[
         Literal["confidence", "evidence", "severity"],
         Query(description="`evidence`: most often right in the measured runs first (ADR-44)"),
@@ -74,6 +78,8 @@ def list_findings(
         sources=source.split(",") if source else None,
         severity=severity,
         include_dismissed=include_dismissed,
+        reviewer_id=reviewer,
+        text=q,
         about=about,
         sort=sort,
         limit=limit,
