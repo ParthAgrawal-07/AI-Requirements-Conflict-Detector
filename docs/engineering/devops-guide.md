@@ -222,6 +222,12 @@ the Azure Key Vault mounts produce. An environment variable wins over a file, so
 | `AZURE_STORAGE_CONNECTION_STRING`, storage keys in `.env.backup` | The account has two keys: switch to the second, then renew the first |
 | `BACKUP_PASSPHRASE` | **Do not change it in place**: older backups need the old one. Start a new repository path |
 
+### Monitoring
+
+`MONITORING_ENABLED=true` and `GRAFANA_PASSWORD` in `.env` start Prometheus, Alertmanager and Grafana with the next
+release (ADR-45, at most 900 MB of memory). How to open the dashboard, and what to do for each alert:
+[`monitoring.md`](monitoring.md).
+
 ### Virus scan
 
 `COMPOSE_PROFILES=clamav` and `CLAMAV_HOST=clamav` in `.env` start ClamAV and scan every upload (ADR-42). It needs about

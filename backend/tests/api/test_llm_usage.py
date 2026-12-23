@@ -109,7 +109,7 @@ def test_the_client_reports_ok_and_blocked_calls() -> None:
     client = LLMClient(
         FakeTransport(["reply text", "unused"]),
         CountingBudget(1),
-        lambda pid, _model, status, tin, tout: seen.append((pid, status, tin, tout)),
+        lambda pid, _model, status, tin, tout, _took: seen.append((pid, status, tin, tout)),
     )
     project_id = uuid.uuid4()
     client.complete_text("sys", "hello", project_id=project_id)

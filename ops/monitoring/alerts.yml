@@ -1,0 +1,93 @@
+# What somebody should be told about (ADR-45). Every alert says what people notice and where to look;
+# docs/engineering/monitoring.md has the first steps for each. Tested by alerts.test.yml.
+groups:
+  - name: coherespace
+    rules:
+      - alert: ApiDown
+        expr: up{job="api"} == 0
+        for: 3m
+        labels: {severity: critical}
+        annotations:
+          summary: The API does not answer
+      - alert: PartDown
+        expr: rcd_component_up == 0
+        for: 10m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.component }} has not worked for 10 minutes"
+      - alert: ApiErrors
+        expr: |
+          sum by (job) (rate(rcd_http_request_duration_seconds_count{status=~"5.."}[10m]))
+            / sum by (job) (rate(rcd_http_request_duration_seconds_count[10m])) > 0.05
+          and sum by (job) (increase(rcd_http_request_duration_seconds_count{status=~"5.."}[10m])) > 5
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of API requests fail"
+      - alert: ApiSlow
+        expr: histogram_quantile(0.95, sum by (job, le) (rate(rcd_http_request_duration_seconds_bucket[10m]))) > 1
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "One API request in twenty takes longer than {{ $value | humanizeDuration }}"
+      - alert: JobsWaiting
+        expr: rcd_oldest_waiting_job_seconds > 600
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "An upload has waited {{ $value | humanizeDuration }} for a worker"
+      - alert: JobsGaveUp
+        expr: rcd_background_jobs{status="failed"} - rcd_background_jobs{status="failed"} offset 1h > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $value }} background jobs gave up in the last hour"
+      - alert: UploadsFailing
+        expr: |
+          rcd_documents_uploaded_last_day{status="failed"} >= 3
+          and rcd_documents_uploaded_last_day{status="failed"}
+            / ignoring (status) group_left () sum without (status) (rcd_documents_uploaded_last_day) > 0.2
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $value }} of today's uploads could not be read"
+      - alert: AnalysisSlow
+        expr: rcd_analysis_duration_seconds{quantile="0.95"} > 900
+        for: 30m
+        labels: {severity: warning}
+        annotations:
+          summary: "Analyses take up to {{ $value | humanizeDuration }}"
+      - alert: AiFailing
+        expr: |
+          sum by (job) (rcd_ai_calls_last_15m{status="failed"})
+            > 0.5 * sum by (job) (rcd_ai_calls_last_15m{status=~"ok|failed"})
+          and sum by (job) (rcd_ai_calls_last_15m{status="failed"}) >= 5
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: More than half of the calls to the AI provider fail
+      - alert: PeopleKeepReconnecting
+        expr: rate(rcd_live_connections_opened_total[10m]) * 60 > 2 * clamp_min(rcd_live_connections, 5)
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: Live connections break and are opened again and again
+      - alert: DatabaseConnections
+        expr: rcd_database_connections{kind="used"} / ignoring (kind) rcd_database_connections{kind="allowed"} > 0.8
+        for: 10m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of the database connections are in use"
+      - alert: DiskFull
+        expr: |
+          node_filesystem_avail_bytes{mountpoint="/", fstype!~"tmpfs|overlay"}
+            / node_filesystem_size_bytes{mountpoint="/", fstype!~"tmpfs|overlay"} < 0.15
+        for: 10m
+        labels: {severity: critical}
+        annotations:
+          summary: "Only {{ $value | humanizePercentage }} of the disk is free"
+      - alert: MemoryFull
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.08
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "Only {{ $value | humanizePercentage }} of the memory is free"

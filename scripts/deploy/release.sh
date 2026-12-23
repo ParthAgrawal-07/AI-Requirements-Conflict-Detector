@@ -27,10 +27,14 @@ say() { echo "release: $*"; }
 # ADR-41. A revision from before backups has no such file, whatever .env says.
 backups() { [ -f docker-compose.backup.yml ] && grep -qs '^BACKUPS_ENABLED=true' .env; }
 
+# ADR-45, the same way.
+monitoring() { [ -f docker-compose.monitoring.yml ] && grep -qs '^MONITORING_ENABLED=true' .env; }
+
 compose() {
     local files=(-f docker-compose.yml -f docker-compose.prod.yml)
     if [ -n "$IMAGE_PREFIX" ]; then files+=(-f docker-compose.registry.yml); fi
     if backups; then files+=(-f docker-compose.backup.yml); fi
+    if monitoring; then files+=(-f docker-compose.monitoring.yml); fi
     docker compose "${files[@]}" "$@"
 }
 

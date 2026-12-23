@@ -558,7 +558,7 @@ Scaling levers: worker concurrency and queue-per-stage (NFR-04), chunked classif
 
 ### 9.4 Observability
 
-Every request gets an `X-Request-ID` (honouring a safe incoming one), echoed in the response header and in error bodies, and attached to every log line. Development logs are readable; staging/production logs are one JSON object per line. Health endpoints are excluded from the access log. ⬜ Later: metrics (queue depth, stage durations, LLM latency and cost) and error tracking.
+Every request gets an `X-Request-ID` (honouring a safe incoming one), echoed in the response header and in error bodies, and attached to every log line. Development logs are readable; staging/production logs are one JSON object per line. Health endpoints are excluded from the access log. Background tasks log the request ID of the request that caused them. Metrics, one dashboard, tested alerts and optional error reports are built and off by default ([`monitoring.md`](monitoring.md), ADR-45).
 
 ### 9.5 Configuration
 

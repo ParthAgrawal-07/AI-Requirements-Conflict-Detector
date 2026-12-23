@@ -19,7 +19,10 @@ from app.models.base import Base, UUIDPrimaryKeyMixin
 
 class LLMUsage(UUIDPrimaryKeyMixin, Base):
     __tablename__ = "llm_usage_log"
-    __table_args__ = (Index("ix_llm_usage_log_project_id_at", "project_id", "at"),)
+    __table_args__ = (
+        Index("ix_llm_usage_log_project_id_at", "project_id", "at"),
+        Index("ix_llm_usage_log_at", "at"),  # the monitoring window (ADR-45)
+    )
 
     project_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("projects.id", ondelete="SET NULL")
@@ -29,3 +32,5 @@ class LLMUsage(UUIDPrimaryKeyMixin, Base):
     status: Mapped[str] = mapped_column(String(16), default="ok")
     input_tokens: Mapped[int] = mapped_column(default=0)
     output_tokens: Mapped[int] = mapped_column(default=0)
+    # How long the provider took; NULL for a blocked call and for rows from before migration 0019.
+    duration_ms: Mapped[int | None]

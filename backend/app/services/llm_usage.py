@@ -41,7 +41,12 @@ def next_month_start(now: datetime | None = None) -> datetime:
 
 
 def record(
-    project_id: uuid.UUID | None, model: str, status: str, input_tokens: int, output_tokens: int
+    project_id: uuid.UUID | None,
+    model: str,
+    status: str,
+    input_tokens: int,
+    output_tokens: int,
+    duration_ms: int | None = None,
 ) -> None:
     """Write one usage row in its own transaction. Never raises: counting must not fail a call."""
     try:
@@ -55,6 +60,7 @@ def record(
                     status=status,
                     input_tokens=input_tokens,
                     output_tokens=output_tokens,
+                    duration_ms=duration_ms,
                 )
             )
     except Exception:  # noqa: BLE001 — a logging blip must not break an analysis

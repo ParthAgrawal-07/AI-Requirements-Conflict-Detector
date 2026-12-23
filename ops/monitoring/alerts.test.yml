@@ -1,0 +1,77 @@
+# promtool test rules ops/monitoring/alerts.test.yml
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+tests:
+  - name: a healthy hour is silent
+    interval: 1m
+    input_series:
+      - {series: 'up{job="api"}', values: "1x60"}
+      - {series: 'rcd_component_up{job="api", component="embeddings"}', values: "1x60"}
+      - {series: 'rcd_oldest_waiting_job_seconds{job="api"}', values: "20x60"}
+      - {series: 'rcd_background_jobs{job="api", status="failed"}', values: "4x60"}
+      - {series: 'rcd_documents_uploaded_last_day{job="api", status="failed"}', values: "3x60"}
+      - {series: 'rcd_documents_uploaded_last_day{job="api", status="done"}', values: "60x60"}
+      - {series: 'rcd_ai_calls_last_15m{job="api", model="m", status="ok"}', values: "50x60"}
+      - {series: 'rcd_ai_calls_last_15m{job="api", model="m", status="failed"}', values: "6x60"}
+      - {series: 'rcd_http_request_duration_seconds_count{job="api", status="200"}', values: "0+100x60"}
+      - {series: 'rcd_http_request_duration_seconds_count{job="api", status="500"}', values: "0+1x60"}
+      - {series: 'rcd_database_connections{job="api", kind="used"}', values: "20x60"}
+      - {series: 'rcd_database_connections{job="api", kind="allowed"}', values: "100x60"}
+      - {series: 'rcd_live_connections{job="api"}', values: "10x60"}
+      - {series: 'rcd_live_connections_opened_total{job="api"}', values: "0+1x60"}
+    promql_expr_test:
+      - {expr: 'count(ALERTS)', eval_time: 60m, exp_samples: []}
+
+  - name: each fault says so
+    interval: 1m
+    input_series:
+      - {series: 'up{job="api"}', values: "1x60"}
+      - {series: 'rcd_component_up{job="api", component="document_extraction"}', values: "0x120"}
+      - {series: 'rcd_oldest_waiting_job_seconds{job="api"}', values: "0+60x120"}
+      - {series: 'rcd_background_jobs{job="api", status="failed"}', values: "1x60 3x60"}
+      - {series: 'rcd_documents_uploaded_last_day{job="api", status="failed"}', values: "4x120"}
+      - {series: 'rcd_documents_uploaded_last_day{job="api", status="done"}', values: "6x120"}
+      - {series: 'rcd_analysis_duration_seconds{job="api", quantile="0.95"}', values: "1200x120"}
+      - {series: 'rcd_ai_calls_last_15m{job="api", model="m", status="ok"}', values: "2x120"}
+      - {series: 'rcd_ai_calls_last_15m{job="api", model="m", status="failed"}', values: "8x120"}
+      - {series: 'rcd_http_request_duration_seconds_count{job="api", status="200"}', values: "0+90x120"}
+      - {series: 'rcd_http_request_duration_seconds_count{job="api", status="500"}', values: "0+10x120"}
+      - {series: 'rcd_http_request_duration_seconds_bucket{job="api", le="2"}', values: "0+90x120"}
+      - {series: 'rcd_http_request_duration_seconds_bucket{job="api", le="5"}', values: "0+100x120"}
+      - {series: 'rcd_http_request_duration_seconds_bucket{job="api", le="+Inf"}', values: "0+100x120"}
+      - {series: 'rcd_database_connections{job="api", kind="used"}', values: "90x120"}
+      - {series: 'rcd_database_connections{job="api", kind="allowed"}', values: "100x120"}
+      - {series: 'rcd_live_connections{job="api"}', values: "10x120"}
+      - {series: 'rcd_live_connections_opened_total{job="api"}', values: "0+60x120"}
+      - {series: 'node_filesystem_avail_bytes{mountpoint="/", fstype="ext4"}', values: "5x120"}
+      - {series: 'node_filesystem_size_bytes{mountpoint="/", fstype="ext4"}', values: "100x120"}
+      - {series: 'node_memory_MemAvailable_bytes', values: "5x120"}
+      - {series: 'node_memory_MemTotal_bytes', values: "100x120"}
+    promql_expr_test:
+      - expr: 'count by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 90m
+        exp_samples: # all but ApiDown, which has a test of its own
+          - {labels: '{alertname="AiFailing"}', value: 1}
+          - {labels: '{alertname="AnalysisSlow"}', value: 1}
+          - {labels: '{alertname="ApiErrors"}', value: 1}
+          - {labels: '{alertname="ApiSlow"}', value: 1}
+          - {labels: '{alertname="DatabaseConnections"}', value: 1}
+          - {labels: '{alertname="DiskFull"}', value: 1}
+          - {labels: '{alertname="JobsGaveUp"}', value: 1}
+          - {labels: '{alertname="JobsWaiting"}', value: 1}
+          - {labels: '{alertname="MemoryFull"}', value: 1}
+          - {labels: '{alertname="PartDown"}', value: 1}
+          - {labels: '{alertname="PeopleKeepReconnecting"}', value: 1}
+          - {labels: '{alertname="UploadsFailing"}', value: 1}
+
+  - name: the API is gone
+    interval: 1m
+    input_series:
+      - {series: 'up{job="api", instance="backend:8000"}', values: "1x5 0x10"}
+    alert_rule_test:
+      - {eval_time: 7m, alertname: ApiDown, exp_alerts: []}
+      - eval_time: 10m
+        alertname: ApiDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: api, instance: "backend:8000"}
+            exp_annotations: {summary: The API does not answer}

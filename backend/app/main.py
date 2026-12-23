@@ -9,12 +9,14 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
-from app.api import auth, health
+from app.api import auth, health, metrics
 from app.api.router import api_router
 from app.core.config import Environment, get_settings
 from app.core.database import get_engine
+from app.core.error_reporting import configure_error_reporting
 from app.core.errors import install_exception_handlers
 from app.core.logging import configure_logging
+from app.core.metrics import MetricsMiddleware
 from app.core.middleware import (
     REQUEST_ID_HEADER,
     BodyLimit,
@@ -47,6 +49,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging(settings)
+    configure_error_reporting(settings, service="api")
 
     app = FastAPI(
         title="CohereSpace API",
@@ -90,9 +93,11 @@ def create_app() -> FastAPI:
         RequestContextMiddleware,
         hsts=settings.environment in (Environment.STAGING, Environment.PRODUCTION),
     )
+    app.add_middleware(MetricsMiddleware)  # outermost: the time a client waits for
 
     install_exception_handlers(app)
     app.include_router(health.router)
+    app.include_router(metrics.router)
     app.include_router(api_router)
     app.include_router(gateway.router)  # /ws — authenticates in its first frame
     return app

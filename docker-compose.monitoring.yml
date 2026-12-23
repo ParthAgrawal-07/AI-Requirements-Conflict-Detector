@@ -1,0 +1,72 @@
+# Metrics, dashboards and alerts (ADR-45; docs/engineering/monitoring.md). Layer it on top:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.monitoring.yml up -d
+#
+# scripts/deploy/release.sh adds it by itself when .env has MONITORING_ENABLED=true. The four
+# containers may use up to 900 MB of memory together. Nothing is reachable from outside: Grafana
+# listens on the host's own address only (ssh -L 3000:localhost:3000 <host>).
+
+services:
+  backend:
+    environment:
+      METRICS_ENABLED: "true"
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      - --storage.tsdb.retention.size=2GB
+    volumes:
+      - ./ops/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./ops/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus:/prometheus
+    mem_limit: 400m
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:v0.35.1
+    entrypoint: ["/bin/sh", "/etc/rcd/alertmanager.sh"]
+    environment:
+      ALERT_EMAIL: ${ALERT_EMAIL:-}   # who is told; empty = alerts show in Grafana only
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+    volumes:
+      - ./ops/monitoring/alertmanager.sh:/etc/rcd/alertmanager.sh:ro
+      - alertmanager:/alertmanager
+    mem_limit: 100m
+    restart: unless-stopped
+
+  # Disk and memory of the host: a full disk is what most often stops a single machine.
+  node-exporter:
+    image: prom/node-exporter:v1.13.1
+    command: ["--path.rootfs=/host", "--collector.disable-defaults", "--collector.filesystem", "--collector.meminfo", "--collector.loadavg"]
+    volumes:
+      - /:/host:ro,rslave
+    mem_limit: 50m
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.4.1
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?set GRAFANA_PASSWORD (openssl rand -base64 24)}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./ops/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana:/var/lib/grafana
+    mem_limit: 350m
+    restart: unless-stopped
+
+volumes:
+  prometheus:
+  alertmanager:
+  grafana:
