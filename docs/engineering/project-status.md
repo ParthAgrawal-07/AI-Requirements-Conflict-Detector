@@ -83,7 +83,7 @@ US-48 links to work items, US-54 structural change requests. Reasons in
 
 **Known limits:** no multi-factor sign-in and no list of signed-in devices; notifications are in-app only (e-mail digests are US-39, deferred); the only mail sent is the open sign-up
 verification link (ADR-37, needs `SMTP_HOST`); files are stored on the VM's local disk until
-`UPLOAD_STORAGE=azure` is set (ADR-41); uploads are virus-scanned only with the `clamav` profile on (ADR-42).
+`UPLOAD_STORAGE=azure` is set (ADR-41); uploads are virus-scanned only with the `clamav` profile on (ADR-42); metrics and alerts run only with `MONITORING_ENABLED=true` (ADR-45).
 
 ## 4. Team and Areas of Ownership
 

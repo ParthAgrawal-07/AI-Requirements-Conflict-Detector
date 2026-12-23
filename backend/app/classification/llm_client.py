@@ -29,6 +29,7 @@ import json
 import logging
 import re
 import threading
+import time
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -333,7 +334,7 @@ class FakeTransport:
         return self.replies.pop(0)
 
 
-UsageSink = Callable[[uuid.UUID | None, str, str, int, int], None]
+UsageSink = Callable[[uuid.UUID | None, str, str, int, int, int | None], None]
 
 
 def estimate(text: str) -> int:
@@ -407,10 +408,16 @@ class LLMClient:
         return self._call(system, user, project_id=project_id, json_output=False)
 
     def _note(
-        self, project_id: uuid.UUID | None, status: str, tokens_in: int, tokens_out: int
+        self,
+        project_id: uuid.UUID | None,
+        status: str,
+        tokens_in: int,
+        tokens_out: int,
+        started: float | None = None,
     ) -> None:
         if self._usage is not None:
-            self._usage(project_id, self.model, status, tokens_in, tokens_out)
+            took = None if started is None else round((time.monotonic() - started) * 1000)
+            self._usage(project_id, self.model, status, tokens_in, tokens_out, took)
 
     def complete_json(
         self,
@@ -461,17 +468,18 @@ class LLMClient:
             raise
         self.calls += 1
         tokens_in = estimate(system + user) if self._usage is not None else 0
+        started = time.monotonic()
         try:
             reply = _send(transport, system, user, json_output=json_output)
         except Exception as exc:
-            self._note(project_id, "failed", tokens_in, 0)
+            self._note(project_id, "failed", tokens_in, 0, started)
             if self._health is not None:
                 self._health(self.model, exc)
             raise
         if self._health is not None:
             self._health(self.model, None)
         if self._usage is not None:
-            self._note(project_id, "ok", tokens_in, estimate(reply))
+            self._note(project_id, "ok", tokens_in, estimate(reply), started)
         return reply if redactor is None else redactor.restore(reply, in_json=json_output)
 
 

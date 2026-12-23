@@ -1,0 +1,43 @@
+name: Monitoring check
+
+# The alert rules fire when they should and stay silent when they should, and the stack's files load.
+
+on:
+  push:
+    branches-ignore: [main]
+    paths: ["ops/monitoring/**", "docker-compose*.yml", ".env.example", ".github/workflows/monitoring-check.yml"]
+  pull_request:
+    paths: ["ops/monitoring/**", "docker-compose*.yml", ".env.example", ".github/workflows/monitoring-check.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      COMPOSE_FILE: docker-compose.yml:docker-compose.prod.yml:docker-compose.monitoring.yml
+      SITE_ADDRESS: localhost
+      GRAFANA_PASSWORD: ci
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env
+      - name: Compose files
+        run: docker compose config --quiet
+      - name: Alert rules
+        run: |
+          docker compose run --rm --no-deps --entrypoint promtool -v ./ops/monitoring:/m:ro prometheus test rules /m/alerts.test.yml
+          docker compose run --rm --no-deps --entrypoint promtool prometheus check config /etc/prometheus/prometheus.yml
+      - name: Alertmanager, with and without somebody to mail
+        run: |
+          for to in "" me@example.org; do
+            docker compose run --rm --no-deps -e ALERT_EMAIL="$to" -e SMTP_HOST=smtp.example.org --entrypoint sh alertmanager \
+              -c 'sh /etc/rcd/alertmanager.sh --print > /tmp/c.yml && amtool check-config /tmp/c.yml'
+          done
+      - name: Grafana loads the dashboard
+        run: |
+          docker compose up -d --no-deps grafana
+          for _ in $(seq 40); do
+            curl -sf -u admin:ci localhost:3000/api/dashboards/uid/coherespace -o /tmp/d.json && break; sleep 2
+          done
+          jq -e '.dashboard.panels | length > 10' /tmp/d.json
