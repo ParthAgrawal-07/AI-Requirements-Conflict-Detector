@@ -17,7 +17,7 @@ export function requirementLabel(requirement: { source_req_id: string | null; bo
 /** GET /projects/{p}/requirements?sort=match, a page at a time. The key starts with
  *  ["requirements", projectId], so a finished extraction refreshes it; a search that is no longer
  *  wanted is cancelled (its signal aborts the request). */
-function useRequirementSearch(projectId: string, typed: string, enabled = true) {
+export function useRequirementSearch(projectId: string, typed: string, enabled = true) {
   const q = useDebounced(typed.trim(), SEARCH_DEBOUNCE_MS);
   const search = useInfiniteQuery({
     queryKey: ["requirements", projectId, "search", q],
