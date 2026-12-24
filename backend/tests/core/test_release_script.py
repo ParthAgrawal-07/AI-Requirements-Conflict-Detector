@@ -19,6 +19,7 @@ SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "deploy" / "release.s
 FAKE_DOCKER = """#!/usr/bin/env bash
 echo "$RELEASE_SHA migrate=$RUN_MIGRATIONS_ON_DEPLOY image=${BACKEND_IMAGE:-built} $*" >> "$CALLS"
 case "$*" in
+    *" build") ! grep -q "$(git rev-parse HEAD)" "$BUILD_FAILS" ;;
     *" exec "*) grep -q "$(git rev-parse HEAD)" "$HEALTHY" ;;
     *" up "*) ! grep -q "$(git rev-parse HEAD)" "$UP_FAILS" ;;
 esac
@@ -29,17 +30,21 @@ class Host:
     def __init__(self, root: Path) -> None:
         self.root = root
         self.clone = root / "rcd"
-        self.calls_file, self.healthy, self.up_fails = (
-            root / name for name in ("calls", "healthy", "up_fails")
+        self.calls_file, self.healthy, self.up_fails, self.build_fails = (
+            root / name for name in ("calls", "healthy", "up_fails", "build_fails")
         )
-        for file in (self.calls_file, self.healthy, self.up_fails):
+        for file in (self.calls_file, self.healthy, self.up_fails, self.build_fails):
             file.touch()
         binaries = root / "bin"
         binaries.mkdir()
         fake = binaries / "docker"
         fake.write_text(FAKE_DOCKER)
         fake.chmod(0o755)
+        df = binaries / "df"
+        df.write_text('#!/bin/sh\necho header\necho "/dev/sda1 0 0 $((FREE_GB * 1048576)) 0% /"\n')
+        df.chmod(0o755)
         self.env = {
+            "FREE_GB": "40",
             **os.environ,
             "PATH": f"{binaries}:{os.environ['PATH']}",
             "RCD_DIR": str(self.clone),
@@ -47,6 +52,7 @@ class Host:
             "CALLS": str(self.calls_file),
             "HEALTHY": str(self.healthy),
             "UP_FAILS": str(self.up_fails),
+            "BUILD_FAILS": str(self.build_fails),
             "READY_ATTEMPTS": "2",
             "READY_INTERVAL": "0",
             "GIT_CONFIG_GLOBAL": os.devnull,
@@ -112,6 +118,32 @@ def test_a_healthy_release_migrates_and_stays(host: Host) -> None:
     assert host.running == host.shas[1]
     up = next(call for call in host.calls if " up " in call)
     assert "migrate=1" in up and "--build" in up and "image=built" in up
+    assert any(call.endswith(" build") for call in host.calls[: host.calls.index(up)])
+
+
+def test_a_release_that_cannot_be_built_leaves_the_running_one_alone(host: Host) -> None:
+    """A full disk, 24 Dec 2026: the new images did not fit."""
+    host.works(*host.shas)
+    host.build_fails.write_text(host.shas[1])
+    result = host.run(host.shas[1])
+    assert result.returncode == 1
+    assert "what was running still runs" in result.stderr
+    assert host.running == host.shas[0]
+    assert not any(" up " in call for call in host.calls)
+    host.build_fails.write_text("")
+    assert host.run(host.shas[1]).returncode == 0  # and the next try is not taken for an old one
+
+
+@pytest.mark.parametrize(("free", "clears_cache"), [("40", False), ("3", True)])
+def test_room_is_made_before_the_build(host: Host, free: str, clears_cache: bool) -> None:
+    host.works(*host.shas)
+    result = host.run(host.shas[1], FREE_GB=free)
+    assert f"{free} GB free" in result.stdout
+    build = next(i for i, call in enumerate(host.calls) if call.endswith(" build"))
+    before = host.calls[:build]
+    assert any("image prune -af --filter label=com.docker.compose.project=rcd" in c for c in before)
+    assert any("builder prune -af" in call for call in before) is clears_cache
+    assert not any("volume" in call or "system prune" in call for call in host.calls)
 
 
 @pytest.mark.parametrize("failure", ["never ready", "containers do not start"])

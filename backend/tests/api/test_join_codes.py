@@ -20,7 +20,7 @@ API = "/api/v1"
 def limiter(client: TestClient) -> Iterator[InMemoryRateLimiter]:
     from app.main import app
 
-    limiter = InMemoryRateLimiter()
+    limiter = InMemoryRateLimiter(clock=lambda: 30.0)
     app.dependency_overrides[get_rate_limiter] = lambda: limiter
     try:
         yield limiter
