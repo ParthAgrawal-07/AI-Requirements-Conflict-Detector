@@ -97,7 +97,7 @@ def test_if_redis_is_down_the_limiter_fails_closed() -> None:
 
 
 def test_enforce_raises_429_with_retry_after() -> None:
-    limiter = InMemoryRateLimiter()
+    limiter = InMemoryRateLimiter(clock=lambda: 30.0)
     enforce(limiter, "k", limit=1)
     with pytest.raises(TooManyRequestsError) as raised:
         enforce(limiter, "k", limit=1)
@@ -106,7 +106,7 @@ def test_enforce_raises_429_with_retry_after() -> None:
 
 
 def test_reset_clears_the_in_memory_counts() -> None:
-    limiter = InMemoryRateLimiter()
+    limiter = InMemoryRateLimiter(clock=lambda: 30.0)
     limiter.hit("k", limit=1, window_seconds=60)
     limiter.reset()
     assert limiter.hit("k", limit=1, window_seconds=60) is None
@@ -137,7 +137,7 @@ def test_pruning_keeps_windows_that_are_still_open() -> None:
 
 
 def test_a_refused_attempt_is_logged_without_the_person(caplog: pytest.LogCaptureFixture) -> None:
-    limiter = InMemoryRateLimiter()
+    limiter = InMemoryRateLimiter(clock=lambda: 30.0)
     enforce(limiter, "login:email:abc123", limit=1)
     with (
         caplog.at_level("WARNING", logger="app.core.rate_limit"),
@@ -173,7 +173,7 @@ def test_when_redis_is_down_limiting_continues_in_process_instead_of_blocking_ev
 
 def test_the_fallback_uses_redis_when_it_is_healthy() -> None:
     fake = FakeRedis()
-    fallback = InMemoryRateLimiter()
+    fallback = InMemoryRateLimiter(clock=lambda: 30.0)
     limiter = FallbackRateLimiter(RedisRateLimiter(fake), fallback)  # type: ignore[arg-type]
     limiter.hit("k", limit=5, window_seconds=60)
     assert sum(fake.counts.values()) == 1

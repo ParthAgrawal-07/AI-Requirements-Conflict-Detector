@@ -263,7 +263,9 @@ def client(db_session: Session) -> Iterator[TestClient]:
 
     Rate limits count in a fresh in-memory limiter per test (unless the test installed its own):
     with the shared Redis one, every login of the run would count against the same client
-    address, and tests would start failing with 429 depending on what ran before them.
+    address, and tests would start failing with 429 depending on what ran before them. Its clock
+    stands still: limits count per clock minute, so a test that sent its requests across the turn
+    of a minute got a fresh budget and no 429.
     """
     from app.core.database import get_db
     from app.core.rate_limit import InMemoryRateLimiter, get_rate_limiter
@@ -271,7 +273,7 @@ def client(db_session: Session) -> Iterator[TestClient]:
     from app.main import app
 
     app.dependency_overrides[get_db] = lambda: db_session
-    limiter = InMemoryRateLimiter()
+    limiter = InMemoryRateLimiter(clock=lambda: 30.0)
 
     def fresh_limiter() -> InMemoryRateLimiter:
         return limiter
