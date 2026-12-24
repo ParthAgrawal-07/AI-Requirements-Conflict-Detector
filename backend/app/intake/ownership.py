@@ -33,6 +33,14 @@ def may_reassign(ctx: AccessContext) -> bool:
     return ctx.can("baseline.manage")
 
 
+def check_reassignment(db: Session, ctx: AccessContext, owner_id: uuid.UUID | None) -> None:
+    """Refuse what :func:`reassign` would refuse for every requirement alike (a batch, ADR-54)."""
+    if not may_reassign(ctx):
+        raise ForbiddenError("Only analysts and managers reassign owners and groups")
+    if owner_id is not None:
+        _member(db, ctx.workspace_id, owner_id)
+
+
 def reassign(
     db: Session,
     ctx: AccessContext,

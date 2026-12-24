@@ -1790,3 +1790,14 @@ a.stat-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
 .event-choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: var(--space-3); }
 .event-choice .plain-fieldset { margin: 0; }
 .event-choice .checkbox { display: flex; }
+
+/* Several requirements at once (ADR-54). */
+.batch-bar { margin-bottom: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--accent-soft); display: grid; gap: var(--space-3); }
+.batch-bar:empty { display: none; }
+.batch-bar form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.batch-bar .select, .batch-bar .input { width: auto; max-width: 100%; flex: 0 1 220px; }
+.batch-bar p, .batch-bar ul { margin: 0; }
+.requirements-board th input[type="checkbox"], .requirements-board td input[type="checkbox"] { vertical-align: middle; margin-right: var(--space-1); }
+@container (max-width: 680px) {
+  .requirements-board th input { display: none; } /* the header is hidden; the bar selects the page */
+}

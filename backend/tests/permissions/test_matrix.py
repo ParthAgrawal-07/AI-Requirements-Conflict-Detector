@@ -271,6 +271,17 @@ CASES = [
         lambda _: {"state": "Under_Review", "version": 1},
         needs="baseline.manage",
     ),
+    # ADR-54 — the same, for several at once
+    Case(
+        "POST",
+        "/api/v1/projects/{project_id}/requirements/batch",
+        lambda w: {
+            "items": [{"requirement_id": str(w.other_requirement.id), "version": 1}],
+            "stakeholder_group": "Finance",
+        },
+        needs="baseline.manage",
+        ok=200,
+    ),
     Case("POST", "/api/v1/requirements/{requirement_id}/signoff", lambda _: {"version": 1}),
     # Sprint 3 — clarification questions (Madhav, US-09). The world's finding already has one,
     # so requesting another is a 409 — past the permission check.

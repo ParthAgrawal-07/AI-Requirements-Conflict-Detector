@@ -28,6 +28,9 @@ within 250 ms into one render (``useGraphDeltas``).
 
 import logging
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 
 from sqlalchemy import func, select, update
@@ -53,6 +56,7 @@ from app.realtime import bus
 from app.realtime.events import graph_delta
 
 logger = logging.getLogger(__name__)
+_waiting: ContextVar[set[uuid.UUID] | None] = ContextVar("map_snapshots_waiting", default=None)
 
 
 @dataclass
@@ -201,7 +205,26 @@ def _log(
         logger.exception("Change log rows for project %s revision %s failed", project_id, revision)
 
 
+@contextmanager
+def one_snapshot(db: Session) -> Iterator[None]:
+    """Freeze the map once, at the end, however many deltas go out inside (ADR-54). Each agreed
+    requirement starts a baseline revision, and a batch is one stop on the time slider, not 200
+    copies of the whole map."""
+    waiting: set[uuid.UUID] = set()
+    token = _waiting.set(waiting)
+    try:
+        yield
+    finally:
+        _waiting.reset(token)
+        for project_id in waiting:
+            _capture(db, project_id)
+
+
 def _capture(db: Session, project_id: uuid.UUID) -> None:
+    waiting = _waiting.get()
+    if waiting is not None:
+        waiting.add(project_id)
+        return
     try:
         revisions.capture_revision(db, project_id)
     except Exception:

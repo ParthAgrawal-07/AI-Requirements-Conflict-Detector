@@ -29,6 +29,41 @@ export function useRequirements(projectId: string, filters: RequirementFilters) 
   });
 }
 
+// ── Several at once (ADR-54, Parth's API) ────────────────────────────────────────────────────
+export type BatchChange =
+  | { owner_id: string | null }
+  | { stakeholder_group: string | null }
+  | { state: RequirementState; reason?: string };
+export interface BatchResult {
+  changed: string[];
+  skipped: { requirement_id: string; code?: string; message: string }[];
+}
+
+function useSeveral<Input, Output>(projectId: string, mutationFn: (input: Input) => Promise<Output>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSettled: () => {
+      for (const key of ["requirements", "graph", "findings", "compliance-queue"]) {
+        void queryClient.invalidateQueries({ queryKey: [key, projectId] });
+      }
+      void queryClient.invalidateQueries({ queryKey: ["requirement"] });
+    },
+  });
+}
+
+export function useBatchUpdate(projectId: string) {
+  return useSeveral(projectId, (json: { items: { requirement_id: string; version: number }[] } & BatchChange) =>
+    apiFetch<BatchResult>(`/projects/${projectId}/requirements/batch`, { method: "POST", json }),
+  );
+}
+
+export function useProtectSeveral(projectId: string) {
+  return useSeveral(projectId, (json: { requirement_ids: string[]; reason?: string }) =>
+    apiFetch(`/projects/${projectId}/protection`, { method: "POST", json }),
+  );
+}
+
 // ── Ownership (US-36, Bansil's API) ──────────────────────────────────────────────────────────
 export interface OwnershipRequest {
   id: string;
