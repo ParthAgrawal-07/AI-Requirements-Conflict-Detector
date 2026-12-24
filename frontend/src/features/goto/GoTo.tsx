@@ -43,13 +43,15 @@ export function GoTo({ workspaceId, projectId }: { workspaceId?: string; project
     <>
       <button
         type="button"
-        className="btn btn-ghost btn-sm"
+        className="btn goto-trigger"
+        aria-label="Go to…"
         aria-keyshortcuts="Control+K Meta+K"
         title="Go to a page or a requirement (Ctrl+K)"
         onClick={() => setOpen(true)}
       >
         <Icon name="search" />
         <span className="goto-label">Go to…</span>
+        <kbd aria-hidden="true">Ctrl K</kbd>
       </button>
       {open &&
         createPortal( // outside the top bar, which is a landmark of its own

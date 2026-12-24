@@ -4,13 +4,15 @@ import { apiFetch } from "../../api/client";
 import type { Page, RequirementRead } from "../../api/types";
 import { SearchPicker, type SearchOption } from "../../components/SearchPicker";
 import { useDebounced } from "../../hooks/useDebounced";
+import { statement } from "./statement";
 import { useRequirement } from "../map/api";
 
 const PAGE = 20;
 const SEARCH_DEBOUNCE_MS = 250;
 
 export function requirementLabel(requirement: { source_req_id: string | null; body: string }, length = 60): string {
-  const { source_req_id: id, body } = requirement;
+  const { source_req_id: id } = requirement;
+  const body = statement(requirement);
   return `${id ?? "Unnumbered"} — ${body.length > length ? `${body.slice(0, length - 1)}…` : body}`;
 }
 
@@ -35,8 +37,19 @@ export function useRequirementSearch(projectId: string, typed: string, enabled =
     },
   });
   const pages = search.data?.pages ?? [];
+  const rows = pages.flatMap((page) => page.items);
+  const labels = rows.map((row) => requirementLabel(row));
+  const counts = new Map<string, number>();
+  for (const label of labels) counts.set(label, (counts.get(label) ?? 0) + 1);
   return {
-    options: pages.flatMap((page) => page.items).map((r) => ({ id: r.requirement_id, label: requirementLabel(r) })),
+    // Different uploads can repeat a printed ID and even the entire statement.
+    // Keep every match selectable, including from Ctrl+K and the map.
+    options: rows.map((row, i) => {
+      const label = labels[i];
+      const context = row.section_heading || row.owner_name;
+      const suffix = [context, row.requirement_id.slice(0, 8)].filter(Boolean).join(" · ");
+      return { id: row.requirement_id, label: counts.get(label) === 1 ? label : `${label} · ${suffix}` };
+    }),
     total: pages[0]?.total ?? 0,
     loading: search.isFetching || !settled,
     /** The options answer what is typed now, not what was typed a moment ago. */

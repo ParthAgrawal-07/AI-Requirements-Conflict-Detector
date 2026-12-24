@@ -1,7 +1,7 @@
 /** What the map's shapes, borders and lines mean, in words (US-14, NFR-29: never colour alone). */
 export function Legend() {
   return (
-    <details className="map-legend" open>
+    <details className="map-legend">
       <summary>Legend</summary>
       <dl>
         <dt>Colour</dt>

@@ -1,3 +1,4 @@
+import { PasswordInput } from "./PasswordInput";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -125,10 +126,9 @@ export function LoginPage() {
         </div>
         <div className="field">
           <label htmlFor="login-password">Password</label>
-          <input
+          <PasswordInput
             id="login-password"
             className="input"
-            type="password"
             autoComplete="current-password"
             required
             value={password}

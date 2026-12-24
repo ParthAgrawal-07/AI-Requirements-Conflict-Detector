@@ -42,13 +42,9 @@
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-.btn-primary { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
-.btn-primary:hover {
-  background: color-mix(in srgb, var(--ink) 86%, var(--paper-raised));
-  border-color: color-mix(in srgb, var(--ink) 86%, var(--paper-raised));
-}
+.btn-primary,
 .btn-accent { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.btn-accent:hover {
+.btn-primary:hover, .btn-accent:hover {
   background: color-mix(in srgb, var(--accent) 88%, var(--ink));
   border-color: color-mix(in srgb, var(--accent) 88%, var(--ink));
 }
@@ -240,115 +236,7 @@
 @keyframes toast-in { from { transform: translateY(12px); opacity: 0; } }
 
 /* ── App shell ───────────────────────────────────────────────── */
-.shell {
-  display: grid;
-  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
-  grid-template-rows: var(--topbar-height) minmax(0, 1fr);
-  height: 100%;
-  background: var(--paper);
-}
-.topbar {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  padding: 0 var(--space-3) 0 var(--space-4);
-  min-width: 0;
-}
-.logo {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--ink);
-  text-decoration: none;
-  font-weight: 650;
-  font-size: 15px;
-  font-stretch: 87.5%;
-  letter-spacing: -0.01em;
-  padding: 6px 8px;
-  margin-left: -8px;
-  border-radius: var(--radius);
-  width: calc(var(--sidebar-width) - var(--space-4));
-  flex: none;
-}
-.logo:hover { background: var(--hover); text-decoration: none; }
 .brand-mark { flex: none; display: block; }
-.topbar-spacer { flex: 1; }
-.topbar-user { font-size: 14px; color: var(--ink-soft); white-space: nowrap; }
-
-.switcher { display: flex; align-items: center; gap: 2px; min-width: 0; }
-.switcher-sep { color: var(--line-strong); font-size: 18px; padding: 0 2px; }
-.switcher .select {
-  border-color: transparent;
-  background-color: transparent;
-  font-weight: 550;
-  font-size: 14px;
-  padding: 6px 30px 6px 10px;
-  max-width: 260px;
-  text-overflow: ellipsis;
-}
-.switcher .select:hover { background-color: var(--hover); border-color: transparent; }
-
-.avatar {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--ink);
-  color: var(--on-ink);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 650;
-  border: none;
-  cursor: pointer;
-  text-decoration: none;
-  flex: none;
-  transition: box-shadow var(--dur-1) ease;
-}
-.avatar:hover { box-shadow: 0 0 0 3px var(--line-strong); }
-
-.avatar.active { outline: 2px solid var(--accent); outline-offset: 2px; }
-.sidebar {
-  padding: var(--space-2) var(--space-3) var(--space-5);
-  overflow: auto;
-}
-.sidebar > .btn-accent { width: 100%; margin-bottom: var(--space-5); justify-content: flex-start; }
-.nav-group { margin-bottom: var(--space-5); }
-.nav-group .eyebrow {
-  padding: 0 10px;
-  margin-bottom: var(--space-1);
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ink-faint);
-}
-.nav-link {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 34px;
-  padding: 0 10px;
-  border-radius: var(--radius);
-  border: 1px solid transparent;
-  color: var(--ink-soft);
-  text-decoration: none;
-  font-size: 14.5px;
-  font-weight: 500;
-  transition:
-    background-color var(--dur-1) ease,
-    color var(--dur-1) ease;
-}
-.nav-link .icon { flex: none; opacity: 0.8; }
-.nav-link:hover { background: var(--hover); color: var(--ink); text-decoration: none; }
-/* The current page is cut from the same sheet as the content beside it. */
-.nav-link[aria-current="page"] {
-  background: var(--paper-raised);
-  border-color: var(--line);
-  color: var(--ink);
-  box-shadow: var(--shadow-sm);
-}
-.nav-link[aria-current="page"] .icon { opacity: 1; }
 /* It takes focus only so that Tab goes on from the content; it is not a control. */
 .main:focus { outline: none; }
 .skip-link {
@@ -370,11 +258,9 @@
      screen-reader live region): without it they escape the scroll area and stretch the page. */
   position: relative;
   overflow: auto;
-  background: var(--paper-raised);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  margin: 0 var(--space-2) var(--space-2) 0;
-  box-shadow: var(--shadow-sm);
+  background: var(--paper);
+  min-width: 0;
+  scrollbar-gutter: stable;
 }
 
 /* ── Layout helpers ───────────────────────────────────────────── */
@@ -408,7 +294,7 @@
 .table-wrap .table th:last-child { border-top-right-radius: var(--radius-lg); }
 /* On a wide screen the table fits, so its headings can stay in view while the page scrolls. */
 @media (min-width: 1200px) {
-  .requirements-board .table-wrap { overflow: visible; }
+  .requirements-board .table-wrap { max-height: 72dvh; overflow: auto; }
   .requirements-board .table th { position: sticky; top: 0; z-index: 2; background: var(--paper-raised); }
 }
 .view-options { display: grid; gap: var(--space-5); }
@@ -685,43 +571,8 @@
   .auth-layout { grid-template-columns: minmax(0, 1fr); }
   .auth-art { display: none; }
   .auth-panel { border-left: none; }
-  .shell {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: var(--topbar-height) auto minmax(0, 1fr);
-  }
-  .logo { width: auto; }
-  .logo-text, .topbar-user { display: none; }
-  .switcher .select { max-width: 34vw; }
-  .sidebar {
-    display: flex;
-    align-items: center;
-    gap: var(--space-1);
-    padding: 0 var(--space-3) var(--space-2);
-    overflow-x: auto;
-  }
-  .sidebar > .btn-accent { width: auto; flex: none; margin: 0; min-height: 34px; padding: 0 10px; }
-  .nav-group { display: flex; gap: 2px; margin: 0; }
-  .nav-group .eyebrow, .nav-soon { display: none; }
-  .nav-link { white-space: nowrap; }
-  .main { margin: 0; border-radius: 0; border-width: 1px 0 0; }
   .page { padding: var(--space-5) var(--space-4) var(--space-6); }
   .setup-banner { padding: var(--space-3) var(--space-4); border-radius: 0; }
-}
-
-/* Give the project switcher its own line before the account actions crowd it out. */
-@media (max-width: 1000px) {
-  .topbar { gap: var(--space-2); }
-  .topbar-user { display: none; }
-  .switcher .select { min-width: 0; }
-}
-@media (max-width: 700px) {
-  .shell { grid-template-rows: auto auto minmax(0, 1fr); }
-  .topbar { flex-wrap: wrap; padding: 8px 12px; gap: 4px; }
-  .topbar .switcher { order: 1; flex: 1 0 100%; }
-  .topbar .switcher .select { flex: 1 1 0; max-width: none; background-color: var(--paper-raised); }
-  .topbar .usage-chip { margin: 0; padding-inline: 6px; }
-  .topbar .topbar-help, .topbar .btn { padding-inline: 5px; }
-  .topbar .logo { margin: 0; padding: 4px; }
 }
 
 .requirements-board { container-type: inline-size; }
@@ -862,7 +713,7 @@
 .checkbox { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 24px; }
 .filters.finding-filters {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--space-3);
   padding: var(--space-4);
   background: var(--paper-raised);
@@ -897,7 +748,7 @@
   --category: var(--line-strong);
   position: relative;
   padding: var(--space-4) var(--space-5);
-  border-left: 3px solid var(--category);
+  border-color: color-mix(in srgb, var(--category) 25%, var(--line));
   border-radius: var(--radius) var(--radius-lg) var(--radius-lg) var(--radius);
   transition: border-color var(--dur-1) ease, box-shadow var(--dur-1) ease;
 }
@@ -1514,7 +1365,7 @@ mark.tbd { background: var(--proposed-soft); color: var(--proposed); font-weight
 .btn-cta { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; box-shadow: 0 2px 6px rgba(31, 91, 216, 0.35); }
 .btn-cta:hover:not(:disabled) { filter: brightness(1.08); box-shadow: 0 3px 10px rgba(31, 91, 216, 0.45); }
 .btn-cta:focus-visible { outline: 3px solid #9db8f0; outline-offset: 2px; }
-.btn-primary { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); }
+
 
 /* Tags: small coloured labels like GitHub's, each with words (never colour alone). */
 .tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 18px; border: 1px solid transparent; margin-left: var(--space-1); white-space: nowrap; }

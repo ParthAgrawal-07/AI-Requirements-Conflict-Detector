@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { Icon } from "../../components/Icon";
 import { Button } from "../../components/Button";
 import { useBaselines } from "../baselines/api";
 import { useMembers } from "../channels/api";
@@ -87,8 +88,8 @@ function Steps({ projectId, contextConfirmed, hasDocuments, canInvite, onUpload,
       </header>
       <ol>
         {steps.map((step, index) => (
-          <li key={step.name} aria-current={index === next ? "step" : undefined}>
-            <span className="step-mark" aria-hidden="true">{step.done ? "✓" : index + 1}</span>
+          <li key={step.name} data-done={step.done} aria-current={index === next ? "step" : undefined}>
+            <span className="step-mark" aria-hidden="true">{step.done ? <Icon name="check" /> : index + 1}</span>
             <div>
               <strong>{step.name}</strong>
               {step.done ? <span className="sr-only"> (done)</span> : <p className="muted small">{step.why}</p>}

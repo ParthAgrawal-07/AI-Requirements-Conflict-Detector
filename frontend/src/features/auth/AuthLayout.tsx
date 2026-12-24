@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { NavLink } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import { apiFetch } from "../../api/client";
 import type { SignupOptions } from "../../api/types";
 import { Badge } from "../../components/Badge";
@@ -24,25 +24,23 @@ export function useOpenSignup(): boolean | undefined {
 export function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <div className="auth-layout">
-      <aside className="auth-art" aria-hidden="true">
-        <div className="auth-brand">
-          <BrandMark size={28} />
+      <aside className="auth-art">
+        <Link className="auth-brand" to="/">
+          <BrandMark size={34} />
           CohereSpace
+        </Link>
+        <div className="auth-story">
+          <p className="auth-tagline">Catch conflicts <em>before you build.</em></p>
+          <p className="auth-caption">AI flags the difference. Your team decides what to change.</p>
         </div>
         <AnalysisDemo />
-        <div>
-          <p className="auth-tagline">
-            Every requirement your team writes, checked against everything you already agreed.
-          </p>
-          <p className="auth-caption">The analysis suggests. Your team decides.</p>
-        </div>
       </aside>
       <main className="auth-panel">
         <div className="auth-form">
-          <div className="auth-brand auth-brand-compact">
-            <BrandMark />
+          <Link to="/" className="auth-brand auth-brand-compact">
+            <BrandMark size={31} />
             CohereSpace
-          </div>
+          </Link>
           {children}
         </div>
       </main>
@@ -52,7 +50,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
 
 function AnalysisDemo() {
   return (
-    <div className="pair-demo">
+    <div className="pair-demo" aria-hidden="true">
       <article className="pair-card pair-a">
         <header>
           <span className="mono">REQ-014</span>

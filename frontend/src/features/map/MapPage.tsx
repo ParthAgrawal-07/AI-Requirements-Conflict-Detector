@@ -74,6 +74,7 @@ export function MapPage() {
   const [groupBy, setGroupBy] = useState<GroupBy | null>(null); // null = the default for the size
   const [search, setSearch] = useState("");
   const [depth, setDepth] = useState<1 | 2>(1);
+  const [filtersOpen, setFiltersOpen] = useState(() => window.innerWidth > 760);
   const [table, setTable] = useState(false);
   const [highlight, setHighlight] = useState<ReadonlySet<string>>(new Set());
   const [hovered, setHovered] = useState<string | null>(null);
@@ -171,87 +172,96 @@ export function MapPage() {
         <FullScreenButton target={screen} />
       </header>
 
-      <div className="map-toolbar" role="toolbar" aria-label="Map filters">
-        <PreviewLayer
-          projectId={projectId}
-          layers={layers}
-          onLayers={setLayers}
-          changeRequestId={changeRequestId}
-          onChangeRequest={setChangeRequestId}
-          draft={draft}
-          onClearDraft={() => setDraft(null)}
-          readOnly={readOnly}
-        />
-        <fieldset className="pill-group">
-          <legend className="sr-only">Show relationships</legend>
-          {KIND_FILTERS.map((filter) => (
-            <button
-              key={filter.label}
-              type="button"
-              className="pill"
-              aria-pressed={!filter.kinds.every((k) => hiddenKinds.has(k))}
-              onClick={() => toggleKinds(filter.kinds)}
-            >
-              {filter.label}
-            </button>
-          ))}
-          <button type="button" className="pill" aria-pressed={showRetired} onClick={() => setShowRetired(!showRetired)}>
-            Rejected / deprecated
-          </button>
-        </fieldset>
-        <label>
-          <span className="sr-only">Group</span>
-          <select className="select" value={group} onChange={(e) => setGroup(e.target.value)}>
-            <option value="">Every group</option>
-            {groups.map((g) => (
-              <option key={g} value={g}>
-                {g}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span className="sr-only">Owner</span>
-          <select className="select" value={owner} onChange={(e) => setOwner(e.target.value)}>
-            <option value="">Every owner</option>
-            {[...names].map(([id, name]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="small">
-          Group by{" "}
-          <select className="select" value={effectiveGroupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)}>
-            <option value="">nothing</option>
-            <option value="group">stakeholder group</option>
-            <option value="type">type</option>
-            <option value="owner">owner</option>
-          </select>
-        </label>
-        <label>
-          <span className="sr-only">Search by ID</span>
-          <input
-            className="input"
-            type="search"
-            placeholder="Search REQ-…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </label>
-        <label className="small">
-          Relationships within{" "}
-          <select className="select" value={depth} onChange={(e) => setDepth(Number(e.target.value) as 1 | 2)}>
-            <option value={1}>1 hop</option>
-            <option value={2}>2 hops</option>
-          </select>
-        </label>
+      <div className="map-controls">
         <button type="button" className="pill" aria-pressed={table} onClick={() => setTable(!table)}>
           Table view
         </button>
         <Legend />
       </div>
+      <details
+        className="map-options"
+        open={filtersOpen}
+        onToggle={(event) => setFiltersOpen(event.currentTarget.open)}
+      >
+        <summary>Layers and filters</summary>
+        <div className="map-toolbar" role="toolbar" aria-label="Map filters">
+          <PreviewLayer
+            projectId={projectId}
+            layers={layers}
+            onLayers={setLayers}
+            changeRequestId={changeRequestId}
+            onChangeRequest={setChangeRequestId}
+            draft={draft}
+            onClearDraft={() => setDraft(null)}
+            readOnly={readOnly}
+          />
+          <fieldset className="pill-group">
+            <legend className="sr-only">Show relationships</legend>
+            {KIND_FILTERS.map((filter) => (
+              <button
+                key={filter.label}
+                type="button"
+                className="pill"
+                aria-pressed={!filter.kinds.every((k) => hiddenKinds.has(k))}
+                onClick={() => toggleKinds(filter.kinds)}
+              >
+                {filter.label}
+              </button>
+            ))}
+            <button type="button" className="pill" aria-pressed={showRetired} onClick={() => setShowRetired(!showRetired)}>
+              Rejected / deprecated
+            </button>
+          </fieldset>
+          <label>
+            <span className="sr-only">Group</span>
+            <select className="select" value={group} onChange={(e) => setGroup(e.target.value)}>
+              <option value="">Every group</option>
+              {groups.map((g) => (
+                <option key={g} value={g}>
+                  {g}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span className="sr-only">Owner</span>
+            <select className="select" value={owner} onChange={(e) => setOwner(e.target.value)}>
+              <option value="">Every owner</option>
+              {[...names].map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="small">
+            Group by{" "}
+            <select className="select" value={effectiveGroupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)}>
+              <option value="">nothing</option>
+              <option value="group">stakeholder group</option>
+              <option value="type">type</option>
+              <option value="owner">owner</option>
+            </select>
+          </label>
+          <label>
+            <span className="sr-only">Search by ID</span>
+            <input
+              className="input"
+              type="search"
+              placeholder="Search REQ-…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </label>
+          <label className="small">
+            Relationships within{" "}
+            <select className="select" value={depth} onChange={(e) => setDepth(Number(e.target.value) as 1 | 2)}>
+              <option value={1}>1 hop</option>
+              <option value={2}>2 hops</option>
+            </select>
+          </label>
+        </div>
+      </details>
 
       <div className="map-explore">
         <RequirementPicker

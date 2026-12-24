@@ -1,4 +1,5 @@
 import { Link, useParams } from "react-router-dom";
+import { Icon } from "../../components/Icon";
 import { useAuth } from "../../app/auth";
 import { usePermissions } from "../../app/usePermissions";
 
@@ -8,7 +9,7 @@ export function WorkspaceActions() {
   const { user } = useAuth();
   const { can } = usePermissions({ workspaceId });
   return (
-    <div style={{ display: "flex", gap: 8 }}>
+    <div className="page-actions">
       {user?.platform_role === "platform_admin" && (
         <Link className="btn" to="/workspaces/new">
           New workspace
@@ -16,7 +17,7 @@ export function WorkspaceActions() {
       )}
       {can("project.manage") && (
         <Link className="btn btn-primary" to={`/w/${workspaceId}/projects/new`}>
-          New project
+          <Icon name="plus" /> New project
         </Link>
       )}
     </div>

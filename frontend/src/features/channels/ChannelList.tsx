@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { usePermissions } from "../../app/usePermissions";
+import { Icon } from "../../components/Icon";
 import { Button } from "../../components/Button";
 import { Drawer } from "../../components/Drawer";
 import { useChannels, useCreateChannel } from "./api";
@@ -26,7 +27,7 @@ export function ChannelList({ workspaceId, projectId }: ChannelListProps) {
         Channels
         {can("channel.manage") && (
           <button type="button" className="btn btn-ghost btn-sm" aria-label="New channel" onClick={() => setCreating(true)}>
-            +
+            <Icon name="plus" />
           </button>
         )}
       </div>
@@ -42,7 +43,7 @@ export function ChannelList({ workspaceId, projectId }: ChannelListProps) {
       {channels.data?.length === 0 && <p className="muted small">No channels yet.</p>}
       {channels.data?.map((channel) => (
         <NavLink key={channel.id} to={`${base}/${channel.id}`} className="nav-link channel-link">
-          <span aria-hidden="true">{channel.is_private ? "🔒" : "#"}</span> {channel.name}
+          <Icon name={channel.is_private ? "lock" : "hash"} /> {channel.name}
           {channel.unread_count > 0 && (
             <span className="unread" aria-label={`${channel.unread_count} unread`}>
               {channel.unread_count}

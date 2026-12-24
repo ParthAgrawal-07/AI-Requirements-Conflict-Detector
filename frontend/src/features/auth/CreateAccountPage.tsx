@@ -1,3 +1,4 @@
+import { PasswordInput } from "./PasswordInput";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link } from "react-router-dom";
@@ -150,10 +151,9 @@ export function CreateAccountPage() {
           hint="At least 12 characters."
           error={fieldErrors.password}
         >
-          <input
+          <PasswordInput
             id="register-password"
             className="input"
-            type="password"
             autoComplete="new-password"
             required
             value={form.password}
