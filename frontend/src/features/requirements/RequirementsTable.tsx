@@ -15,8 +15,8 @@ import { useRequirements, type RequirementFilters } from "./api";
 import { OwnerChip } from "./OwnerChip";
 import { OwnershipRequestDialog } from "./OwnershipRequestDialog";
 import { VersionHistory } from "./VersionHistory";
-
-const PAGE_SIZE = 50;
+import { ViewOptions } from "./ViewOptions";
+import { COLUMNS, useRequirementViews, type ColumnId } from "./views";
 
 type Filter = "all" | "Approved" | "Proposed" | "mine";
 const FILTERS: { id: Filter; label: string }[] = [
@@ -35,6 +35,7 @@ const STATE_TONE: Record<RequirementState, BadgeTone> = {
   Deprecated: "neutral",
 };
 
+const ORIGINS = ["document", "post", "change_request"] as const;
 const ORIGIN_LABEL: Record<RequirementRead["origin"], string> = {
   document: "Document",
   post: "Post",
@@ -53,7 +54,11 @@ export function StateBadge({ requirement }: { requirement: RequirementRead }) {
 }
 
 /** The requirements screen's table (US-04): printed ID, text, state, owner, origin, group,
- *  with search, state/origin filters and pages. Shows why it is empty when it is. */
+ *  with search, state/origin filters and pages. Shows why it is empty when it is.
+ *
+ *  The filters live in the page's address, so reloading, going back and sharing a link all keep
+ *  them. `state`, `owner`, `req_type`, `group` and `priority` are a dashboard card's population
+ *  (B16); `show` is a state filter chosen here, which replaces that population. */
 export function RequirementsTable({
   projectId,
   extractionFailed = false,
@@ -61,45 +66,57 @@ export function RequirementsTable({
   projectId: string;
   extractionFailed?: boolean;
 }) {
-  const [params] = useSearchParams();
-  // Dashboard links (including Show all) can change without leaving this route.
-  return <RequirementList key={`${projectId}?${params}`} projectId={projectId} extractionFailed={extractionFailed} />;
+  // Another project starts afresh: no dialog, search text or page of the one before.
+  return <RequirementList key={projectId} projectId={projectId} extractionFailed={extractionFailed} />;
 }
 
 function RequirementList({ projectId, extractionFailed }: { projectId: string; extractionFailed: boolean }) {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
-  const fromUrl = params.get("state");
-  const [filter, setFilter] = useState<Filter>(
-    fromUrl === "Approved" || fromUrl === "Proposed" ? fromUrl : "all",
-  );
-  // The card's whole population, any state included, until a filter here is chosen (B16).
-  const [ownFilter, setOwnFilter] = useState(false);
-  const drill: DrillScope = ownFilter ? {} : scopeFromParams(params);
-  const [origin, setOrigin] = useState<RequirementFilters["origin"]>(undefined);
-  const [search, setSearch] = useState("");
-  const [q, setQ] = useState("");
-  const [offset, setOffset] = useState(0);
+  const views = useRequirementViews(user?.id ?? "", projectId);
+  const { columns, pageSize } = views.layout;
+  const [options, setOptions] = useState(false);
 
+  const show = params.get("show");
+  const drill: DrillScope = show ? {} : scopeFromParams(params);
+  const filter: Filter =
+    FILTERS.find((item) => item.id === (show ?? drill.state))?.id ?? "all";
+  const origin = ORIGINS.find((item) => item === params.get("origin"));
+  const q = (params.get("q") ?? "").slice(0, 200);
+  const page = Math.max(1, Math.floor(Number(params.get("page"))) || 1);
+  const offset = (page - 1) * pageSize;
+
+  /** Any change but a page turn starts again at the first page. */
+  const change = (changes: Record<string, string | undefined>, options?: { replace: boolean }) =>
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete("page");
+      for (const [key, value] of Object.entries(changes)) {
+        if (value) next.set(key, value);
+        else next.delete(key);
+      }
+      return next;
+    }, options);
+
+  const [search, setSearch] = useState(q);
+  const [searched, setSearched] = useState(q);
+  if (q !== searched) {
+    // The address changed: a link, a saved view, or the back button.
+    setSearched(q);
+    if (q !== search.trim()) setSearch(q);
+  }
   useEffect(() => {
     if (search.trim() === q) return;
-    const timer = setTimeout(() => {
-      setQ(search.trim());
-      setOffset(0);
-    }, 300); // don't query on every keystroke
+    const timer = setTimeout(() => change({ q: search.trim() || undefined }, { replace: true }), 300); // don't query on every keystroke
     return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `change` is new on every render
   }, [search, q]);
 
-  const onFilterChange = (nextFilter: Filter) => {
-    setFilter(nextFilter);
-    setOwnFilter(true);
-    setOffset(0);
-  };
-
-  const onOriginChange = (nextOrigin: RequirementFilters["origin"]) => {
-    setOrigin(nextOrigin);
-    setOffset(0);
-  };
+  const onFilterChange = (next: Filter) =>
+    change({
+      show: next === "all" ? undefined : next,
+      state: undefined, owner: undefined, req_type: undefined, group: undefined, priority: undefined,
+    });
 
   const filters: RequirementFilters = {
     ...drill,
@@ -107,19 +124,36 @@ function RequirementList({ projectId, extractionFailed }: { projectId: string; e
     state: filter === "Approved" || filter === "Proposed" ? filter : drill.state,
     owner: filter === "mine" ? user?.id : drill.owner,
     origin,
-    limit: PAGE_SIZE,
+    limit: pageSize,
     offset,
   };
   const { data, isLoading, isError, error, isFetching, refetch } = useRequirements(projectId, filters);
   const filtered = Boolean(q || origin || filter !== "all" || hasScope(drill));
   function resetFilters() {
     setSearch("");
-    setQ("");
-    setOrigin(undefined);
-    onFilterChange("all");
-    if (params.size) setParams({}, { replace: true });
+    setParams({}, { replace: true });
   }
+  // What a saved view keeps: the filters without the page.
+  const kept = new URLSearchParams(params);
+  kept.delete("page");
+  const current = views.views.find(
+    (view) => view.query === kept.toString() && view.columns.join() === columns.join() && view.pageSize === pageSize,
+  );
+  const shown = (id: ColumnId) => columns.includes(id);
   const total = data?.total ?? 0;
+  const turnTo = (next: number) =>
+    setParams((now) => {
+      const nextParams = new URLSearchParams(now);
+      if (next > 1) nextParams.set("page", String(next));
+      else nextParams.delete("page");
+      return nextParams;
+    });
+  // An old link, or more rows per page, can point past the end: show the last page instead.
+  const beyond = Boolean(data) && !isFetching && total > 0 && offset >= total;
+  useEffect(() => {
+    if (beyond) turnTo(Math.ceil(total / pageSize));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `turnTo` is new on every render
+  }, [beyond, total, pageSize]);
   const [ownership, setOwnership] = useState<RequirementRead | null>(null);
   const [history, setHistory] = useState<RequirementRead | null>(null);
   // The dialog follows the refreshed row (an accepted request changes the owner); the clicked
@@ -154,6 +188,24 @@ function RequirementList({ projectId, extractionFailed }: { projectId: string; e
           ))}
         </div>
         <div className="toolbar-end">
+          {views.views.length > 0 && (
+            <select
+              className="select"
+              aria-label="Saved view"
+              value={current?.name ?? ""}
+              onChange={(event) => {
+                const view = views.views.find((item) => item.name === event.target.value);
+                if (!view) return;
+                views.setLayout(view);
+                setParams(view.query);
+              }}
+            >
+              <option value="">{current ? "No saved view" : "Saved views"}</option>
+              {views.views.map((view) => (
+                <option key={view.name}>{view.name}</option>
+              ))}
+            </select>
+          )}
           <label className="visually-hidden" htmlFor="req-origin">
             Origin
           </label>
@@ -162,7 +214,7 @@ function RequirementList({ projectId, extractionFailed }: { projectId: string; e
             className="select"
             value={origin ?? ""}
             onChange={(event) =>
-              onOriginChange((event.target.value || undefined) as RequirementFilters["origin"])
+              change({ origin: event.target.value || undefined })
             }
           >
             <option value="">Any origin</option>
@@ -188,6 +240,7 @@ function RequirementList({ projectId, extractionFailed }: { projectId: string; e
           {(filtered || search) && (
             <Button size="sm" variant="ghost" onClick={resetFilters}>Clear filters</Button>
           )}
+          <Button variant="ghost" onClick={() => setOptions(true)}>View options</Button>
         </div>
       </div>
 
@@ -208,10 +261,9 @@ function RequirementList({ projectId, extractionFailed }: { projectId: string; e
               <tr>
                 <th scope="col">ID</th>
                 <th scope="col">Statement</th>
-                <th scope="col">State</th>
-                <th scope="col">Owner</th>
-                <th scope="col">Origin</th>
-                <th scope="col">Group</th>
+                {COLUMNS.filter((column) => shown(column.id)).map((column) => (
+                  <th key={column.id} scope="col">{column.label}</th>
+                ))}
               </tr>
             </thead>
             <tbody>
@@ -235,7 +287,7 @@ function RequirementList({ projectId, extractionFailed }: { projectId: string; e
                       </div>
                     )}
                   </td>
-                  <td>
+                  {shown("state") && <td className="col-actions">
                     <StateBadge requirement={item} />{" "}
                     <Button
                       size="sm"
@@ -245,8 +297,8 @@ function RequirementList({ projectId, extractionFailed }: { projectId: string; e
                     >
                       v{item.current_version} · History
                     </Button>
-                  </td>
-                  <td>
+                  </td>}
+                  {shown("owner") && <td className="col-actions">
                     <OwnerChip ownerName={item.owner_name} group={null} />{" "}
                     <Button
                       size="sm"
@@ -256,12 +308,16 @@ function RequirementList({ projectId, extractionFailed }: { projectId: string; e
                     >
                       Ownership…
                     </Button>
-                  </td>
-                  <td><span className="mobile-label" aria-hidden="true">Origin </span>{ORIGIN_LABEL[item.origin]}</td>
-                  <td>
+                  </td>}
+                  {shown("origin") && <td><span className="mobile-label" aria-hidden="true">Origin </span>{ORIGIN_LABEL[item.origin]}</td>}
+                  {shown("group") && <td>
                     <span className="mobile-label" aria-hidden="true">Group </span>
                     {item.stakeholder_group ?? <span className="muted">—</span>}
-                  </td>
+                  </td>}
+                  {shown("section") && <td>
+                    <span className="mobile-label" aria-hidden="true">Section </span>
+                    {item.section_heading ?? <span className="muted">—</span>}
+                  </td>}
                 </tr>
               ))}
             </tbody>
@@ -272,24 +328,26 @@ function RequirementList({ projectId, extractionFailed }: { projectId: string; e
       {total > 0 && (
         <div className="pager">
           <span className="muted" aria-live="polite">
-            Showing {offset + 1}–{Math.min(offset + PAGE_SIZE, total)} of {total}
+            Showing {offset + 1}–{Math.min(offset + pageSize, total)} of {total}
           </span>
           <Button
             size="sm"
             disabled={offset === 0}
-            onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
+            onClick={() => turnTo(page - 1)}
           >
             Previous
           </Button>
           <Button
             size="sm"
-            disabled={offset + PAGE_SIZE >= total}
-            onClick={() => setOffset(offset + PAGE_SIZE)}
+            disabled={offset + pageSize >= total}
+            onClick={() => turnTo(page + 1)}
           >
             Next
           </Button>
         </div>
       )}
+
+      <ViewOptions open={options} onClose={() => setOptions(false)} views={views} query={kept.toString()} />
 
       <Drawer
         open={history !== null}
