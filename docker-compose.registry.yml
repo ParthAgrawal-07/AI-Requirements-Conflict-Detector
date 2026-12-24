@@ -9,18 +9,21 @@
 services:
   migrate:
     image: ${BACKEND_IMAGE:?set BACKEND_IMAGE to the image CI pushed for this commit}
+    pull_policy: missing
     build: !reset null
   backend:
     image: ${BACKEND_IMAGE}
     build: !reset null
   worker:
     image: ${BACKEND_IMAGE}
+    pull_policy: missing
     build: !reset null
   models:
     image: ${BACKEND_IMAGE}
     build: !reset null
   beat:
     image: ${BACKEND_IMAGE}
+    pull_policy: missing
     build: !reset null
   frontend:
     image: ${FRONTEND_IMAGE:?set FRONTEND_IMAGE to the image CI pushed for this commit}
