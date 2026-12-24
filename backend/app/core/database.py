@@ -11,22 +11,31 @@ Transaction policy: **services commit, the dependency never does.** A request th
 half-way therefore can't leave partial writes behind.
 """
 
+import asyncio
 import logging
 import time
-from collections.abc import Generator, Iterator
+from collections.abc import AsyncGenerator, Iterator
 from contextlib import contextmanager
 from functools import lru_cache
 from typing import Any
+from weakref import WeakKeyDictionary
 
 from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.engine import Connection, ExecutionContext
 from sqlalchemy.orm import Session, sessionmaker
+from starlette.concurrency import run_in_threadpool
 
 from app.core.config import get_settings
 
 logger = logging.getLogger("app.db.slow")
 
 SLOW_QUERY_MS = 500
+# Per process. PostgreSQL allows 100 connections by default, shared with the worker and backups.
+POOL_SIZE = 10
+POOL_OVERFLOW = 10
+# Requests that may hold a session at once. The rest of the pool stays free for work that opens a
+# session of its own while a request runs (usage log, sockets, health, metrics).
+REQUEST_SLOTS = POOL_SIZE + POOL_OVERFLOW - 4
 _STATEMENT_PREVIEW_CHARS = 300
 
 
@@ -36,6 +45,8 @@ def get_engine() -> Engine:
         get_settings().database_url,
         pool_pre_ping=True,  # transparently replace connections dropped by the DB / proxy
         pool_recycle=1800,
+        pool_size=POOL_SIZE,
+        max_overflow=POOL_OVERFLOW,
     )
     watch_slow_queries(engine)
     return engine
@@ -79,10 +90,30 @@ def get_sessionmaker() -> sessionmaker[Session]:
     return sessionmaker(bind=get_engine(), autoflush=False, expire_on_commit=False)
 
 
-def get_db() -> Generator[Session, None, None]:
-    """FastAPI dependency yielding a request-scoped session."""
-    with get_sessionmaker()() as session:
-        yield session
+_slots: WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = WeakKeyDictionary()
+
+
+def _request_slots() -> asyncio.Semaphore:
+    loop = asyncio.get_running_loop()
+    if loop not in _slots:
+        _slots[loop] = asyncio.Semaphore(REQUEST_SLOTS)
+    return _slots[loop]
+
+
+async def get_db() -> AsyncGenerator[Session, None]:
+    """FastAPI dependency yielding a request-scoped session.
+
+    A request waits here, on the event loop, until a connection is free for it. Waiting inside the
+    pool instead blocks one of the 40 threads the handlers run on: with enough requests, every
+    thread waited for a connection whose owner needed a thread to finish, and the API answered
+    nothing for 30 seconds at a time (load/reports/large_project.md, NFR-02).
+    """
+    async with _request_slots():
+        session = get_sessionmaker()()
+        try:
+            yield session
+        finally:
+            await run_in_threadpool(session.close)
 
 
 @contextmanager

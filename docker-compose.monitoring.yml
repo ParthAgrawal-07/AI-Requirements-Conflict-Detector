@@ -10,6 +10,9 @@ services:
   backend:
     environment:
       METRICS_ENABLED: "true"
+      PROMETHEUS_MULTIPROC_DIR: /metrics   # several API processes count together
+    tmpfs:
+      - /metrics:mode=1777,size=64m
 
   prometheus:
     image: prom/prometheus:v3.17.0

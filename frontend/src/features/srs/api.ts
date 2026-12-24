@@ -188,6 +188,6 @@ export function useSrsCompare(a: string | null, b: string | null) {
 export function useOpenItemsCounts(path: string) {
   return useQuery({
     queryKey: ["open-items", path],
-    queryFn: () => apiFetch<OpenItemsCounts>(path, { query: { format: "json" } }),
+    queryFn: () => apiFetch<OpenItemsCounts>(path, { query: { format: "json", counts_only: true } }),
   });
 }

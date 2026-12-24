@@ -20,7 +20,7 @@ from collections.abc import Collection
 from dataclasses import dataclass, field
 from typing import Any
 
-from sqlalchemy import or_, select
+from sqlalchemy import exists, or_, select
 from sqlalchemy.orm import Session
 
 from app.models import (
@@ -62,13 +62,34 @@ class Check:
         }
 
 
-def _live_findings(db: Session, ids: list[uuid.UUID]) -> list[tuple[Finding, list[uuid.UUID]]]:
+@dataclass(frozen=True)
+class _Blocking:
+    id: uuid.UUID
+    is_high: bool
+    has_question: bool
+    involved: list[uuid.UUID]
+
+
+def _blocking_findings(db: Session, ids: list[uuid.UUID]) -> list[_Blocking]:
+    """Live findings that can block: High ones, and ones with a question nobody answered. The
+    database picks them, so a large project does not load every finding it has."""
+    question = exists().where(
+        Clarification.finding_id == Finding.id, Clarification.resolved_at.is_(None)
+    )
     rows = db.execute(
-        select(Finding, CandidatePair)
+        select(
+            Finding.id,
+            Finding.severity,
+            question.label("has_question"),
+            Finding.requirement_id,
+            CandidatePair.requirement_a_id,
+            CandidatePair.requirement_b_id,
+        )
         .outerjoin(CandidatePair, CandidatePair.id == Finding.candidate_pair_id)
         .where(
             ~Finding.is_stale,
             Finding.status.in_(LIVE),
+            or_(Finding.severity == Severity.HIGH, question),
             or_(
                 Finding.requirement_id.in_(ids),
                 CandidatePair.requirement_a_id.in_(ids),
@@ -77,33 +98,31 @@ def _live_findings(db: Session, ids: list[uuid.UUID]) -> list[tuple[Finding, lis
         )
         .order_by(Finding.created_at, Finding.id)
     ).all()
-    result = []
-    for finding, pair in rows:
-        involved = (
-            [pair.requirement_a_id, pair.requirement_b_id]
-            if pair is not None
-            else [finding.requirement_id]
-            if finding.requirement_id
-            else []
+    return [
+        _Blocking(
+            id=row.id,
+            is_high=row.severity is Severity.HIGH,
+            has_question=row.has_question,
+            involved=[
+                i for i in (row.requirement_a_id, row.requirement_b_id, row.requirement_id) if i
+            ],
         )
-        result.append((finding, involved))
-    return result
+        for row in rows
+    ]
 
 
-def _accepted_risk(db: Session, requirements: dict[uuid.UUID, Requirement]) -> set[uuid.UUID]:
+def _accepted_risk(db: Session, versions: dict[uuid.UUID, int]) -> set[uuid.UUID]:
     """Requirements whose current version was approved with an accepted risk."""
-    if not requirements:
+    if not versions:
         return set()
     rows = db.execute(
         select(RequirementTransition.requirement_id, RequirementTransition.version).where(
-            RequirementTransition.requirement_id.in_(list(requirements)),
+            RequirementTransition.requirement_id.in_(list(versions)),
             RequirementTransition.accepted_risk.is_(True),
         )
     )
     return {
-        requirement_id
-        for requirement_id, version in rows
-        if requirements[requirement_id].current_version == version
+        requirement_id for requirement_id, version in rows if versions[requirement_id] == version
     }
 
 
@@ -118,26 +137,21 @@ def check(db: Session, requirement_ids: Collection[uuid.UUID]) -> list[Check]:
     if not ids:
         return checks
     questions, high, changes, issues = checks
-    requirements = {r.id: r for r in db.scalars(select(Requirement).where(Requirement.id.in_(ids)))}
-    labels = {rid: (r.source_req_id or str(rid)[:8]) for rid, r in requirements.items()}
-    risked = _accepted_risk(db, requirements)
-    findings = _live_findings(db, ids)
-    open_questions = {
-        c.finding_id
-        for c in db.scalars(
-            select(Clarification).where(
-                Clarification.finding_id.in_([f.id for f, _ in findings]),
-                Clarification.resolved_at.is_(None),
-            )
+    rows = db.execute(
+        select(Requirement.id, Requirement.source_req_id, Requirement.current_version).where(
+            Requirement.id.in_(ids)
         )
-    }
-    for finding, involved in findings:
+    ).all()
+    labels = {rid: source_id or str(rid)[:8] for rid, source_id, _ in rows}
+    risked = _accepted_risk(db, {rid: version for rid, _, version in rows})
+    for finding in _blocking_findings(db, ids):
+        involved = finding.involved
         key = " & ".join(labels.get(i, "?") for i in involved if i in labels) or "a finding"
         link = {"type": "finding", "id": str(finding.id), "key": key}
-        if finding.id in open_questions:
+        if finding.has_question:
             questions.count += 1
             questions.links.append(link)
-        if finding.severity is Severity.HIGH and not any(i in risked for i in involved):
+        if finding.is_high and not any(i in risked for i in involved):
             high.count += 1
             high.links.append(link)
     for change in db.scalars(

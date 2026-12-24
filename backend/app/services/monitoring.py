@@ -200,7 +200,7 @@ def _pool(engine: Engine) -> Iterator[Metric]:
     if isinstance(pool, QueuePool):
         yield _gauge(
             "rcd_database_pool",
-            "The API's own connection pool.",
+            "The connection pool of the API process that answered.",
             ("kind",),
             [("in_use", pool.checkedout()), ("size", pool.size())],
         )

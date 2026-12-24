@@ -1,6 +1,10 @@
 """Request metrics and the request ID that travels with background tasks (NFR-08, ADR-45)."""
 
+import os
+import subprocess
+import sys
 from collections.abc import Iterator
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -111,3 +115,28 @@ def test_the_request_id_really_reaches_a_task() -> None:
     build_tracer("tests.see_request_id", see, app=app)("id-1", [], {}, message)
     assert seen == ["req-abcdefgh"]
     assert request_id_var.get() is None
+
+
+def test_several_api_processes_are_added_up(tmp_path: Path) -> None:
+    """Prometheus reaches one process at random, so each must answer for all (ADR-47)."""
+    count = (
+        "from app.core.metrics import REQUESTS, LIVE_CONNECTIONS as live\n"
+        "REQUESTS.labels('GET', '/x', '200').observe(0.1); live.inc()\n"
+    )
+    env = {**os.environ, "PROMETHEUS_MULTIPROC_DIR": str(tmp_path)}
+    read = (
+        "from prometheus_client import generate_latest\n"
+        "from app.api.metrics import WORK, _all_processes\n"
+        "WORK.collect = lambda: []\n"
+        "print(generate_latest(_all_processes()).decode())"
+    )
+    both = [subprocess.Popen([sys.executable, "-c", f"{count}input()"], env=env,  # noqa: S603
+                             stdin=subprocess.PIPE) for _ in range(2)]  # fmt: skip
+    for process in both:
+        process.communicate(b"\n", timeout=60)
+    text = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", read], env=env, capture_output=True, text=True, check=True
+    ).stdout
+    assert (
+        'rcd_http_request_duration_seconds_count{method="GET",route="/x",status="200"} 2.0' in text
+    )

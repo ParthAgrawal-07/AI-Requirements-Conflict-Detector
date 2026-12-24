@@ -105,6 +105,9 @@ def test_the_open_items_report_lists_everything_the_export_leaves_out(
     assert data["baseline_label"] == "v1.0" and data["baseline_revision"] == 0
     assert data["counts"] == {"proposed_requirements": 1, "open_findings": 1,
                               "open_change_requests": 0, "open_issues": 1}  # fmt: skip
+    banner = client.get(url("baselines", baseline["id"], "open-items"),
+                        params={"counts_only": "true"}, headers=headers_for(user)).json()  # fmt: skip
+    assert banner == {k: data[k] for k in ("baseline_revision", "baseline_label", "counts")}
     assert [p["label"] for p in data["proposed"]] == ["REQ-3"]
     (finding,) = data["findings"]
     assert (finding["source"], finding["severity"], finding["requirements"]) == (
