@@ -2,6 +2,8 @@
 
 import time
 
+import pytest
+
 from app.lint.engine import catalogue, lint, score_of
 
 
@@ -46,3 +48,21 @@ def test_the_catalogue_is_what_the_browser_gets() -> None:
     assert {"measure.missing", "compound.multiple_shall", "weak.modal"} <= {
         entry["id"] for entry in data["entries"]
     }
+
+
+@pytest.mark.parametrize(
+    ("text", "flagged"),
+    [
+        ("A doctor shall have at most 25 appointments a day.", set()),
+        ("At most three sessions shall be open.", set()),
+        ("The dock screen shall refresh every 30 seconds.", set()),
+        ("Most reports shall be archived.", {"vague.quantity"}),
+        ("The system shall notify every user.", {"unbounded.universal"}),
+        ("Uploads shall be processed in a timely fashion.", {"vague.speed"}),
+        ("Backups shall be tested regularly.", {"vague.speed"}),
+    ],
+)
+def test_a_stated_limit_is_not_vague(text: str, flagged: set[str]) -> None:
+    """ "At most 25" and "every 30 seconds" are measures; "in a timely fashion" is not (DR-07)."""
+    found = {issue.rule_id for issue in lint(text).issues}
+    assert found & {"vague.quantity", "vague.speed", "unbounded.universal"} == flagged

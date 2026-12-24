@@ -102,7 +102,7 @@ _UNBOUNDED: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "timeout",
         re.compile(
-            r"\buntil (?:the |a )?(?:user|they|he|she|someone)?\s*(?:explicitly |manually )?"
+            r"\buntil (?:(?:the|a|an|each) )?(?:\w+ )?(?:explicitly |manually )?"
             r"(?:logs?|signs?) (?:out|off)\b|\bnever (?:expires?|times? out)\b|"
             r"\bno (?:session )?time ?out\b",
             re.IGNORECASE,
@@ -181,6 +181,8 @@ def human(value: float, unit: str | None, comparison: str | None = "=") -> str:
         return f"{prefix}{value:g} bytes"
     if unit == "%":
         return f"{prefix}{value:g}%"
+    if unit in ("kg", "m"):
+        return f"{prefix}{value:g} {unit}"
     if unit == "chars":
         return f"{prefix}{value:g} characters"
     return f"{prefix}{value:g}"

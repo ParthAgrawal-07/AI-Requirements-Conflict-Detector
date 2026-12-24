@@ -23,7 +23,7 @@ def entries() -> list[dict[str, Any]]:
 
 def test_every_entry_has_the_agreed_fields(entries: list[dict[str, Any]]) -> None:
     for entry in entries:
-        assert set(entry) == REQUIRED, entry["id"]
+        assert set(entry) - {"prompt_pattern"} == REQUIRED, entry["id"]
         assert entry["severity"] in SEVERITIES
         assert entry["message"].strip() and entry["hint"].strip()
 

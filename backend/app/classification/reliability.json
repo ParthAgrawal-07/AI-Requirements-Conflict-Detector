@@ -6,13 +6,23 @@
       "llm_model": "groq/openai/gpt-oss-120b",
       "prompt_version": "group-v3",
       "category": "Conflicting",
-      "right": 24,
-      "findings": 32
+      "rule_agrees": true,
+      "right": 13,
+      "findings": 13
+    },
+    {
+      "llm_model": "groq/openai/gpt-oss-120b",
+      "prompt_version": "group-v3",
+      "category": "Conflicting",
+      "rule_agrees": false,
+      "right": 11,
+      "findings": 19
     },
     {
       "llm_model": "groq/openai/gpt-oss-120b",
       "prompt_version": "group-v3",
       "category": "Duplicate",
+      "rule_agrees": null,
       "right": 15,
       "findings": 15
     },
@@ -20,6 +30,7 @@
       "llm_model": "groq/openai/gpt-oss-120b",
       "prompt_version": "group-v3",
       "category": "Dependent",
+      "rule_agrees": null,
       "right": 8,
       "findings": 16
     },
@@ -27,6 +38,7 @@
       "llm_model": "groq/openai/gpt-oss-120b",
       "prompt_version": "v3",
       "category": "Ambiguous",
+      "rule_agrees": null,
       "right": 14,
       "findings": 16
     },
@@ -34,8 +46,13 @@
       "llm_model": "groq/openai/gpt-oss-120b",
       "prompt_version": "v3",
       "category": "Incomplete",
+      "rule_agrees": null,
       "right": 11,
       "findings": 17
     }
-  ]
+  ],
+  "rule_checks": {
+    "right": 14,
+    "findings": 14
+  }
 }

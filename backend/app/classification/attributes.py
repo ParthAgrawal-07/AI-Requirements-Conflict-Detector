@@ -134,7 +134,8 @@ _NUMBER = re.compile(
     rf"(?:(?P<cmp>{_LESS}|{_MORE}|after|for|every|of|exactly|to)\s+)?"
     r"(?P<num>\d+(?:[.,]\d+)?)\s*(?P<unit>%|percent|ms|milliseconds?|seconds?|secs?|s\b|"
     r"minutes?|mins?|hours?|hrs?|h\b|days?|weeks?|months?|years?|kb|mb|gb|tb|characters?|"
-    r"chars?|attempts?|tries|times|users?|requests?|records?|items?|sessions?|transactions?)?",
+    r"chars?|kg|kilograms?|kilos?|grams?|tonnes?|lbs?|pounds?|mm|cm|km|kilomet(?:re|er)s?|"
+    r"met(?:re|er)s?|attempts?|tries|times|users?|requests?|records?|items?|sessions?|transactions?)?",
     re.IGNORECASE,
 )
 _UNITS: dict[str, tuple[str, str, float]] = {  # unit -> (dimension, base unit, factor)
@@ -160,13 +161,32 @@ _UNITS: dict[str, tuple[str, str, float]] = {  # unit -> (dimension, base unit, 
     "tb": ("size", "B", 1e12),
     "character": ("length", "chars", 1),
     "char": ("length", "chars", 1),
+    "kg": ("weight", "kg", 1),
+    "kilogram": ("weight", "kg", 1),
+    "kilo": ("weight", "kg", 1),
+    "gram": ("weight", "kg", 0.001),
+    "tonne": ("weight", "kg", 1000),
+    "lb": ("weight", "kg", 0.453592),
+    "pound": ("weight", "kg", 0.453592),
+    "mm": ("distance", "m", 0.001),
+    "cm": ("distance", "m", 0.01),
+    "metre": ("distance", "m", 1),
+    "meter": ("distance", "m", 1),
+    "km": ("distance", "m", 1000),
+    "kilometre": ("distance", "m", 1000),
+    "kilometer": ("distance", "m", 1000),
 }
+# Measures that are a span of time. "Loaded with at most 1000 kg" has a weight, whatever the verb
+# suggests, so these are not used for a number of another dimension.
+_TIME_METRICS = frozenset({"timeout", "retention", "response_time"})
+_PHYSICAL = frozenset({"weight", "distance"})
 _METRICS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
     (name, re.compile(pattern, re.IGNORECASE))
     for name, pattern in (
         (
             "timeout",
-            r"\b(time ?out|expire|expiry|inactiv|idle|log(?:ged)? out|sign(?:ed)? out)",
+            r"\b(time ?out|expire|expiry|inactiv|idle)|"
+            r"\b(?:log|sign)(?:s|ged|ed)?\s+(?:(?:the|a|an|each|every|any|its)\s+)?(?:\w+\s+)?out\b",
         ),
         ("lockout", r"\b(lock|lockout|locked)\b|\bfailed (?:login |sign[- ]in )?attempts?"),
         ("password_length", r"\bpasswords?\b"),
@@ -317,6 +337,8 @@ class AttributeExtractor:
         if number:
             value, unit, comparison, dimension = number
         metric = next((name for name, pattern in _METRICS if pattern.search(text)), None)
+        if dimension in _PHYSICAL and metric in _TIME_METRICS:
+            metric = None
         if metric is None:
             metric = dimension
         elif dimension and dimension.startswith("count:"):

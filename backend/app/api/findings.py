@@ -54,7 +54,10 @@ def list_findings(
     include_dismissed: Annotated[
         bool, Query(description="Show dismissed findings too (hidden by default, US-15)")
     ] = False,
-    sort: Annotated[Literal["confidence", "severity"], Query()] = "confidence",
+    sort: Annotated[
+        Literal["confidence", "evidence", "severity"],
+        Query(description="`evidence`: most often right in the measured runs first (ADR-44)"),
+    ] = "confidence",
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> Page[FindingRead]:

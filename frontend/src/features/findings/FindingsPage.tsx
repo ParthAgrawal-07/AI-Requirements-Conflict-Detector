@@ -37,6 +37,7 @@ export function FindingsPage() {
   const scope = scopeFromParams(params);
   const includeDismissed = params.get("include_dismissed") === "true";
   const lowOnly = params.get("low_confidence") === "true";
+  const bySeverity = params.get("sort") === "severity";
   const filtered = Boolean(category || status || severity || source || lowOnly || includeDismissed || hasScope(scope));
   const pageNumber = Number(params.get("page"));
   const offset = Number.isSafeInteger(pageNumber) && pageNumber > 1 ? (pageNumber - 1) * PAGE : 0;
@@ -56,6 +57,7 @@ export function FindingsPage() {
     severity,
     source,
     include_dismissed: includeDismissed || undefined,
+    sort: bySeverity ? "severity" : "evidence",
     limit: PAGE,
     offset,
   }, scope);
@@ -126,6 +128,13 @@ export function FindingsPage() {
             <option value="">All</option>
             {Object.entries(SOURCES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             {source && !Object.keys(SOURCES).includes(source) && <option value={source}>{source}</option>}
+          </select>
+        </label>
+        <label>
+          Show first
+          <select className="select" value={bySeverity ? "severity" : ""} onChange={(e) => update("sort", e.target.value)}>
+            <option value="">Best supported</option>
+            <option value="severity">Most severe</option>
           </select>
         </label>
         <div className="finding-options">
