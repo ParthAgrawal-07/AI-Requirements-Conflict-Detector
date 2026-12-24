@@ -1698,6 +1698,26 @@ a.stat-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
 .status-list li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .status-list li > strong { min-width: 200px; }
 
+/* First steps on Home: the way to the first baseline. */
+.first-steps { border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-4); margin-bottom: var(--space-5); }
+.first-steps header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.first-steps header .section-title { margin: 0; }
+.first-steps header .btn { margin-left: auto; }
+.first-steps ol { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; gap: var(--space-3); }
+.first-steps li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: var(--space-3); align-items: center; }
+.first-steps li p { margin: 0; }
+.step-mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); font-size: 14px; font-weight: 600; }
+.first-steps li[aria-current] .step-mark { border-color: var(--accent); color: var(--accent); }
+@media (max-width: 480px) {
+  .first-steps li { grid-template-columns: 28px minmax(0, 1fr); }
+  .first-steps li > :nth-child(3) { grid-column: 2; justify-self: start; }
+}
+.goto { display: grid; gap: var(--space-3); }
+/* In its own panel the list needs no frame of its own, and nothing to cover. */
+.goto .search-picker-pop { position: static; box-shadow: none; }
+.goto .search-picker-pop ul { max-height: 60vh; }
+@media (max-width: 1000px) { .goto-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+
 /* Search picker: a field that searches a list on the server. */
 .search-picker { position: relative; display: grid; gap: 6px; }
 .search-picker > label { font-weight: 550; font-size: 14px; }

@@ -11,6 +11,7 @@ import { Icon } from "../../components/Icon";
 import { useArchiveDocument, useDocuments, useProject, useRetryDocument } from "./api";
 import { NeedsAttention } from "../dashboard/NeedsAttention";
 import { UsagePanel } from "../usage/UsagePanel";
+import { FirstSteps } from "./FirstSteps";
 import { ProjectOverview } from "./ProjectOverview";
 import { DocumentProgressList, UploadDialog } from "./UploadDialog";
 
@@ -89,6 +90,16 @@ export function ProjectHomePage() {
         )}
       </div>
 
+      {can("baseline.manage") && documents.data && (
+        <FirstSteps
+          key={projectId}
+          projectId={projectId}
+          contextConfirmed={project.data.status !== "setup"}
+          hasDocuments={docs.length > 0}
+          canInvite={can("joincode.manage")}
+          onUpload={() => setUploading(true)}
+        />
+      )}
       <NeedsAttention projectId={projectId} base={`/w/${workspaceId}/p/${projectId}`} />
       <ProjectOverview projectId={projectId} base={`/w/${workspaceId}/p/${projectId}`} />
 

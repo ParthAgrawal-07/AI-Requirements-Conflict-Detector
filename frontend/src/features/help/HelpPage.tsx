@@ -23,6 +23,10 @@ const TOPICS: Topic[] = [
           <li>Fix real problems with a <strong>change request</strong>; reviewers approve it; it is merged.</li>
           <li>Freeze a <strong>baseline</strong> and publish the updated <strong>SRS</strong> under Baselines.</li>
         </ol>
+        <p>
+          Press <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> on a Mac) anywhere to go to a page, or to a requirement by its
+          ID or its words.
+        </p>
       </>
     ),
   },

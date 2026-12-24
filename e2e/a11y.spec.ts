@@ -223,6 +223,21 @@ test.describe("core screens", () => {
     await expect(requirementButton).toBeFocused();
   });
 
+  test("Ctrl+K goes to a page and to a requirement without the mouse", async () => {
+    await page.goto(base);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.keyboard.press("Control+k");
+    const field = page.getByRole("dialog", { name: "Go to" }).getByRole("combobox");
+    await expect(field).toBeFocused();
+    await expectAccessible(page, "Go to");
+    await page.keyboard.type("REQ-014");
+    await expect(page.getByRole("option", { name: /^REQ-014 / })).toBeVisible();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/map\?focus=/);
+    await expect(page.getByRole("dialog").getByRole("heading", { name: "REQ-014", exact: true })).toBeVisible();
+  });
+
   test("the map can show one requirement and what it relates to", async () => {
     await page.goto(`${base}/map`);
     await page.getByLabel("Show the relationships of one requirement").fill("REQ-014");
