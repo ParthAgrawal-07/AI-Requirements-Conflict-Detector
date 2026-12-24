@@ -80,6 +80,10 @@ class LLMUnavailableError(LLMError):
     """No usable provider (not configured, or it kept failing after the SDK's retries)."""
 
 
+class LLMRateLimitedError(LLMUnavailableError):
+    """The provider answers, but not us, for now: a rate limit or a used-up quota."""
+
+
 class LLMRefusedError(LLMError):
     """The model declined the request (a safety block)."""
 
@@ -183,7 +187,7 @@ class GeminiTransport:
             )
         except errors.ClientError as exc:
             if getattr(exc, "code", None) == 429 or "RESOURCE_EXHAUSTED" in str(exc):
-                raise LLMUnavailableError("Gemini rate limit exceeded") from exc
+                raise LLMRateLimitedError("Gemini rate limit exceeded") from exc
             raise LLMError(f"Gemini client error {getattr(exc, 'code', '')}".rstrip()) from exc
         except errors.ServerError as exc:
             raise LLMUnavailableError("Gemini server is unavailable") from exc
@@ -256,8 +260,9 @@ class GroqTransport:
             raise LLMError("Groq rejected the credentials or the model") from exc
         except errors.BadRequestError as exc:
             raise LLMError("Groq rejected the request as invalid") from exc
+        except errors.RateLimitError as exc:
+            raise LLMRateLimitedError("Groq rate limit exceeded") from exc
         except (
-            errors.RateLimitError,
             errors.APIStatusError,
             errors.APIConnectionError,
             errors.APITimeoutError,
@@ -329,16 +334,38 @@ def estimate(text: str) -> int:
     return max(1, len(text) // 4) if text else 0
 
 
+# How each call went, for the system status page (ADR-40): the model and the error, if any.
+HealthSink = Callable[[str, Exception | None], None]
+
+
+def report_health(model: str, error: Exception | None) -> None:
+    """A refusal or an unusable reply still is a provider that works; being unreachable, rate
+    limited or misconfigured is not. The error's message is never stored."""
+    from app.services.system_status import Component, State, report
+
+    if error is None or isinstance(error, LLMRefusedError | LLMOutputError):
+        report(Component.AI, State.OPERATIONAL, model)
+    elif isinstance(error, LLMRateLimitedError):
+        detail = "The AI provider's rate limit is reached; analysis goes on with the rules."
+        report(Component.AI, State.RATE_LIMITED, detail)
+    elif isinstance(error, LLMUnavailableError):
+        report(Component.AI, State.UNAVAILABLE, "The AI provider does not answer.")
+    else:
+        report(Component.AI, State.UNAVAILABLE, "The AI provider rejects the key or the request.")
+
+
 class LLMClient:
     def __init__(
         self,
         transport: LLMTransport,
         budget: BudgetGuard | None = None,
         usage: UsageSink | None = None,
+        health: HealthSink | None = None,
     ) -> None:
         self._transport = transport
         self._budget = budget or UnlimitedBudget()
         self._usage = usage
+        self._health = health
         self.calls = 0  # requests sent, for analysis-run accounting (llm_calls)
 
     @property
@@ -400,9 +427,13 @@ class LLMClient:
         tokens_in = estimate(system + user) if self._usage is not None else 0
         try:
             reply = _send(self._transport, system, user, json_output=json_output)
-        except Exception:
+        except Exception as exc:
             self._note(project_id, "failed", tokens_in, 0)
+            if self._health is not None:
+                self._health(self.model, exc)
             raise
+        if self._health is not None:
+            self._health(self.model, None)
         if self._usage is not None:
             self._note(project_id, "ok", tokens_in, estimate(reply))
         return reply
@@ -464,4 +495,4 @@ def get_llm_client() -> LLMClient | None:
     from app.classification.budget import get_budget_guard
     from app.services.llm_usage import record
 
-    return LLMClient(transport, get_budget_guard(), record)
+    return LLMClient(transport, get_budget_guard(), record, report_health)

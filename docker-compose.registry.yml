@@ -18,6 +18,10 @@ services:
     image: ${BACKEND_IMAGE}
     pull_policy: missing
     build: !reset null
+  models:
+    image: ${BACKEND_IMAGE}
+    pull_policy: missing
+    build: !reset null
   beat:
     image: ${BACKEND_IMAGE}
     pull_policy: missing

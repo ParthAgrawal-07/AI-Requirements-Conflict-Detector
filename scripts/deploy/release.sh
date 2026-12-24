@@ -81,7 +81,7 @@ ready() {
     local attempt
     for ((attempt = 1; attempt <= READY_ATTEMPTS; attempt++)); do
         if compose exec -T backend python -c \
-            "import urllib.request as u; u.urlopen('http://localhost:8000/health/ready', timeout=5)" \
+            "import urllib.request as u; u.urlopen('http://localhost:8000/health/ready?require=worker,embeddings', timeout=5)" \
             </dev/null >/dev/null 2>&1; then
             return 0
         fi

@@ -160,6 +160,7 @@ CASES = [
     # The world's document is done, so a holder gets 409 (nothing to retry) past the permission.
     Case("POST", "/api/v1/documents/{document_id}/retry", needs="doc.upload"),
     Case("GET", "/api/v1/projects/{project_id}/jobs", ok=200),
+    Case("GET", "/api/v1/projects/{project_id}/system-status", ok=200),
     Case("POST", "/api/v1/projects/{project_id}/jobs/{job_id}/retry", ok=202),
     Case("GET", "/api/v1/projects/{project_id}/requirements"),
     Case(

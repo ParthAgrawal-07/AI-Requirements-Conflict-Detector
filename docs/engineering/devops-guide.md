@@ -175,7 +175,7 @@ fails when `package.json` and `package-lock.json` do.
 ### Releases and rollback
 
 `deploy-azure.yml` → `deploy-host.yml` → `scripts/deploy/release.sh`, piped to the host over SSH. The script starts the
-revision, waits for `/health/ready`, and **returns to the previous release by itself** when the new one is not ready
+revision, waits for `/health/ready?require=worker,embeddings`, and **returns to the previous release by itself** when the new one is not ready
 (the workflow still goes red). It keeps the list of releases in `~/.rcd/releases` on the host.
 
 * **Disk space.** A release first removes images that this deployment no longer runs, and the build cache too when less
@@ -192,6 +192,25 @@ revision, waits for `/health/ready`, and **returns to the previous release by it
   `docker login ghcr.io` once on the host with a token that has `read:packages`.
 * **Staging first** (off by default): create a GitHub environment named `staging` with its own `VM_*` secrets for a second
   host, then set `STAGING_ENABLED=true`. Production waits for it and is not touched when staging fails.
+
+### AI models
+
+The embedding model is **part of the backend image** (ADR-40): the `models` stage of `backend/Dockerfile` downloads the
+revision pinned in `app/embeddings/artifacts.py` to `/opt/models`, loads it without network access and checks its
+vectors. A build with a missing or broken model fails; a running release never needs the model hub.
+
+| Setting | Meaning |
+|---|---|
+| `MODEL_DIR` | Folder of installed models. The image sets `/opt/models`; leave it unset for local development, where the Hugging Face cache is used |
+| `MODELS_OFFLINE` | `true` = never download, fail at once if a model is missing |
+| `NLI_MODEL` | The optional ranking model (ADR-38, ~370 MB). The one-shot `models` service of `docker-compose.prod.yml` fetches it into the `models` volume before the worker starts; a failure is a warning in its log |
+
+* **Changing the embedding model or its weights:** change the pin, then re-embed, because vectors of two models
+  cannot be compared. Vectors carry `model_version`, which is the model's name without the revision; a commit with new
+  weights under the same name needs a new version string too.
+* **On a host without access to huggingface.co:** build the image elsewhere (*Build once*, above), or run
+  `python -m app.embeddings.artifacts install <folder>` where there is access and set `MODEL_DIR` to a copy of the folder.
+* **Is it working?** *Project settings → System status*, or `/health/ready?require=worker,embeddings` for monitoring.
 
 ## 5. Production Considerations (NFR-08, NFR-09, NFR-23)
 
