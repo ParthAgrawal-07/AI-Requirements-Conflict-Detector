@@ -7,6 +7,9 @@ import { usePermissions } from "../../app/usePermissions";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { Drawer } from "../../components/Drawer";
+import { EmptyState } from "../../components/EmptyState";
+import { Icon } from "../../components/Icon";
+import { Loading } from "../../components/Loading";
 import { SourceBadge } from "../../components/SourceBadge";
 import { scopeFromParams } from "../dashboard/drilldown";
 import { ScopeNote } from "../dashboard/ScopeNote";
@@ -66,9 +69,10 @@ export function IssueList() {
       <header className="page-header">
         <h1>Issues</h1>
         {can("issue.open") && (
-          <div className="row-actions">
+          <div className="page-actions">
             <Button onClick={() => setRaising(true)} title="Report a problem the analysis missed">Raise a concern</Button>
             <Button variant="primary" onClick={() => setCreating(true)} title="Start a thread to discuss and track something">
+              <Icon name="plus" />
               New issue
             </Button>
           </div>
@@ -143,43 +147,39 @@ export function IssueList() {
         </label>
       </div>
 
-      {issues.isLoading && <p className="muted">Loading issues…</p>}
+      {issues.isLoading && <Loading label="Loading issues…" lines={6} />}
       {issues.isError && <p role="alert">The issues could not be loaded.</p>}
       {page && page.items.length === 0 && (
-        <div className="placeholder">
-          <p className="placeholder-title">No issues here</p>
-          <p className="muted">
-            Conflicts between owners open one by themselves; anyone can raise a concern.
-          </p>
-        </div>
+        <EmptyState icon="issues" title="No issues here">
+          Conflicts between owners open one by themselves; anyone can raise a concern.
+        </EmptyState>
       )}
-      <ul className="issue-list">
+      <ul className="row-list">
         {page?.items.map((issue) => {
           const source = sourceOf(issue);
           return (
-            <li key={issue.id} className="card issue-row">
-              <p className="issue-title">
-                <Badge tone={issue.status === "open" ? "conflict" : "neutral"} icon={issue.status === "open" ? "●" : "✓"}>
-                  {issue.status === "open" ? "Open" : "Closed"}
-                </Badge>{" "}
-                <span className="mono">{issue.key}</span>{" "}
-                <Link to={`${base}/issues/${issue.id}`}>{issue.title}</Link> {source && <SourceBadge source={source} />}
+            <li key={issue.id} className="row-item">
+              <p className="row-title">
+                <span className="row-key">{issue.key}</span>{" "}
+                <Link to={`${base}/issues/${issue.id}`}>{issue.title}</Link>
               </p>
-              <p className="muted small">
+              <p className="row-meta">
                 {issue.requirements.map((r) => r.label ?? "—").join(", ")}
                 {issue.assignees.length > 0 && ` · assigned to ${issue.assignees.map((a) => a.full_name).join(", ")}`}
                 {issue.comment_count > 0 && ` · ${issue.comment_count} comment${issue.comment_count === 1 ? "" : "s"}`}
                 {issue.close_reason && ` · ${CLOSE_REASON_TEXT[issue.close_reason]}`}
               </p>
-              {issue.labels.length > 0 && (
-                <p className="issue-labels">
-                  {issue.labels.map((l) => (
-                    <span key={l} className="label-chip">
-                      {l}
-                    </span>
-                  ))}
-                </p>
-              )}
+              <p className="row-tags">
+                {issue.labels.map((l) => (
+                  <span key={l} className="label-chip">
+                    {l}
+                  </span>
+                ))}
+                {source && <SourceBadge source={source} />}
+                <Badge tone={issue.status === "open" ? "conflict" : "neutral"} icon={issue.status === "open" ? "issues" : "check"}>
+                  {issue.status === "open" ? "Open" : "Closed"}
+                </Badge>
+              </p>
             </li>
           );
         })}

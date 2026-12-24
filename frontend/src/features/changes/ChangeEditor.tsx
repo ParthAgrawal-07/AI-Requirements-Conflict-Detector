@@ -1,8 +1,11 @@
 import { useState } from "react";
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { usePermissions } from "../../app/usePermissions";
+import { BackLink } from "../../components/BackLink";
 import { Button } from "../../components/Button";
+import { Loading } from "../../components/Loading";
+import { Mark } from "../../components/Mark";
 import { useToast } from "../../components/Toast";
 import { WordDiff } from "../../components/WordDiff";
 import { useMembers } from "../channels/api";
@@ -33,10 +36,10 @@ export function ChangeEditor() {
   }
   // Cached data stays on screen through a failed background refresh: the form keeps the draft.
   if (!requirement.data) {
-    if (requirement.isLoading || isLoading) return <p className="page muted">Loading the requirement…</p>;
+    if (requirement.isLoading || isLoading) return <div className="page"><Loading label="Loading the requirement…" lines={6} /></div>;
     return <p className="page" role="alert">This requirement could not be loaded.</p>;
   }
-  if (isLoading) return <p className="page muted">Loading the requirement…</p>;
+  if (isLoading) return <div className="page"><Loading label="Loading the requirement…" lines={6} /></div>;
   if (requirement.data.project_id !== projectId) {
     // Opened with another project's requirement id: the request (and its ISS numbers) would land
     // in that project, so the editor refuses it here.
@@ -70,7 +73,7 @@ function ChooseRequirement({ projectId, canOpen }: { projectId: string; canOpen:
   const navigate = useNavigate();
   const [picked, setPicked] = useState("");
   return (
-    <div className="page">
+    <div className="page page-narrow">
       <h1>New change request</h1>
       {!canOpen && <p role="alert">Your role cannot propose changes in this project.</p>}
       <form
@@ -162,12 +165,9 @@ function NewChangeForm({
         submit(false);
       }}
     >
-      <p>
-        <Link to={`${root}/changes`}>← Change requests</Link>
-      </p>
+      <BackLink to={`${root}/changes`}>Change requests</BackLink>
       <h1>
-        Propose a change to <span className="mono">{label}</span>{" "}
-        <span className="muted small">(base v{base.version})</span>
+        Propose a change to {label} <span className="title-key">(base v{base.version})</span>
       </h1>
       {moved && (
         <div className="banner" role="status">
@@ -243,7 +243,7 @@ function NewChangeForm({
                   setResolves(e.target.checked ? [...resolves, issue.number] : resolves.filter((n) => n !== issue.number))
                 }
               />
-              <span className="mono">{issue.key}</span> {issue.title}
+              <span className="row-key">{issue.key}</span> {issue.title}
             </label>
           ))}
         </fieldset>
@@ -259,7 +259,7 @@ function NewChangeForm({
                 disabled={saving}
                 onChange={() => setResolves(resolves.filter((n) => n !== number))}
               />{" "}
-              <span className="mono">ISS-{number}</span> <span className="muted small">({unlistedNote})</span>
+              <span className="row-key">ISS-{number}</span> <span className="muted small">({unlistedNote})</span>
             </label>
           ))}
         </fieldset>
@@ -309,7 +309,7 @@ function ProposalText({
         <textarea rows={4} required maxLength={4000} value={text} readOnly={readOnly} onChange={(e) => onChange(e.target.value)} />
       </label>
       <div>
-        <span className="eyebrow">Diff</span>
+        <h2 className="mini-title">Diff</h2>
         <WordDiff before={current} after={text} label="Your changes" />
       </div>
     </>
@@ -328,7 +328,7 @@ function Preflight({ requirement, kind, resolving }: { requirement: RequirementD
 
   return (
     <section aria-label="Pre-flight" className="preflight">
-      <h2 className="eyebrow">Before you open it</h2>
+      <h2 className="mini-title">Before you open it</h2>
       {impact.isLoading ? (
         <p className="muted small">Working out what this touches…</p>
       ) : impact.isError && !impact.data ? (
@@ -339,23 +339,31 @@ function Preflight({ requirement, kind, resolving }: { requirement: RequirementD
         <ul className="readiness">
           {resolving > 0 && (
             <li>
-              <span aria-hidden="true">✓</span> Resolves {resolving} issue{resolving === 1 ? "" : "s"}
+              <Mark state="ok" words="" />
+              <span>Resolves {resolving} issue{resolving === 1 ? "" : "s"}</span>
             </li>
           )}
           <li>
-            <span aria-hidden="true">ⓘ</span> {affected.length} affected requirement{affected.length === 1 ? "" : "s"} ({direct}{" "}
-            direct, {affected.length - direct} two steps away)
+            <Mark state="info" />
+            <span>
+              {affected.length} affected requirement{affected.length === 1 ? "" : "s"} ({direct} direct,{" "}
+              {affected.length - direct} two steps away)
+            </span>
           </li>
           {requirement.is_protected && (
             <li>
-              <span aria-hidden="true">⚑</span> Protected: a compliance reviewer must approve
+              <Mark state="warn" words="" />
+              <span>Protected: a compliance reviewer must approve</span>
             </li>
           )}
           <li>
-            <span aria-hidden="true">○</span> Reviewers (auto):{" "}
-            {reviewers.size === 0
-              ? "the project's reviewers"
-              : [...reviewers].map((id) => names.get(id) ?? "a member").join(" · ")}
+            <Mark state="wait" words="" />
+            <span>
+              Reviewers (auto):{" "}
+              {reviewers.size === 0
+                ? "the project's reviewers"
+                : [...reviewers].map((id) => names.get(id) ?? "a member").join(" · ")}
+            </span>
           </li>
         </ul>
       )}

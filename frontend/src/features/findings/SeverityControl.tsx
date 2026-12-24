@@ -39,18 +39,15 @@ export function SeverityControl({ projectId, finding }: { projectId: string; fin
 
   return (
     <section className="severity-control" aria-label="Severity">
-      <p>
+      <p className="severity-line">
         <SeverityBadge finding={finding} />
         {overridden && finding.severity_proposed && (
-          <span className="muted small"> · the system proposed {SEVERITY_WORD[finding.severity_proposed]}</span>
+          <span className="muted small">the system proposed {SEVERITY_WORD[finding.severity_proposed]}</span>
         )}
         {allowed && (
-          <>
-            {" "}
-            <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
-              Change severity…
-            </Button>
-          </>
+          <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
+            Change severity…
+          </Button>
         )}
       </p>
       {finding.severity_reason && <p className="muted small">Why: {finding.severity_reason}</p>}

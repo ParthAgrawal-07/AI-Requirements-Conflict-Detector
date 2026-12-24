@@ -3,6 +3,9 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../app/auth";
 import { useProjectRealtime } from "../../app/socket";
 import { Button } from "../../components/Button";
+import { EmptyState } from "../../components/EmptyState";
+import { FilterFold } from "../../components/FilterFold";
+import { Loading } from "../../components/Loading";
 import {
   SEVERITY_WORD,
   STATUS_LABEL,
@@ -38,7 +41,8 @@ export function FindingsPage() {
   const includeDismissed = params.get("include_dismissed") === "true";
   const lowOnly = params.get("low_confidence") === "true";
   const bySeverity = params.get("sort") === "severity";
-  const filtered = Boolean(category || status || severity || source || lowOnly || includeDismissed || hasScope(scope));
+  const active = [category, status, severity, source, lowOnly, includeDismissed].filter(Boolean).length;
+  const filtered = active > 0 || hasScope(scope);
   const pageNumber = Number(params.get("page"));
   const offset = Number.isSafeInteger(pageNumber) && pageNumber > 1 ? (pageNumber - 1) * PAGE : 0;
 
@@ -87,74 +91,76 @@ export function FindingsPage() {
         ownerIsMe={scope.owner === user?.id}
         clearTo={`/w/${workspaceId}/p/${projectId}/findings`}
       />
-      <div className="filters finding-filters" role="group" aria-label="Filter findings">
-        <label>
-          Category{" "}
-          <select
-            value={category ?? ""}
-            className="select"
-            onChange={(event) => update("category", event.target.value)}
-          >
-            <option value="">All</option>
-            {CATEGORIES.map((item) => (
-              <option key={item}>{item}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Review{" "}
-          <select
-            value={status ?? ""}
-            className="select"
-            onChange={(event) => update("status", event.target.value)}
-          >
-            <option value="">All</option>
-            {STATUSES.map((item) => (
-              <option key={item} value={item}>
-                {STATUS_LABEL[item]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Severity
-          <select className="select" value={severity ?? ""} onChange={(e) => update("severity", e.target.value)}>
-            <option value="">All</option>
-            {SEVERITIES.map((key) => <option key={key} value={key}>{SEVERITY_WORD[key]}</option>)}
-          </select>
-        </label>
-        <label>
-          Found by
-          <select className="select" value={source ?? ""} onChange={(e) => update("source", e.target.value)}>
-            <option value="">All</option>
-            {Object.entries(SOURCES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-            {source && !Object.keys(SOURCES).includes(source) && <option value={source}>{source}</option>}
-          </select>
-        </label>
-        <label>
-          Show first
-          <select className="select" value={bySeverity ? "severity" : ""} onChange={(e) => update("sort", e.target.value)}>
-            <option value="">Best supported</option>
-            <option value="severity">Most severe</option>
-          </select>
-        </label>
-        <div className="finding-options">
-          <label className="checkbox">
-            <input type="checkbox" checked={lowOnly}
-              onChange={(e) => update("low_confidence", e.target.checked ? "true" : "")} />
-            Only low confidence
+      <FilterFold active={active}>
+        <div className="filters" role="group" aria-label="Filter findings">
+          <label>
+            Category{" "}
+            <select
+              value={category ?? ""}
+              className="select"
+              onChange={(event) => update("category", event.target.value)}
+            >
+              <option value="">All</option>
+              {CATEGORIES.map((item) => (
+                <option key={item}>{item}</option>
+              ))}
+            </select>
           </label>
-          {!status && (
+          <label>
+            Review{" "}
+            <select
+              value={status ?? ""}
+              className="select"
+              onChange={(event) => update("status", event.target.value)}
+            >
+              <option value="">All</option>
+              {STATUSES.map((item) => (
+                <option key={item} value={item}>
+                  {STATUS_LABEL[item]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Severity
+            <select className="select" value={severity ?? ""} onChange={(e) => update("severity", e.target.value)}>
+              <option value="">All</option>
+              {SEVERITIES.map((key) => <option key={key} value={key}>{SEVERITY_WORD[key]}</option>)}
+            </select>
+          </label>
+          <label>
+            Found by
+            <select className="select" value={source ?? ""} onChange={(e) => update("source", e.target.value)}>
+              <option value="">All</option>
+              {Object.entries(SOURCES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              {source && !Object.keys(SOURCES).includes(source) && <option value={source}>{source}</option>}
+            </select>
+          </label>
+          <label>
+            Show first
+            <select className="select" value={bySeverity ? "severity" : ""} onChange={(e) => update("sort", e.target.value)}>
+              <option value="">Best supported</option>
+              <option value="severity">Most severe</option>
+            </select>
+          </label>
+          <div className="filter-checks">
             <label className="checkbox">
-              <input type="checkbox" checked={includeDismissed}
-                onChange={(e) => update("include_dismissed", e.target.checked ? "true" : "")} />
-              Include dismissed
+              <input type="checkbox" checked={lowOnly}
+                onChange={(e) => update("low_confidence", e.target.checked ? "true" : "")} />
+              Only low confidence
             </label>
-          )}
+            {!status && (
+              <label className="checkbox">
+                <input type="checkbox" checked={includeDismissed}
+                  onChange={(e) => update("include_dismissed", e.target.checked ? "true" : "")} />
+                Include dismissed
+              </label>
+            )}
+          </div>
           {filtered && <Button size="sm" variant="ghost" onClick={() => setParams({}, { replace: true })}>Clear filters</Button>}
         </div>
-      </div>
-      {findings.isLoading && <p className="page-state">Loading findings…</p>}
+      </FilterFold>
+      {findings.isLoading && <Loading label="Loading findings…" lines={6} />}
       {findings.isError && (
         <div role="alert" className="page-state">
           The findings could not be loaded.{" "}
@@ -162,11 +168,10 @@ export function FindingsPage() {
         </div>
       )}
       {page && !outOfRange && !findings.isPlaceholderData && page.items.length === 0 && (
-        <div className="placeholder" aria-live="polite">
-          <p className="placeholder-title">{filtered ? "No findings match these filters" : "No findings yet"}</p>
-          <p className="muted">
+        <div aria-live="polite">
+          <EmptyState icon="findings" title={filtered ? "No findings match these filters" : "No findings yet"}>
             {filtered ? "Change or clear the filters to see more results." : "They appear here when an analysis finishes."}
-          </p>
+          </EmptyState>
         </div>
       )}
       <div className="finding-list" aria-busy={findings.isFetching}>

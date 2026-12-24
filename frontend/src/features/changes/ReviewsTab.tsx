@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { ApiError } from "../../api/client";
 import { Button } from "../../components/Button";
+import { Mark } from "../../components/Mark";
 import { useToast } from "../../components/Toast";
 import { useMembers } from "../channels/api";
 import type { Quote } from "./DiffView";
@@ -175,7 +176,7 @@ export function ReviewsTab({ change, reviews, canReview, pending, onPendingChang
           {pending.map((comment, index) => (
             <div key={`${comment.start_offset}-${index}`} className="pending-comment">
               <label>
-                On <q className="mono">{comment.text}</q>
+                On <q>{comment.text}</q>
                 <textarea
                   rows={2}
                   maxLength={2000}
@@ -224,16 +225,18 @@ export function ReviewerList({ change, requests, workspaceId, canAdd }: Reviewer
 
   return (
     <section aria-label="Reviewers" className="reviewer-list">
-      <h2 className="eyebrow">Reviewers</h2>
+      <h2 className="mini-title">Reviewers</h2>
       {requests.length === 0 && <p className="muted small">Nobody asked yet.</p>}
       <ul className="readiness">
         {requests.map((request, index) => (
           <li key={request.reviewer?.id ?? index}>
-            <span aria-hidden="true">{request.approved ? "✓" : "○"}</span>{" "}
-            {request.reviewer?.full_name ?? "A former member"}{" "}
-            <span className="muted small">
-              {request.approved ? "approved" : "requested"} · {REASON_TEXT[request.reason] ?? request.reason}
-              {request.required ? ", required" : ", optional"}
+            <Mark state={request.approved ? "ok" : "wait"} words="" />
+            <span>
+              {request.reviewer?.full_name ?? "A former member"}{" "}
+              <span className="muted small">
+                {request.approved ? "approved" : "requested"} · {REASON_TEXT[request.reason] ?? request.reason}
+                {request.required ? ", required" : ", optional"}
+              </span>
             </span>
           </li>
         ))}

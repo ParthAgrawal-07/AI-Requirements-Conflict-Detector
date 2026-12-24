@@ -4,6 +4,9 @@ import { useProjectRealtime } from "../../app/socket";
 import { Badge } from "../../components/Badge";
 import { usePermissions } from "../../app/usePermissions";
 import { Button } from "../../components/Button";
+import { EmptyState } from "../../components/EmptyState";
+import { Icon } from "../../components/Icon";
+import { Loading } from "../../components/Loading";
 import { ReviewTag } from "../../components/ReviewTag";
 import { useReviewRequestedIds } from "../notifications/api";
 import { scopeFromParams } from "../dashboard/drilldown";
@@ -55,8 +58,9 @@ export function ChangeRequestList() {
       <header className="page-header">
         <h1>Change requests</h1>
         {can("rcr.open") && (
-          <Link className="btn btn-cta" to={`${base}/changes/new`}>
-            + New change request
+          <Link className="btn btn-primary" to={`${base}/changes/new`}>
+            <Icon name="plus" />
+            New change request
           </Link>
         )}
       </header>
@@ -67,53 +71,56 @@ export function ChangeRequestList() {
           {params.get("risk") === "unknown" ? "not yet checked" : `${params.get("risk")} risk`}.
         </p>
       )}
-      <label className="inline-field">
-        Status
-        <select
-          value={status}
-          onChange={(e) => {
-            setStatus(e.target.value as ChangeStatus | "all");
-            setDrill(false);
-            setOffset(0);
-          }}
-        >
-          {FILTERS.map((f) => (
-            <option key={f.id} value={f.id}>
-              {f.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      {list.isLoading && <p className="muted">Loading…</p>}
+      <div className="filters">
+        <label>
+          Status
+          <select
+            value={status}
+            onChange={(e) => {
+              setStatus(e.target.value as ChangeStatus | "all");
+              setDrill(false);
+              setOffset(0);
+            }}
+          >
+            {FILTERS.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {list.isLoading && <Loading />}
       {list.isError && <p role="alert">The change requests could not be loaded.</p>}
       {list.isSuccess && items.length === 0 && (
-        <div className="placeholder">
-          <p className="placeholder-title">No change requests here</p>
-          <p className="muted">Proposed changes to agreed requirements appear here for review.</p>
-        </div>
+        <EmptyState icon="changes" title="No change requests here">
+          Proposed changes to agreed requirements appear here for review.
+        </EmptyState>
       )}
-      <ul className="issue-list">
+      <ul className="row-list">
         {items.map((change) => (
-          <li key={change.id} className={`card issue-row${reviewMine.has(change.id) ? " needs-me" : ""}`}>
-            <p className="issue-title">
+          <li key={change.id} className="row-item">
+            <p className="row-title">
               <Link to={`${base}/changes/${change.id}`}>
-                <span className="mono">{change.key}</span> {change.kind === "deprecate" ? "Deprecate" : "Change"}{" "}
+                <span className="row-key">{change.key}</span> {change.kind === "deprecate" ? "Deprecate" : "Change"}{" "}
                 {change.requirement.label ?? "a requirement"}
               </Link>
-              <Badge tone={STATUS_TONE[change.status]}>{STATUS_TEXT[change.status]}</Badge>{" "}
-              <ReviewTag status={change.status} mine={reviewMine.has(change.id)} />
             </p>
-            <p className="muted small">
+            <p className="row-meta">
               {change.reason.length > 120 ? `${change.reason.slice(0, 117)}…` : change.reason} · by{" "}
               {change.proposer?.full_name ?? "a former member"}
               {change.resolves.length > 0 && ` · Resolves ${change.resolves.map((i) => i.key).join(", ")}`}
+            </p>
+            <p className="row-tags">
+              <ReviewTag status={change.status} mine={reviewMine.has(change.id)} />
+              <Badge tone={STATUS_TONE[change.status]}>{STATUS_TEXT[change.status]}</Badge>
             </p>
           </li>
         ))}
       </ul>
       {/* Also past the last page (an item closed under it): Previous must stay reachable. */}
       {(total > PAGE || offset > 0) && (
-        <div className="row-actions">
+        <div className="pager">
           <Button size="sm" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>
             Previous
           </Button>

@@ -6,8 +6,10 @@ import { Link, useParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { useProjectRealtime } from "../../app/socket";
 import { usePermissions } from "../../app/usePermissions";
+import { BackLink } from "../../components/BackLink";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
+import { Loading } from "../../components/Loading";
 import { SourceBadge } from "../../components/SourceBadge";
 import { useToast } from "../../components/Toast";
 import { useMembers } from "../channels/api";
@@ -32,7 +34,7 @@ export function IssuePage() {
   const { workspaceId = "", projectId = "", issueId } = useParams();
   useProjectRealtime(projectId);
   const issue = useIssue(issueId);
-  if (issue.isLoading) return <p className="page muted">Loading the issue…</p>;
+  if (issue.isLoading) return <div className="page"><Loading label="Loading the issue…" lines={6} /></div>;
   if (issue.isError || !issue.data) return <p className="page" role="alert">This issue could not be loaded.</p>;
   return <IssueDetail issue={issue.data} workspaceId={workspaceId} projectId={projectId} />;
 }
@@ -47,73 +49,70 @@ function IssueDetail({ issue, workspaceId, projectId }: { issue: Issue; workspac
 
   return (
     <div className="page issue-page">
-      <p>
-        <Link to={`${base}/issues`}>← Issues</Link>
-      </p>
+      <BackLink to={`${base}/issues`}>Issues</BackLink>
       <header className="page-header">
         <h1>
-          <span className="mono">{issue.key}</span> {issue.title}
+          <span className="title-key">{issue.key}</span> {issue.title}
         </h1>
         <WatchButton subject="issues" id={issue.id} />
       </header>
-      <DecisionOwner kind="issues" id={issue.id} />
-      <p>
-        <Badge tone={issue.status === "open" ? "conflict" : "neutral"} icon={issue.status === "open" ? "●" : "✓"}>
+      <p className="status-row">
+        <Badge tone={issue.status === "open" ? "conflict" : "neutral"} icon={issue.status === "open" ? "issues" : "check"}>
           {issue.status === "open" ? "Open" : "Closed"}
-        </Badge>{" "}
-        {source && <SourceBadge source={source} />}{" "}
+        </Badge>
+        {source && <SourceBadge source={source} />}
         <span className="muted small">
           {issue.author ? `Opened by ${issue.author.full_name}` : "Opened automatically"} · {when(issue.created_at)}
           {issue.close_reason && ` · Closed: ${CLOSE_REASON_TEXT[issue.close_reason]}`}
         </span>
       </p>
-      {issue.body && <p className="issue-body">{issue.body}</p>}
-      {issue.finding_id && issue.status === "open" && <SuggestionPanel findingId={issue.finding_id} />}
-
-      <section aria-label="Requirements">
-        <h2 className="eyebrow">Requirements</h2>
-        <ul className="inline-list">
-          {issue.requirements.map((r) => (
-            <li key={r.id}>
-              <Link className="mono" to={`${base}/map?focus=${r.id}`}>
-                {r.label ?? "Unnumbered"}
-              </Link>{" "}
-              <span className="muted small">{r.state.replace("_", " ")}</span>
-              {issue.status === "open" && can("rcr.open") && (
-                <>
-                  {" "}
-                  <Link className="btn btn-cta btn-sm" to={`${base}/changes/new?requirement=${r.id}&resolves=${issue.number}`}>
-                    Propose change
-                  </Link>
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <People issue={issue} workspaceId={workspaceId} canManage={can("issue.manage")} onSave={(input) => update.mutate(input, { onError: fail })} />
-
-      {can("issue.open") && (
-        <div className="row-actions">
-          <Button
-            loading={update.isPending}
-            onClick={() =>
-              update.mutate(
-                { status: issue.status === "open" ? "closed" : "open" },
-                {
-                  onSuccess: (next) => notify(`${next.key} ${next.status === "open" ? "reopened" : "closed"}`, "success"),
-                  onError: fail,
-                },
-              )
-            }
-          >
-            {issue.status === "open" ? "Close issue" : "Reopen issue"}
-          </Button>
+      <div className="detail-layout">
+        <div className="detail-main">
+          {issue.body && <p className="issue-body">{issue.body}</p>}
+          {issue.finding_id && issue.status === "open" && <SuggestionPanel findingId={issue.finding_id} />}
+          <Comments issueId={issue.id} canComment={can("issue.open")} />
         </div>
-      )}
+        <aside className="detail-aside">
+          <section aria-label="Requirements">
+            <h2 className="mini-title">Requirements</h2>
+            <ul className="aside-list">
+              {issue.requirements.map((r) => (
+                <li key={r.id}>
+                  <span>
+                    <Link to={`${base}/map?focus=${r.id}`}>{r.label ?? "Unnumbered"}</Link>{" "}
+                    <span className="muted small">{r.state.replace("_", " ")}</span>
+                  </span>
+                  {issue.status === "open" && can("rcr.open") && (
+                    <Link className="btn btn-sm" to={`${base}/changes/new?requirement=${r.id}&resolves=${issue.number}`}>
+                      Propose change
+                    </Link>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
 
-      <Comments issueId={issue.id} canComment={can("issue.open")} />
+          <People issue={issue} workspaceId={workspaceId} canManage={can("issue.manage")} onSave={(input) => update.mutate(input, { onError: fail })} />
+          <DecisionOwner kind="issues" id={issue.id} />
+
+          {can("issue.open") && (
+            <Button
+              loading={update.isPending}
+              onClick={() =>
+                update.mutate(
+                  { status: issue.status === "open" ? "closed" : "open" },
+                  {
+                    onSuccess: (next) => notify(`${next.key} ${next.status === "open" ? "reopened" : "closed"}`, "success"),
+                    onError: fail,
+                  },
+                )
+              }
+            >
+              {issue.status === "open" ? "Close issue" : "Reopen issue"}
+            </Button>
+          )}
+        </aside>
+      </div>
     </div>
   );
 }
@@ -136,17 +135,20 @@ function People({
   if (!editing) {
     return (
       <section aria-label="Assignees and labels">
+        <h2 className="mini-title">People and labels</h2>
         <p>
-          <strong>Assigned to:</strong>{" "}
-          {issue.assignees.length ? issue.assignees.map((a) => a.full_name).join(", ") : <span className="muted">nobody</span>}
+          <span className="muted">Assigned to:</span>{" "}
+          {issue.assignees.length ? issue.assignees.map((a) => a.full_name).join(", ") : "nobody"}
         </p>
-        <p className="issue-labels">
-          {issue.labels.map((l) => (
-            <span key={l} className="label-chip">
-              {l}
-            </span>
-          ))}
-        </p>
+        {issue.labels.length > 0 && (
+          <p className="issue-labels">
+            {issue.labels.map((l) => (
+              <span key={l} className="label-chip">
+                {l}
+              </span>
+            ))}
+          </p>
+        )}
         {canManage && (
           <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
             Edit labels and assignees
@@ -198,7 +200,7 @@ function Comments({ issueId, canComment }: { issueId: string; canComment: boolea
   const [body, setBody] = useState("");
   return (
     <section aria-label="Discussion">
-      <h2 className="eyebrow">Discussion</h2>
+      <h2 className="mini-title">Discussion</h2>
       {(comments.data ?? []).length === 0 && <p className="muted small">No comments yet.</p>}
       <ol className="comment-list">
         {(comments.data ?? []).map((comment) => (

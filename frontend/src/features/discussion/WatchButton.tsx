@@ -1,5 +1,6 @@
 import { ApiError } from "../../api/client";
 import { Button } from "../../components/Button";
+import { Icon } from "../../components/Icon";
 import { useToast } from "../../components/Toast";
 import { useSetWatch, useWatch, type WatchSubject } from "./api";
 
@@ -29,7 +30,8 @@ export function WatchButton({ subject, id }: WatchButtonProps) {
         })
       }
     >
-      {watching ? "◉ Watching" : "○ Watch"}
+      <Icon name={watching ? "check" : "eye"} size={14} />
+      {watching ? "Watching" : "Watch"}
       {count > 0 && <span className="muted small"> · {count}</span>}
     </Button>
   );

@@ -4,6 +4,7 @@ import { ApiError } from "../../api/client";
 import { usePermissions } from "../../app/usePermissions";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
+import { Icon } from "../../components/Icon";
 import { useToast } from "../../components/Toast";
 import { WordDiff } from "../../components/WordDiff";
 import { useFinding } from "./api";
@@ -34,7 +35,15 @@ function WithPlaceholders({ text }: { text: string }) {
   );
 }
 
-/** 💡 Suggested solutions (US-45, interface design §8a): up to three AI options with their
+function Heading() {
+  return (
+    <h3 className="icon-line">
+      Suggested solutions <Badge tone="ai">AI</Badge>
+    </h3>
+  );
+}
+
+/** Suggested solutions (US-45, interface design §8a): up to three AI options with their
  *  trade-off and AI score; people accept, edit, reject with a reason, defer, mark a preference
  *  or regenerate. Accepting opens a pre-filled change — it never changes a requirement itself. */
 export function SuggestionPanel({ findingId }: { findingId: string }) {
@@ -56,7 +65,7 @@ export function SuggestionPanel({ findingId }: { findingId: string }) {
   if (data.status === "pending" || data.status === "waiting_budget") {
     return (
       <section className="suggestion-panel" aria-label="Suggested solutions">
-        <h3>💡 Suggested solutions <Badge tone="ai">AI</Badge></h3>
+        <Heading />
         <p className="muted small" aria-live="polite">
           {data.status === "pending" ? "Generating suggestions…" : "Waiting for this month's AI budget."}
         </p>
@@ -66,7 +75,7 @@ export function SuggestionPanel({ findingId }: { findingId: string }) {
   if (data.status === "failed") {
     return (
       <section className="suggestion-panel" aria-label="Suggested solutions">
-        <h3>💡 Suggested solutions <Badge tone="ai">AI</Badge></h3>
+        <Heading />
         <p className="muted small">The AI could not suggest a resolution that keeps to the rules.</p>
       </section>
     );
@@ -105,10 +114,7 @@ export function SuggestionPanel({ findingId }: { findingId: string }) {
 
   return (
     <section className="suggestion-panel" aria-label="Suggested solutions">
-      <h3>
-        💡 Suggested solutions <Badge tone="ai">AI</Badge>{" "}
-        <span className="muted small">{data.category}</span>
-      </h3>
+      <Heading />
       {data.instruction && <p className="muted small">Regenerated with: “{data.instruction}”</p>}
       <fieldset className="suggestion-options">
         <legend className="sr-only">Options</legend>
@@ -119,19 +125,23 @@ export function SuggestionPanel({ findingId }: { findingId: string }) {
               <input type="radio" name={`option-${data.id}`} checked={selected === index} onChange={() => {
                 setSelected(index);
                 setEditing(null);
-              }} />{" "}
-              <strong>{LETTERS[index]}</strong> <WithPlaceholders text={item.text} />{" "}
-              <span className="muted small">
-                {item.target ? `replaces ${item.target}` : "records a link"} · AI score {Math.round(item.confidence * 100)}%
-              </span>
-              <br />
-              <span className="small">Trade-off: {item.trade_off}</span>
-              {backers.length > 0 && (
-                <span className="small preference-marks">
-                  {" "}
-                  {backers.map((p) => `${p.full_name} ✓`).join(" · ")}
+              }} />
+              <strong>{LETTERS[index]}</strong>
+              <span className="suggestion-text">
+                <span>
+                  <WithPlaceholders text={item.text} />
                 </span>
-              )}
+                <span className="small muted">Trade-off: {item.trade_off}</span>
+                <span className="small muted">
+                  {item.target ? `replaces ${item.target}` : "records a link"} · AI score {Math.round(item.confidence * 100)}%
+                </span>
+                {backers.length > 0 && (
+                  <span className="small preference-marks">
+                    <Icon name="check" size={13} />
+                    Preferred by {backers.map((p) => p.full_name).join(", ")}
+                  </span>
+                )}
+              </span>
             </label>
           );
         })}
@@ -153,32 +163,34 @@ export function SuggestionPanel({ findingId }: { findingId: string }) {
 
       {mayRespond && option && (
         <div className="suggestion-actions">
-          {mayAccept && option.target_requirement_id && editing === null && (
-            <>
-              <Button variant="primary" onClick={() => respond("accepted")} loading={feedback.isPending}>
-                Accept {LETTERS[selected]} → open change
-              </Button>{" "}
-              <Button onClick={() => setEditing(option.text)}>Edit {LETTERS[selected]} first</Button>{" "}
-            </>
-          )}
-          {editing !== null && (
-            <>
-              <Button
-                variant="primary"
-                disabled={!editing.trim()}
-                onClick={() => respond("accepted_edited", { final_text: editing })}
-              >
-                Accept edited text → open change
-              </Button>{" "}
-              <Button variant="ghost" onClick={() => setEditing(null)}>
-                Cancel
-              </Button>{" "}
-            </>
-          )}
-          <Button onClick={() => respond("prefer")}>Mark {LETTERS[selected]} as my preference</Button>{" "}
-          <Button variant="ghost" onClick={() => respond("deferred")}>
-            Defer — not decided yet
-          </Button>
+          <div className="button-row">
+            {mayAccept && option.target_requirement_id && editing === null && (
+              <>
+                <Button variant="primary" onClick={() => respond("accepted")} loading={feedback.isPending}>
+                  Accept {LETTERS[selected]} → open change
+                </Button>
+                <Button onClick={() => setEditing(option.text)}>Edit {LETTERS[selected]} first</Button>
+              </>
+            )}
+            {editing !== null && (
+              <>
+                <Button
+                  variant="primary"
+                  disabled={!editing.trim()}
+                  onClick={() => respond("accepted_edited", { final_text: editing })}
+                >
+                  Accept edited text → open change
+                </Button>
+                <Button variant="ghost" onClick={() => setEditing(null)}>
+                  Cancel
+                </Button>
+              </>
+            )}
+            <Button onClick={() => respond("prefer")}>Mark {LETTERS[selected]} as my preference</Button>
+            <Button variant="ghost" onClick={() => respond("deferred")}>
+              Defer — not decided yet
+            </Button>
+          </div>
           <p className="small reject-reasons">
             Reject {LETTERS[selected]} because:{" "}
             {REJECTIONS.map((reason, index) => (
@@ -198,7 +210,7 @@ export function SuggestionPanel({ findingId }: { findingId: string }) {
             }}
           >
             <label>
-              ↻ Regenerate with instruction{" "}
+              Regenerate with instruction
               <input value={instruction} onChange={(event) => setInstruction(event.target.value)}
                      placeholder="keep 30 minutes for the web app" maxLength={500} />
             </label>

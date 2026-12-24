@@ -3,6 +3,8 @@ import { ApiError } from "../../api/client";
 import { usePermissions } from "../../app/usePermissions";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
+import { Icon } from "../../components/Icon";
+import { Loading } from "../../components/Loading";
 import { useToast } from "../../components/Toast";
 import { useGraph } from "../map/api";
 import {
@@ -72,9 +74,9 @@ function Votes({ projectId, requirementId }: { projectId: string; requirementId:
   return (
     <div className="votes">
       <p>
-        <span aria-label={`${tally.support} support, ${tally.oppose} oppose`}>
-          ▲ {tally.support} support · ▼ {tally.oppose} oppose
-        </span>{" "}
+        <strong>
+          {tally.support} support, {tally.oppose} oppose
+        </strong>{" "}
         <span className="muted small">(shown to whoever decides; votes never change a state)</span>
       </p>
       {tally.votes.some((v) => v.reason) && (
@@ -83,7 +85,11 @@ function Votes({ projectId, requirementId }: { projectId: string; requirementId:
             .filter((v) => v.reason)
             .map((v) => (
               <li key={v.user_id}>
-                {v.stance === "support" ? "▲" : "▼"} {v.user_name ?? "A former member"}: {v.reason}
+                <Icon name={v.stance === "support" ? "up" : "down"} size={13} />
+                <span>
+                  <span className="sr-only">{v.stance === "support" ? "Supports: " : "Opposes: "}</span>
+                  {v.user_name ?? "A former member"}: {v.reason}
+                </span>
               </li>
             ))}
         </ul>
@@ -102,11 +108,13 @@ function Votes({ projectId, requirementId }: { projectId: string; requirementId:
           />
           <Button size="sm" aria-pressed={tally.mine === "support"} loading={vote.isPending}
             onClick={() => cast("support")}>
-            ▲ Support
+            <Icon name="up" size={13} />
+            Support
           </Button>
           <Button size="sm" aria-pressed={tally.mine === "oppose"} loading={vote.isPending}
             onClick={() => cast("oppose")}>
-            ▼ Oppose
+            <Icon name="down" size={13} />
+            Oppose
           </Button>
           {tally.mine && (
             <Button size="sm" variant="ghost" onClick={() => cast(null)}>
@@ -145,7 +153,7 @@ function Links({ projectId, requirementId, label }: DiscussionPanelProps) {
       <ul aria-label="Links" className="link-list">
         {links.map((link) => (
           <li key={link.id}>
-            <Badge tone="neutral" icon="⇢">
+            <Badge tone="neutral" icon="user">
               Person
             </Badge>{" "}
             {link.direction === "outgoing"
@@ -210,7 +218,7 @@ function Thread({ projectId, requirementId }: { projectId: string; requirementId
   };
   return (
     <div className="thread">
-      {comments.isLoading && <p className="muted">Loading…</p>}
+      {comments.isLoading && <Loading />}
       <ol aria-label="Comments" className="comment-list">
         {(comments.data ?? []).map((c) => (
           <li key={c.id}>

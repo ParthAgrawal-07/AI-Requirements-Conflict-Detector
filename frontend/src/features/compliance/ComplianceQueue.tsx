@@ -3,6 +3,10 @@ import { Link, useParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { usePermissions } from "../../app/usePermissions";
 import { Button } from "../../components/Button";
+import { EmptyState } from "../../components/EmptyState";
+import { Icon } from "../../components/Icon";
+import { Loading } from "../../components/Loading";
+import { Mark } from "../../components/Mark";
 import { useToast } from "../../components/Toast";
 import { downloadTrail, KIND_TEXT, STATUS_TEXT, useComplianceQueue, type QueueItem } from "./api";
 import { ProtectedBadge } from "./ProtectedBadge";
@@ -40,7 +44,7 @@ export function ComplianceQueue() {
     }
   };
 
-  if (isLoading) return <p className="page muted">Loading…</p>;
+  if (isLoading) return <div className="page"><Loading /></div>;
   if (!allowed) {
     return (
       <div className="page">
@@ -49,13 +53,10 @@ export function ComplianceQueue() {
         </div>
         {/* Mirrors the backend grants: req.protect / audit.export (Owner, Admin, Compliance
             Reviewer) and protected.signoff (Compliance Reviewer). */}
-        <div className="placeholder">
-          <p className="placeholder-title">The compliance queue is not available to your role</p>
-          <p className="muted">
-            Workspace owners, admins and compliance reviewers see it. Ask one of them if a
-            requirement needs protecting or signing off.
-          </p>
-        </div>
+        <EmptyState icon="shield" title="The compliance queue is not available to your role">
+          Workspace owners, admins and compliance reviewers see it. Ask one of them if a requirement needs
+          protecting or signing off.
+        </EmptyState>
       </div>
     );
   }
@@ -65,28 +66,29 @@ export function ComplianceQueue() {
       <header className="page-header">
         <div>
           <h1>Compliance</h1>
-          <p className="muted small">
+          <p className="page-sub">
             Protected requirements are never resolved automatically: each decision here is a person&apos;s, and
             is audited.
           </p>
         </div>
         {can("audit.export") && (
-          <div className="row-actions" role="group" aria-label="Export the audit trail">
-            <Button size="sm" loading={exporting === "csv"} onClick={() => void exportTrail("csv")}>
+          <div className="page-actions" role="group" aria-label="Export the audit trail">
+            <Button loading={exporting === "csv"} onClick={() => void exportTrail("csv")}>
+              <Icon name="download" />
               Audit trail CSV
             </Button>
-            <Button size="sm" variant="ghost" loading={exporting === "json"} onClick={() => void exportTrail("json")}>
+            <Button loading={exporting === "json"} onClick={() => void exportTrail("json")}>
               JSON
             </Button>
           </div>
         )}
       </header>
-      {queue.isLoading && <p className="muted">Loading…</p>}
+      {queue.isLoading && <Loading />}
       {queue.isError && <p role="alert">The compliance queue could not be loaded.</p>}
       {data && (
         <>
           <section aria-labelledby="queue-pending">
-            <h2 id="queue-pending">Waiting for compliance ({data.pending.length})</h2>
+            <h2 id="queue-pending" className="section-title">Waiting for compliance ({data.pending.length})</h2>
             {data.pending.length === 0 ? (
               <p className="muted">Nothing is waiting.</p>
             ) : (
@@ -107,7 +109,7 @@ export function ComplianceQueue() {
                           <span className="muted small">{KIND_TEXT[item.kind]}</span>{" "}
                           <Link to={href(item)}>{item.title}</Link>
                         </td>
-                        <td className="mono">{item.labels.join(", ")}</td>
+                        <td>{item.labels.join(", ")}</td>
                         <td>
                           {STATUS_TEXT[item.status]}
                           {item.done_by_name && <span className="muted small"> · {item.done_by_name}</span>}
@@ -121,7 +123,7 @@ export function ComplianceQueue() {
             )}
           </section>
           <section aria-labelledby="queue-protected">
-            <h2 id="queue-protected">Protected requirements ({data.protected.length})</h2>
+            <h2 id="queue-protected" className="section-title">Protected requirements ({data.protected.length})</h2>
             {data.protected.length === 0 ? (
               <p className="muted">No requirement is protected yet. Mark one from its drawer on the map.</p>
             ) : (
@@ -141,7 +143,7 @@ export function ComplianceQueue() {
                       return (
                         <tr key={row.requirement_id}>
                           <td>
-                            <Link className="mono" to={`${base}/map?focus=${row.requirement_id}`}>
+                            <Link to={`${base}/map?focus=${row.requirement_id}`}>
                               {row.label}
                             </Link>{" "}
                             <ProtectedBadge reason={row.protection_reason} compact />
@@ -150,7 +152,7 @@ export function ComplianceQueue() {
                             {row.state.replace("_", " ")} · v{row.current_version}
                           </td>
                           <td>
-                            <span aria-hidden="true">{current ? "✓ " : "✗ "}</span>
+                            <Mark state={current ? "ok" : "no"} words="" />{" "}
                             {row.signed_off_version === null
                               ? "Not signed off"
                               : current

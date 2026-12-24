@@ -4,11 +4,15 @@ import { ApiError } from "../../api/client";
 import { useAuth } from "../../app/auth";
 import { useProjectRealtime } from "../../app/socket";
 import { usePermissions } from "../../app/usePermissions";
+import { BackLink } from "../../components/BackLink";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
+import { Icon } from "../../components/Icon";
+import { Loading } from "../../components/Loading";
 import { ReviewTag } from "../../components/ReviewTag";
 import { Tabs } from "../../components/Tabs";
 import { useToast } from "../../components/Toast";
+import { ProtectedBadge } from "../compliance/ProtectedBadge";
 import { EditProposal } from "./ChangeEditor";
 import { ChecksTab } from "./ChecksTab";
 import { DiffView } from "./DiffView";
@@ -32,7 +36,7 @@ export function ChangeRequestPage() {
   const change = useChangeRequest(changeRequestId);
   // A failed background refresh keeps the last data on screen, so unsent comments survive it.
   if (!change.data) {
-    if (change.isLoading) return <p className="page muted">Loading the change request…</p>;
+    if (change.isLoading) return <div className="page"><Loading label="Loading the change request…" lines={6} /></div>;
     return <p className="page" role="alert">This change request could not be loaded.</p>;
   }
   return (
@@ -72,16 +76,19 @@ function Detail({ change, workspaceId, projectId }: { change: ChangeRequest; wor
 
   return (
     <div className="page change-request-page">
-      <p>
-        <Link to={`${base}/changes`}>← Change requests</Link>
-      </p>
+      <BackLink to={`${base}/changes`}>Change requests</BackLink>
       <header className="page-header">
         <h1>
-          <span className="mono">{change.key}</span> {change.kind === "deprecate" ? "Deprecate" : "Change"}{" "}
-          <span className="mono">{label}</span>
+          <span className="title-key">{change.key}</span> {change.kind === "deprecate" ? "Deprecate" : "Change"} {label}
         </h1>
+        {!editing && isProposer && active && (
+          <Button onClick={() => setEditing(true)}>
+            <Icon name="edit" size={15} />
+            Edit proposal
+          </Button>
+        )}
       </header>
-      <p>
+      <p className="status-row">
         <Badge tone={STATUS_TONE[change.status]}>{STATUS_TEXT[change.status]}</Badge>{" "}
         <ReviewTag status={change.status} mine={mustReview} />{" "}
         {risk && (
@@ -90,11 +97,7 @@ function Detail({ change, workspaceId, projectId }: { change: ChangeRequest; wor
             {stale && " (out of date)"}
           </Badge>
         )}{" "}
-        {change.requirement.is_protected && (
-          <Badge tone="neutral" icon="⚑">
-            Protected
-          </Badge>
-        )}{" "}
+        {change.requirement.is_protected && <ProtectedBadge compact />}{" "}
         <span className="muted small">
           Proposed by {change.proposer?.full_name ?? "a former member"} · base v{change.base_version} · revision{" "}
           {change.proposal_revision}
@@ -110,7 +113,7 @@ function Detail({ change, workspaceId, projectId }: { change: ChangeRequest; wor
       </p>
 
       {mustReview && (
-        <div className="banner banner-review" role="status">
+        <div className="banner banner-you" role="status">
           <p>
             <strong>Your review is required.</strong> {change.proposer?.full_name ?? "The proposer"} asked you to review{" "}
             {label}. Approve it, request changes, or comment under Conversation.
@@ -154,21 +157,10 @@ function Detail({ change, workspaceId, projectId }: { change: ChangeRequest; wor
         </div>
       )}
 
-      {editing ? (
-        <EditProposal change={change} onDone={() => setEditing(false)} />
-      ) : (
-        isProposer &&
-        active && (
-          <p>
-            <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
-              Edit proposal
-            </Button>
-          </p>
-        )
-      )}
+      {editing && <EditProposal change={change} onDone={() => setEditing(false)} />}
 
-      <div className="change-request-layout">
-        <div>
+      <div className="detail-layout">
+        <div className="detail-main">
           <Tabs
             label="Change request"
             selected={tab}
@@ -205,7 +197,7 @@ function Detail({ change, workspaceId, projectId }: { change: ChangeRequest; wor
             {tab === "checks" && <ChecksTab changeRequestId={change.id} canRerun={can("rcr.review") && active} />}
           </Tabs>
         </div>
-        <aside className="change-request-aside">
+        <aside className="detail-aside">
           <ReviewerList
             change={change}
             requests={reviews.data?.requests ?? []}
@@ -213,9 +205,9 @@ function Detail({ change, workspaceId, projectId }: { change: ChangeRequest; wor
             canAdd={isProposer || can("rcr.merge")}
           />
           <section aria-label="Requirement">
-            <h2 className="eyebrow">Requirement</h2>
+            <h2 className="mini-title">Requirement</h2>
             <p>
-              <Link className="mono" to={`${base}/map?focus=${change.requirement.id}`}>
+              <Link to={`${base}/map?focus=${change.requirement.id}`}>
                 {label}
               </Link>{" "}
               <span className="muted small">

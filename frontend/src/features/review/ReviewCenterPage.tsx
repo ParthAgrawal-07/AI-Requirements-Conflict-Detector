@@ -6,6 +6,9 @@ import { useAuth } from "../../app/auth";
 import { useProjectRealtime } from "../../app/socket";
 import { usePermissions } from "../../app/usePermissions";
 import { Button } from "../../components/Button";
+import { EmptyState } from "../../components/EmptyState";
+import { FilterFold } from "../../components/FilterFold";
+import { Loading } from "../../components/Loading";
 import { useToast } from "../../components/Toast";
 import { useDebounced } from "../../hooks/useDebounced";
 import { DiscussionPanel } from "../discussion/DiscussionPanel";
@@ -162,43 +165,47 @@ export function ReviewCenterPage() {
         </div>
       )}
 
-      <div className="filters" role="group" aria-label="Choose what to review">
-        <label>
-          Search
-          <input ref={searchField} type="search" className="input" value={search} maxLength={200}
-            placeholder="ID or words" onChange={(e) => { setSearch(e.target.value); update("finding", ""); }} />
-        </label>
-        <label>
-          Category
-          <select className="select" value={params.get("category") ?? ""} onChange={(e) => update("category", e.target.value)}>
-            <option value="">All</option>
-            {CATEGORIES.map((item) => <option key={item}>{item}</option>)}
-          </select>
-        </label>
-        <label>
-          Severity
-          <select className="select" value={params.get("severity") ?? ""} onChange={(e) => update("severity", e.target.value)}>
-            <option value="">All</option>
-            {SEVERITIES.map((key) => <option key={key} value={key}>{SEVERITY_WORD[key]}</option>)}
-          </select>
-        </label>
-        <label>
-          Show first
-          <select className="select" value={params.get("sort") ?? ""} onChange={(e) => update("sort", e.target.value)}>
-            <option value="">Best supported</option>
-            <option value="severity">Most severe</option>
-          </select>
-        </label>
-        <label className="checkbox">
-          <input type="checkbox" checked={mine} onChange={(e) => update("mine", e.target.checked ? "true" : "")} />
-          Assigned to me
-        </label>
-        <label className="checkbox">
-          <input type="checkbox" checked={params.get("overdue") === "true"}
-            onChange={(e) => update("overdue", e.target.checked ? "true" : "")} />
-          Past the due date
-        </label>
-      </div>
+      <FilterFold active={["category", "severity", "mine", "overdue"].filter((key) => params.get(key)).length + (search ? 1 : 0)}>
+        <div className="filters" role="group" aria-label="Choose what to review">
+          <label>
+            Search
+            <input ref={searchField} type="search" className="input" value={search} maxLength={200}
+              placeholder="ID or words" onChange={(e) => { setSearch(e.target.value); update("finding", ""); }} />
+          </label>
+          <label>
+            Category
+            <select className="select" value={params.get("category") ?? ""} onChange={(e) => update("category", e.target.value)}>
+              <option value="">All</option>
+              {CATEGORIES.map((item) => <option key={item}>{item}</option>)}
+            </select>
+          </label>
+          <label>
+            Severity
+            <select className="select" value={params.get("severity") ?? ""} onChange={(e) => update("severity", e.target.value)}>
+              <option value="">All</option>
+              {SEVERITIES.map((key) => <option key={key} value={key}>{SEVERITY_WORD[key]}</option>)}
+            </select>
+          </label>
+          <label>
+            Show first
+            <select className="select" value={params.get("sort") ?? ""} onChange={(e) => update("sort", e.target.value)}>
+              <option value="">Best supported</option>
+              <option value="severity">Most severe</option>
+            </select>
+          </label>
+          <div className="filter-checks">
+          <label className="checkbox">
+            <input type="checkbox" checked={mine} onChange={(e) => update("mine", e.target.checked ? "true" : "")} />
+            Assigned to me
+          </label>
+          <label className="checkbox">
+            <input type="checkbox" checked={params.get("overdue") === "true"}
+              onChange={(e) => update("overdue", e.target.checked ? "true" : "")} />
+            Past the due date
+          </label>
+          </div>
+        </div>
+      </FilterFold>
 
       {last && (
         <p className="review-last" role="status">
@@ -232,16 +239,17 @@ export function ReviewCenterPage() {
             <Button size="sm" disabled={index <= 0} onClick={() => step(-1)}>Previous</Button>
             <Button size="sm" disabled={items.length === 0 || index === items.length - 1} onClick={() => step(1)}>Next</Button>
           </div>
-          {!finding && (queue.isLoading || current.isLoading) && <p className="page-state">Loading…</p>}
+          {!finding && (queue.isLoading || current.isLoading) && <Loading lines={6} />}
           {current.isError && !finding && <p role="alert">This finding could not be loaded.</p>}
           {queue.isSuccess && !currentId && (
-            <div className="placeholder" aria-live="polite">
-              <p className="placeholder-title">Nothing is waiting here</p>
-              <p className="muted">Every finding that matches has a decision.</p>
+            <div aria-live="polite">
+              <EmptyState icon="review" title="Nothing is waiting here">
+                Every finding that matches has a decision.
+              </EmptyState>
             </div>
           )}
           {finding && (
-            <div key={finding.id}>
+            <div key={finding.id} className="review-finding">
               <FindingBody projectId={projectId} finding={finding} review={{ mode, onMode: setMode, onDone: decided }} />
               {undecided && !finding.clarification && can("finding.review") &&
                 ["Conflicting", "Ambiguous", "Incomplete"].includes(finding.category) && (

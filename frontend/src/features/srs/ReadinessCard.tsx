@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { usePermissions } from "../../app/usePermissions";
 import { Button } from "../../components/Button";
+import { Mark } from "../../components/Mark";
 import { useToast } from "../../components/Toast";
 import { useBaselines } from "../baselines/api";
 import { useCreateSrs, useReadiness, type ReadinessCheck } from "./api";
@@ -64,7 +65,8 @@ export function ReadinessCard({ onCreated }: { onCreated: (id: string) => void }
           <ul className="readiness">
             {data.checks.map((check) => (
               <li key={check.key}>
-                <span aria-hidden="true">{check.ok ? "✓" : "✗"}</span>{" "}
+                <Mark state={check.ok ? "ok" : "no"} />
+                <span>
                 {check.ok ? OK_TEXT[check.key] : `${check.count} ${check.label.toLowerCase()}`}
                 {!check.ok &&
                   check.links.map((link) => (
@@ -73,6 +75,7 @@ export function ReadinessCard({ onCreated }: { onCreated: (id: string) => void }
                       <Link to={href(link.type, link.id)}>{link.key}</Link>
                     </span>
                   ))}
+                </span>
               </li>
             ))}
           </ul>
