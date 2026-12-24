@@ -45,7 +45,7 @@ def setup() -> Iterator[Setup]:
     from app.main import app
 
     state = Setup()
-    limiter = InMemoryRateLimiter()
+    limiter = InMemoryRateLimiter(clock=lambda: 30.0)
     app.dependency_overrides[get_embedder] = HashingEmbedder
     app.dependency_overrides[get_llm_client] = lambda: state.llm
     app.dependency_overrides[get_budget_guard] = lambda: state.budget
