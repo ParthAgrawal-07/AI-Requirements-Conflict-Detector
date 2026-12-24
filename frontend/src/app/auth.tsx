@@ -42,7 +42,8 @@ interface AuthState {
   restoring: boolean;
   /** Set when the session ended because the token expired (shown on the sign-in screen). */
   expired: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  /** Throws ApiError `two_step_required` when the account wants a `code` as well (ADR-55). */
+  login: (email: string, password: string, code?: string) => Promise<void>;
   signup: (input: SignupInput) => Promise<SignupResponse>;
   /** Step 1: e-mails a verification link. Nobody is signed in yet. */
   register: (input: RegisterInput) => Promise<RegistrationStarted>;
@@ -119,9 +120,9 @@ export function AuthProvider({ children, restoreSession = true }: AuthProviderPr
   }, [restoreSession, start]);
 
   const login = useCallback(
-    async (email: string, password: string) => {
+    async (email: string, password: string, code?: string) => {
       // OAuth2 password form (backend app/api/auth.py): username + password, urlencoded.
-      const form = new URLSearchParams({ username: email, password });
+      const form = new URLSearchParams({ username: email, password, ...(code ? { code } : {}) });
       const response = await apiFetch<TokenResponse>("/auth/login", { method: "POST", form });
       await start(response.access_token);
     },

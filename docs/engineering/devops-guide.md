@@ -221,7 +221,7 @@ the Azure Key Vault mounts produce. An environment variable wins over a file, so
 | Secret | Changing it |
 |---|---|
 | `JWT_SECRET` | Everyone signs in again |
-| `JOIN_CODE_PEPPER` | Open join codes stop working; create new ones. Alerts to other apps need their address entered again, and a new signing secret |
+| `JOIN_CODE_PEPPER` | Open join codes stop working; create new ones. Alerts to other apps need their address entered again, and a new signing secret. Authenticator apps stop working: people sign in with a recovery code and set the app up again, or run `reset-two-step` for them |
 | `GEMINI_API_KEY`, `GROQ_API_KEY` | Create the new key, deploy, delete the old one |
 | `AZURE_STORAGE_CONNECTION_STRING`, storage keys in `.env.backup` | The account has two keys: switch to the second, then renew the first |
 | `BACKUP_PASSPHRASE` | **Do not change it in place**: older backups need the old one. Start a new repository path |

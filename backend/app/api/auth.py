@@ -13,6 +13,9 @@ workspace the account owns. Both answer 404 unless ``OPEN_SIGNUP_ENABLED`` is se
 are *public* by explicit declaration; ``tests/api/test_access_invariants.py`` keeps that list
 from growing by accident.
 
+An account with two-step sign-in (ADR-55) answers a right password with 401 ``two_step_required``;
+the client sends the form again with ``code``. No half-signed-in state is kept anywhere.
+
 Silent re-login (US-19): login and sign-up also set an HttpOnly refresh cookie, scoped to
 ``/api/v1/auth``. ``POST /auth/refresh`` trades it for a new access token (and rotates it);
 ``POST /auth/logout`` revokes it. Both are public — the access token may already have expired —
@@ -23,11 +26,12 @@ site cannot fire them with a plain form post. See ``app/services/sessions.py``.
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Header, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Form, Header, Request, Response
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
 from app.api.deps import Authenticated, PublicRoute
+from app.api.two_step import limit_code_guesses
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.errors import (
@@ -35,6 +39,7 @@ from app.core.errors import (
     InvalidCredentialsError,
     NotFoundError,
     SessionExpiredError,
+    TwoStepRequiredError,
 )
 from app.core.mail import Mailer, get_mailer
 from app.core.rate_limit import RateLimiter, client_ip, enforce, get_rate_limiter, hash_key_part
@@ -51,7 +56,7 @@ from app.schemas.auth import (
     VerifyEmailRequest,
 )
 from app.schemas.common import ErrorResponse
-from app.services import registration, sessions
+from app.services import registration, sessions, two_step
 from app.services import signup as signup_service
 from app.services.membership import list_active_memberships
 from app.services.users import authenticate_user
@@ -114,7 +119,11 @@ SessionStoreDep = Annotated[sessions.SessionStore, Depends(sessions.get_session_
     summary="Authenticate and receive a JWT",
     dependencies=[PublicRoute],
     responses={
-        401: {"model": ErrorResponse, "description": "Incorrect email or password"},
+        401: {
+            "model": ErrorResponse,
+            "description": "`invalid_credentials`, or `two_step_required`: send `code` as well",
+        },
+        403: {"model": ErrorResponse, "description": "`two_step_invalid`: wrong or used code"},
         429: {"model": ErrorResponse, "description": "Too many attempts"},
     },
 )
@@ -124,6 +133,9 @@ def login(
     response: Response,
     db: Annotated[Session, Depends(get_db)],
     limiter: Annotated[RateLimiter, Depends(get_rate_limiter)],
+    code: Annotated[
+        str | None, Form(max_length=32, description="Authenticator or recovery code (ADR-55)")
+    ] = None,
 ) -> TokenResponse:
     settings = get_settings()
     # Counted before the password is checked, so a correct guess past the limit gets 429 too and
@@ -137,6 +149,11 @@ def login(
     user = authenticate_user(db, form.username, form.password)
     if user is None:
         raise InvalidCredentialsError()
+    if two_step.is_on(db, user.id):
+        if not code or not code.strip():
+            raise TwoStepRequiredError()
+        limit_code_guesses(limiter, user)
+        two_step.check(db, user.id, code)
     tokens = sessions.start_session(user.id)
     _set_refresh_cookie(response, tokens)
     return TokenResponse(

@@ -81,7 +81,7 @@ US-48 links to work items, US-54 structural change requests. Reasons in
 * Advanced ML depth (a fine-tuned embedding model, gap D6) was not done; an NLI cross-encoder that orders the pairs to
   classify (ADR-38) was merged after the deadline (#160, 3 Dec) and is off unless `NLI_MODEL` is set.
 
-**Known limits:** no multi-factor sign-in and no list of signed-in devices; notifications are in-app only (e-mail digests are US-39, deferred); the only mail sent is the open sign-up
+**Known limits:** two-step sign-in is each person's own choice, a workspace cannot demand it (ADR-55); no list of signed-in devices; notifications are in-app only (e-mail digests are US-39, deferred); the only mail sent is the open sign-up
 verification link (ADR-37, needs `SMTP_HOST`); files are stored on the VM's local disk until
 `UPLOAD_STORAGE=azure` is set (ADR-41); uploads are virus-scanned only with the `clamav` profile on (ADR-42); metrics and alerts run only with `MONITORING_ENABLED=true` (ADR-45).
 

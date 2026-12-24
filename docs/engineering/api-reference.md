@@ -51,6 +51,23 @@ password and a deactivated account. `429 too_many_requests` with `Retry-After` a
 before the password is checked, so a correct password past the limit is refused too. A password longer than 128
 characters is refused without being hashed.
 
+### Two-step sign-in: `/auth/two-step`  *(US-19, ADR-55)*
+
+For an account with two-step sign-in, a right password alone gives `401 two_step_required`. Send the same form again
+with `code`: the 6 digits of the authenticator app, or a recovery code. `403 two_step_invalid` means the code is wrong,
+too old or already used. After ten codes in an hour the person gets `429`, whatever the next code is.
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /auth/two-step` | | `{ "enabled_at": null \| time, "recovery_codes_left" }` |
+| `POST /auth/two-step/setup` | `password` | `{ "secret", "uri" }` for the app. Sign-in does not change yet |
+| `POST /auth/two-step/confirm` | `code` | Switches it on: `{ "recovery_codes": [10] }`, shown this once |
+| `POST /auth/two-step/recovery-codes` | `password`, `code` | Ten new codes; the old ones stop working |
+| `POST /auth/two-step/off` | `password`, `code` | `204` |
+
+Errors: `403 wrong_password`, `403 two_step_invalid`, `409 two_step_already_on`. They are 403 and not 401 because the
+session itself is fine.
+
 ### `POST /auth/signup`  *(US-19)*
 
 ```
@@ -463,6 +480,11 @@ in [`docs/contracts/permissions.md`](../contracts/permissions.md). The WebSocket
 | analytics | `GET` | `/api/v1/workspaces/{workspace_id}/analytics` | Every project's headline numbers |
 | auth | `POST` | `/api/v1/auth/login` | Authenticate and receive a JWT |
 | auth | `POST` | `/api/v1/auth/logout` | End this browser's session (revokes the refresh cookie) |
+| auth | `GET` | `/api/v1/auth/two-step` | Whether two-step sign-in is on |
+| auth | `POST` | `/api/v1/auth/two-step/setup` | Get the key for an authenticator app (nothing changes until it is confirmed) |
+| auth | `POST` | `/api/v1/auth/two-step/confirm` | Switch two-step sign-in on with a first code; returns the recovery codes once |
+| auth | `POST` | `/api/v1/auth/two-step/recovery-codes` | Replace the recovery codes |
+| auth | `POST` | `/api/v1/auth/two-step/off` | Switch two-step sign-in off |
 | auth | `GET` | `/api/v1/auth/me` | Return the authenticated user and their workspaces |
 | auth | `POST` | `/api/v1/auth/refresh` | Trade the refresh cookie for a new access token (silent re-login) |
 | auth | `POST` | `/api/v1/auth/signup` | Create an account with a join code |

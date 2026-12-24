@@ -132,6 +132,9 @@ be logged for audit. (Implementation: US-18, Sprint 6 — `protected.signoff`.)
   registration is invite-only.
 * **Join-code sign-up** (SX-02): `POST /auth/signup` needs a valid join code and creates the account and its
   membership in one transaction. A bad code leaves nothing behind. Attempts are limited per IP and per e-mail.
+* **Two-step sign-in** (ADR-55): anybody can add an authenticator app under *Your account*. Whoever loses both the phone
+  and the recovery codes needs somebody with server access: `python -m app.cli reset-two-step --email …`. Make sure it is
+  really them first, because afterwards the password alone is enough.
 * **First account:** `python -m app.cli create-admin` creates the platform administrator (FR-37).
 * **Workspaces:** created by platform administrators — or by any signed-in user if
   `ALLOW_USER_WORKSPACE_CREATION=true` (FR-43). The creator becomes the Owner. Workspace **names are not unique**

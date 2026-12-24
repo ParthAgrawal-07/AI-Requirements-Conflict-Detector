@@ -37,6 +37,12 @@ AUTHENTICATED_ONLY = {
     ("GET", "/api/v1/notifications/counts"),
     ("POST", "/api/v1/notifications/read"),
     ("GET", "/api/v1/auth/me"),
+    # One's own second step; every change asks for the password again (ADR-55).
+    ("GET", "/api/v1/auth/two-step"),
+    ("POST", "/api/v1/auth/two-step/setup"),
+    ("POST", "/api/v1/auth/two-step/confirm"),
+    ("POST", "/api/v1/auth/two-step/recovery-codes"),
+    ("POST", "/api/v1/auth/two-step/off"),
     ("GET", "/api/v1/me/permissions"),
     ("GET", "/api/v1/workspaces"),
     ("POST", "/api/v1/workspaces"),
