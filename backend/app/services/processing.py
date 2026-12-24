@@ -59,7 +59,7 @@ from app.realtime import bus
 from app.realtime.events import analysis_progress
 from app.services import jobs
 from app.services.baselines import advance_revision
-from app.services.storage import LocalFileStorage, get_storage
+from app.services.storage import LocalFileStorage, StorageUnavailableError, get_storage
 
 logger = logging.getLogger(__name__)
 
@@ -174,15 +174,17 @@ def _extract(
     storage: LocalFileStorage,
     extract: Extractor,
 ) -> SegmentationResult:
-    path = storage.resolve(document.storage_path)
-    if not path.is_file():
+    try:
+        with storage.local_copy(document.storage_path) as path:
+            result = extract(str(path))
+    except FileNotFoundError:
         raise _StageFailure(
             Stage.STORAGE,
             "The uploaded file could not be found by the processing worker. If this keeps "
             "happening, the API and worker do not share the uploads volume.",
-        )
-    try:
-        result = extract(str(path))
+        ) from None
+    except StorageUnavailableError as exc:
+        raise _StageFailure(Stage.STORAGE, exc.message) from None
     except SoftTimeLimitExceeded:
         raise _StageFailure(
             Stage.EXTRACTION, "Extraction took too long and was stopped. Try a smaller document."

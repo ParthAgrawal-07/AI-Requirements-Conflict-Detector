@@ -140,8 +140,8 @@ same `up -d --build` (see *Releases and rollback*). It then waits for `/health/r
 `VM_SSH_KEY` and `VM_KNOWN_HOSTS` (see the workflow header). `.env` and the Docker volumes live only on the VM.
 
 The SPA calls the origin that serves it, so the same `frontend` image works on any host. Set `VITE_API_BASE_URL` (compiled
-into the bundle) only when the API lives on another host. Back up with
-`pg_dump` or a disk snapshot. Postgres lives on the VM's disk, so nothing else backs it up.
+into the bundle) only when the API lives on another host. Postgres lives on the VM's disk: switch on the backups of
+[`disaster-recovery.md`](disaster-recovery.md) before anyone relies on the site.
 
 ## 4. CI/CD Pipeline (GitHub Actions)
 
@@ -215,7 +215,7 @@ vectors. A build with a missing or broken model fails; a running release never n
 ## 5. Production Considerations (NFR-08, NFR-09, NFR-23)
 
 - Target uptime: 99.5%, consistent with IT/DevOps support expectations (NFR-08).
-- Automated backup and recovery for requirement data and audit logs (NFR-09) — not yet implemented; recommended before Sprint 5 hardening.
+- Automated backup and recovery for requirement data and audit logs (NFR-09): built (ADR-41), off until the storage account exists. See [`disaster-recovery.md`](disaster-recovery.md).
 - Data residency / regulatory compliance (NFR-14, GDPR/HIPAA-style) is acknowledged in requirements but not required for the semester deployment target — flagged for the industry-extension picture only.
 
 ## 6. Repo Structure Reference
