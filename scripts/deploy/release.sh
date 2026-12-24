@@ -20,6 +20,7 @@ STATE_DIR="${RCD_STATE_DIR:-$HOME/.rcd}"
 IMAGE_PREFIX="${IMAGE_PREFIX:-}"
 READY_ATTEMPTS="${READY_ATTEMPTS:-30}"
 READY_INTERVAL="${READY_INTERVAL:-10}"
+WANTED_GB="${WANTED_GB:-15}"
 HISTORY="$STATE_DIR/releases"   # one "<sha> <image prefix or ->" per line, newest last
 
 say() { echo "release: $*"; }
@@ -54,6 +55,37 @@ start() {
     fi
 }
 
+free_gb() { df -Pk "$RCD_DIR" | awk 'NR == 2 { print int($4 / 1048576) }'; }
+
+# Images this deployment no longer runs, and images without a name. A container's image and every
+# volume stay, and so do the images of anything else on the host.
+remove_unused_images() {
+    local label repository
+    repository="$(git config --get remote.origin.url || true)"
+    docker image prune -f >/dev/null || true
+    # The first label is on what Compose built here, the second on what CI pushed.
+    for label in "com.docker.compose.project=$(basename "$RCD_DIR")" \
+        "org.opencontainers.image.source=${repository%.git}"; do
+        docker image prune -af --filter "label=$label" >/dev/null || true
+    done
+}
+
+# A release needs room for its own image next to the running one. The build cache goes only when
+# space is short, because the next build is slower without it.
+make_room() {
+    remove_unused_images
+    if [ "$(free_gb)" -lt "$WANTED_GB" ]; then docker builder prune -af >/dev/null || true; fi
+    say "$(free_gb) GB free on this host"
+}
+
+# Build <sha> before anything that runs is touched, so a build that fails changes nothing. `start`
+# then finds the images built. Images from CI are pulled in `start`, also before it replaces anything.
+build() {
+    if [ -n "$IMAGE_PREFIX" ]; then return 0; fi
+    git reset --quiet --hard "$1" || return 1
+    RELEASE_SHA="$1" compose build
+}
+
 ready() {
     local attempt
     for ((attempt = 1; attempt <= READY_ATTEMPTS; attempt++)); do
@@ -83,6 +115,7 @@ rollback() {
     target="$(tail -n 2 "$HISTORY" | head -n 1)"
     use_prefix_of "$target"
     say "returning to ${target%% *}"
+    make_room
     start "${target%% *}" 0
     ready || { say "the earlier release is not ready either; see: docker compose logs" >&2; return 1; }
     sed -i '$ d' "$HISTORY"
@@ -100,9 +133,16 @@ release() {
     if [ ! -s "$HISTORY" ]; then echo "$(git rev-parse HEAD) -" >> "$HISTORY"; fi
     previous="$(tail -n 1 "$HISTORY")"
 
+    make_room
+    if ! build "$sha"; then
+        say "could not build $sha ($(free_gb) GB free); what was running still runs" >&2
+        git reset --quiet --hard "${previous%% *}"
+        return 1
+    fi
+
     if start "$sha" 1 && ready; then
         if [ "${previous%% *}" != "$sha" ]; then record "$sha"; fi
-        docker image prune -f >/dev/null || true
+        remove_unused_images
         say "running $sha"
         return 0
     fi
