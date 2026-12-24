@@ -265,6 +265,8 @@ CASES = [
     Case("GET", "/api/v1/findings/{finding_id}/reviews"),
     # ADR-48 — what needs me first
     Case("GET", "/api/v1/projects/{project_id}/attention"),
+    # ADR-52 — traceability matrix
+    Case("GET", "/api/v1/projects/{project_id}/traceability"),
     # ADR-46 — Review Center
     Case("GET", "/api/v1/projects/{project_id}/findings/review-progress"),
     Case(

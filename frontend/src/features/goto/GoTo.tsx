@@ -17,6 +17,7 @@ const PROJECT_PAGES: [path: string, name: string][] = [
   ["/changes", "Change requests"],
   ["/baselines", "Baselines"],
   ["/baselines/srs", "Updated SRS"],
+  ["/traceability", "Traceability"],
   ["/insights", "Insights"],
   ["/settings", "Project settings"],
 ];

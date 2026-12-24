@@ -140,6 +140,7 @@ test.describe("core screens", () => {
     ["/changes/new", "Change editor"],
     ["/baselines", "Baselines"],
     ["/baselines/srs", "Updated SRS"],
+    ["/traceability", "Traceability"],
     ["/insights", "Insights"],
     ["/insights/ai-feedback", "AI feedback"],
     ["/compliance", "Compliance"],
