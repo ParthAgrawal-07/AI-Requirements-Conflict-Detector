@@ -1,4 +1,5 @@
 import type { ComponentType, ReactNode } from "react";
+import { lazy, Suspense } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import type { RouteObject } from "react-router-dom";
 import { Button } from "../components/Button";
@@ -31,7 +32,21 @@ export function RequireAuth({ children }: { children?: ReactNode }) {
   return <>{children ?? <Outlet />}</>;
 }
 
-/** "/" opens the last-used project (US-24), else the only workspace. With none, a platform
+const LandingPage = lazy(() => import("../features/landing/LandingPage"));
+
+/** Wait for cookie restoration before deciding which home to show (US-19, US-24). */
+function HomeEntry() {
+  const { token, restoring } = useAuth();
+  if (restoring) return <p className="page">Loading…</p>;
+  if (token) return <RequireAuth><AppShell /></RequireAuth>;
+  return (
+    <Suspense fallback={<p className="page">Loading…</p>}>
+      <LandingPage />
+    </Suspense>
+  );
+}
+
+/** A member opens the last-used project (US-24), else the only workspace. With none, a platform
  *  admin (who may create one) goes straight to creating it; anyone else sees how to join. */
 export function RootRedirect() {
   const { user } = useAuth();
@@ -84,6 +99,7 @@ export function NoWorkspace() {
 }
 
 export const routes: RouteObject[] = [
+  { path: "/", element: <HomeEntry />, children: [{ index: true, element: <RootRedirect /> }] },
   { path: "/login", element: <LoginPage /> },
   { path: "/signup", element: <SignupWithCodePage /> },
   { path: "/register", element: <CreateAccountPage /> },
@@ -116,7 +132,6 @@ export const routes: RouteObject[] = [
       {
         element: <AppShell />,
         children: [
-          { path: "/", element: <RootRedirect /> },
           {
             path: "/workspaces/new",
             lazy: page(
