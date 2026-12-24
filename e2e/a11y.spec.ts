@@ -3,9 +3,11 @@ import { expect, test, type APIRequestContext, type BrowserContext, type Page } 
 
 // Accessibility of the core flows (Affan — Sprint 6; NFR-29, interface design §13: WCAG 2.1 AA).
 //
-// axe-core checks every core screen against WCAG 2.0/2.1 A and AA, and a few keyboard checks
-// cover what axe cannot see: sign-in without a mouse, the requirement drawer opening and closing
-// from the keyboard, and the time slider moving with the arrow keys.
+// axe-core checks every screen against WCAG 2.0/2.1/2.2 A and AA, on a phone and on a desktop, and
+// every screen has to fit five widths without scrolling sideways. A few keyboard checks cover what
+// axe cannot see: sign-in without a mouse, the skip link, focus and the tab title after moving to
+// another page, the requirement drawer opening and closing from the keyboard, and the time slider
+// moving with the arrow keys.
 //
 // Needs the stack and `python -m app.cli seed-demo` (as the other specs); no model key needed.
 // A known, accepted violation goes in ACCEPTED with the rule id and why — never silently.
@@ -13,7 +15,8 @@ import { expect, test, type APIRequestContext, type BrowserContext, type Page } 
 const PASSWORD = "demo-password-123";
 const OWNER = "owner@demo.local"; // sees every screen, compliance included
 const API = `${process.env.E2E_API_URL ?? "http://localhost:8000"}/api/v1`;
-const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
+const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+const WIDTHS = [1440, 1024, 768, 375, 320];
 const ACCEPTED: { rule: string; why: string }[] = [];
 
 async function ownerHeaders(request: APIRequestContext) {
@@ -53,6 +56,25 @@ async function expectAccessible(page: Page, screen: string, heading?: string) {
     .filter((v) => !accepted.has(v.id))
     .map((v) => `${v.id} (${v.impact}): ${v.help} — ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`);
   expect(violations, `${screen} has accessibility violations`).toEqual([]);
+}
+
+/** No screen scrolls sideways (WCAG 1.4.10). A wide table may scroll inside its own box. */
+async function expectFits(page: Page, screen: string) {
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect
+      .poll(
+        () => page.evaluate(() => {
+          const content = document.querySelector("main");
+          return Math.max(
+            document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            content ? content.scrollWidth - content.clientWidth : 0,
+          );
+        }),
+        { message: `${screen} scrolls sideways at ${width}px`, timeout: 3_000 },
+      )
+      .toBeLessThanOrEqual(1);
+  }
 }
 
 test.describe("signed out", () => {
@@ -107,6 +129,7 @@ test.describe("core screens", () => {
 
   const SCREENS: [string, string][] = [
     ["", "Project home"],
+    ["/setup", "Project setup"],
     ["/map", "Map"],
     ["/requirements", "Requirements"],
     ["/requirements/new", "Composer"],
@@ -121,21 +144,49 @@ test.describe("core screens", () => {
     ["/insights/ai-feedback", "AI feedback"],
     ["/compliance", "Compliance"],
     ["/settings", "Project settings"],
+    ["/settings?tab=privacy", "Privacy settings"],
+    ["/settings/decision-rules", "Decision rules"],
   ];
 
   for (const [path, screen] of SCREENS) {
-    test(`${screen} passes axe`, async () => {
+    test(`${screen} passes axe and fits every width`, async () => {
+      await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto(`${base}${path}`);
       await expectAccessible(page, screen);
+      await expectFits(page, screen); // ends at 320 px
+      await expectAccessible(page, `${screen} on a phone`);
     });
   }
 
-  test("the inbox and members pages pass axe", async () => {
-    await page.goto("/inbox");
-    await expectAccessible(page, "Inbox");
+  test("the pages outside a project pass axe and fit every width", async () => {
     const workspace = base.split("/p/")[0];
-    await page.goto(`${workspace}/members`);
-    await expectAccessible(page, "Members & roles");
+    for (const [path, screen] of [
+      ["/inbox", "Inbox"],
+      ["/account", "Account"],
+      ["/help", "Help"],
+      [workspace, "Projects"],
+      [`${workspace}/members`, "Members & roles"],
+      [`${workspace}/projects/new`, "New project"],
+    ]) {
+      await page.goto(path);
+      await expectAccessible(page, screen);
+      await expectFits(page, screen);
+    }
+  });
+
+  test("the keyboard can skip the menu, and lands on the page it opens", async () => {
+    await page.goto(`${base}/requirements`);
+    await expect(page).toHaveTitle("Requirements · CohereSpace");
+    await expect(page.getByRole("heading", { name: "Requirements", level: 1 })).toBeVisible();
+    await page.keyboard.press("Tab");
+    const skip = page.getByRole("link", { name: "Skip to the page content" });
+    await expect(skip).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#main")).toBeFocused();
+
+    await page.getByRole("link", { name: "Findings", exact: true }).first().press("Enter");
+    await expect(page).toHaveTitle("Findings · CohereSpace");
+    await expect(page.locator("#main")).toBeFocused();
   });
 
   test("the map's table view and requirement drawer work from the keyboard", async ({ request }) => {

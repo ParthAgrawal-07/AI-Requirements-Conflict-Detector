@@ -5,10 +5,17 @@ import { ToastProvider } from "../components/Toast";
 import { AuthProvider, useAuth } from "./auth";
 import { createQueryClient } from "./queryClient";
 import { withLoadingFallback } from "./loadingFallback";
+import { pageTitle } from "./pageTitle";
 import { routes } from "./routes";
 import { RealtimeProvider } from "./socket";
 
 const router = createBrowserRouter(withLoadingFallback(routes));
+
+const showTitle = (pathname: string) => {
+  document.title = pageTitle(pathname);
+};
+showTitle(router.state.location.pathname);
+router.subscribe((state) => showTitle(state.location.pathname));
 
 function WithRealtime() {
   const { token } = useAuth();
