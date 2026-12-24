@@ -477,7 +477,7 @@ describe("TableView", () => {
     );
     const requirements = screen.getByRole("table", { name: "Requirements (3)" });
     expect(within(requirements).getByText("Unassigned")).toBeInTheDocument();
-    expect(within(requirements).getByLabelText("Protected")).toBeInTheDocument();
+    expect(within(requirements).getByText("Protected")).toBeInTheDocument();
     expect(within(requirements).getByText("Riya")).toBeInTheDocument();
     expect(within(requirements).getByText("A member")).toBeInTheDocument();
     expect(within(requirements).getByRole("button", { name: "Unnumbered" })).toBeInTheDocument();

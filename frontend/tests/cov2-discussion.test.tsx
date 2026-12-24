@@ -69,11 +69,11 @@ describe("DiscussionPanel", () => {
       ["req.vote"],
     );
     const reasons = await screen.findByRole("list", { name: "Reasons" });
-    expect(within(reasons).getByText(/▼ A former member: Too strict/)).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: "▲ Support" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(reasons).getByText(/A former member: Too strict/)).toHaveTextContent("Opposes: A former member: Too strict");
+    expect(await screen.findByRole("button", { name: "Support" })).toHaveAttribute("aria-pressed", "true");
 
     await user.type(screen.getByLabelText("Reason for your vote (optional)"), "  Needed  ");
-    await user.click(screen.getByRole("button", { name: "▼ Oppose" }));
+    await user.click(screen.getByRole("button", { name: "Oppose" }));
     expect(await screen.findByText("Voting closed")).toBeInTheDocument();
     expect(JSON.parse(String(calls.find((c) => c.method === "PUT")?.body))).toEqual({ stance: "oppose", reason: "Needed" });
 
@@ -86,15 +86,15 @@ describe("DiscussionPanel", () => {
       if (path.endsWith("/watch")) return new Response(JSON.stringify({ watching: false, watchers: 0 }));
       return new Response(JSON.stringify(social()));
     });
-    await user.click(screen.getByRole("button", { name: "▲ Support" }));
+    await user.click(screen.getByRole("button", { name: "Support" }));
     expect(await screen.findByText("Could not vote")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Withdraw" }));
     await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(true));
     await waitFor(() => expect(screen.getByLabelText("Reason for your vote (optional)")).toHaveValue(""));
-    await user.click(screen.getByRole("button", { name: "▲ Support" }));
+    await user.click(screen.getByRole("button", { name: "Support" }));
     const puts = fetchMock.mock.calls.filter(([, init]) => init?.method === "PUT");
     await waitFor(() => expect(JSON.parse(String(puts[puts.length - 1][1]?.body))).toEqual({ stance: "support" }));
-    expect(screen.getByText(/▲ Riya: Needed for audit/)).toBeInTheDocument();
+    expect(screen.getByText(/Riya: Needed for audit/)).toHaveTextContent("Supports: Riya: Needed for audit");
   });
 
   it("hides the vote buttons from a reader and shows no reasons list without reasons", async () => {
@@ -106,9 +106,9 @@ describe("DiscussionPanel", () => {
       },
       [],
     );
-    expect(await screen.findByLabelText("0 support, 0 oppose")).toBeInTheDocument();
+    expect(await screen.findByText("0 support, 0 oppose")).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Reasons" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "▲ Support" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Support" })).not.toBeInTheDocument();
   });
 
   it("words links both ways, adds and removes them, and reports failures", async () => {
@@ -234,8 +234,8 @@ describe("WatchButton", () => {
       "PUT /api/v1/requirements/r1/watch": { watching: true, watchers: 1 },
     });
     const { user } = renderWithProviders(<WatchButton subject="requirements" id="r1" />);
-    await user.click(await screen.findByRole("button", { name: "○ Watch" }));
-    expect(await screen.findByRole("button", { name: /◉ Watching · 1/ })).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Watch" }));
+    expect(await screen.findByRole("button", { name: /Watching · 1/ })).toBeInTheDocument();
     expect(calls.some((c) => c.method === "PUT")).toBe(true);
   });
 
@@ -247,7 +247,7 @@ describe("WatchButton", () => {
       });
       return { ...api, ...renderWithProviders(<WatchButton subject="issues" id="i1" />) };
     })();
-    const button = await screen.findByRole("button", { name: /◉ Watching · 3/ });
+    const button = await screen.findByRole("button", { name: /Watching · 3/ });
     await user.click(button);
     expect(await screen.findByText("Cannot unwatch")).toBeInTheDocument();
     fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) =>

@@ -379,7 +379,7 @@ describe("SuggestionPanel", () => {
     expect(within(panel).getByText("Regenerated with: “keep it short”")).toBeInTheDocument();
     expect(within(panel).getByText("[TBD — confirm]", { selector: "mark" })).toBeInTheDocument();
     expect(within(panel).getByText(/records a link · AI score 60%/)).toBeInTheDocument();
-    expect(within(panel).getByText(/Riya ✓/)).toBeInTheDocument();
+    expect(within(panel).getByText("Preferred by Riya")).toBeInTheDocument();
     expect(within(panel).getByText("To fill in before a change can open: the timeout.")).toBeInTheDocument();
     expect(within(panel).getByText("Your response: rejected meaning.")).toBeInTheDocument();
     expect(within(panel).queryByRole("button", { name: /Defer/ })).not.toBeInTheDocument();

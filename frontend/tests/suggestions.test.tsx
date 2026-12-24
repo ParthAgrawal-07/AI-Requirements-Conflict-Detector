@@ -71,7 +71,7 @@ describe("SuggestionPanel (US-45)", () => {
     const panel = await screen.findByRole("region", { name: "Suggested solutions" });
     expect(within(panel).getByText("AI", { selector: ".badge-ai" })).toBeInTheDocument();
     expect(within(panel).getAllByRole("radio")).toHaveLength(3);
-    expect(within(panel).getByText("Riya ✓ · Arjun ✓", { exact: false })).toBeInTheDocument();
+    expect(within(panel).getByText("Preferred by Riya, Arjun")).toBeInTheDocument();
     expect(within(panel).getByText("[TBD — confirm]").tagName).toBe("MARK");
     const diff = await screen.findByLabelText("Diff for option A");
     expect(diff.querySelector("del")).toHaveTextContent("30");

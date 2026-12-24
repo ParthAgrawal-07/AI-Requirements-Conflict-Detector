@@ -262,7 +262,7 @@ describe("SrsPage draft gate", () => {
     });
     const { user } = renderWithProviders(<SrsPage />, at);
     const review = await screen.findByRole("region", { name: "Review" });
-    expect(within(review).getByText(/✓ Every baseline requirement appears once/)).toBeInTheDocument();
+    expect(within(review).getByText(/Every baseline requirement appears once/)).toBeInTheDocument();
     const publish = await within(review).findByRole("button", { name: "Publish" });
     expect(publish).not.toHaveAttribute("title");
     expect(within(review).queryByRole("button", { name: "Discard draft" })).not.toBeInTheDocument();
@@ -442,8 +442,8 @@ describe("SectionReview", () => {
     ]);
     const nav = screen.getByRole("navigation", { name: "Sections" });
     expect(within(nav).getByRole("button", { name: /Section a/ })).toHaveAttribute("aria-current", "true");
-    expect(within(nav).getByRole("button", { name: /Section b/ })).toHaveTextContent("… Section b (AI, not yet accepted) AI");
-    expect(within(nav).getByRole("button", { name: /Section c/ })).toHaveTextContent("🔒");
+    expect(within(nav).getByRole("button", { name: /Section b/ })).toHaveTextContent("Section b (AI, not yet accepted)AI");
+    expect(within(nav).getByRole("button", { name: /Section c/ })).toHaveTextContent("(locked)");
     const a = screen.getByRole("article", { name: "Section a" });
     expect(within(a).getByText("Template")).toBeInTheDocument();
     expect(await within(a).findByRole("button", { name: "Edit" })).toBeInTheDocument();
@@ -460,7 +460,7 @@ describe("SectionReview", () => {
       section("d", { source: "edited", ai_pending: false, note: "Edited by Riya" }),
       section("1.4_references", { source: "template", ai_pending: false }),
     ]);
-    expect(screen.getByRole("button", { name: /Section d/ })).toHaveTextContent("●");
+    expect(screen.getByRole("button", { name: /Section d/ })).toHaveTextContent("(to review)");
     const d = screen.getByRole("article", { name: "Section d" });
     expect(within(d).getByText("Edited")).toBeInTheDocument();
     expect(within(d).getByText("Edited by Riya")).toBeInTheDocument();

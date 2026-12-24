@@ -98,8 +98,8 @@ describe("NodeDrawer", () => {
       "/w/w1/p/p1/changes/new?requirement=r1",
     );
     const lifecycle = within(dialog).getByRole("region", { name: "Lifecycle" });
-    expect(within(lifecycle).getByText(/✗ Analysis has finished/)).toBeInTheDocument();
-    expect(within(lifecycle).getByText(/✗ Compliance sign-off/)).toBeInTheDocument();
+    expect(within(lifecycle).getByText(/Analysis has finished/)).toHaveTextContent(/^Not met: Analysis/);
+    expect(within(lifecycle).getByText(/Compliance sign-off/)).toHaveTextContent(/^Not met: /);
     expect(within(lifecycle).getByText(/1 High-severity finding open/)).toBeInTheDocument();
 
     const findings = within(dialog).getByRole("region", { name: "Findings" });
@@ -189,8 +189,8 @@ describe("NodeDrawer", () => {
     });
     renderDrawer();
     const lifecycle = await screen.findByRole("region", { name: "Lifecycle" });
-    expect(within(lifecycle).getByText(/✓ Analysis has finished/)).toBeInTheDocument();
-    expect(within(lifecycle).getByText(/✓ No High-severity finding open/)).toBeInTheDocument();
+    expect(within(lifecycle).getByText(/Analysis has finished/)).toHaveTextContent(/^Done: Analysis/);
+    expect(within(lifecycle).getByText(/No High-severity finding open/)).toHaveTextContent(/^Done: /);
     expect(within(lifecycle).queryByText(/Compliance sign-off/)).not.toBeInTheDocument();
     expect(within(lifecycle).queryByRole("checkbox")).not.toBeInTheDocument();
   });
@@ -205,7 +205,7 @@ describe("NodeDrawer", () => {
       "GET /api/v1/projects/p1/findings": page([]),
     });
     renderDrawer();
-    expect(await screen.findByText(/✓ Compliance sign-off/)).toBeInTheDocument();
+    expect(await screen.findByText(/Compliance sign-off/)).toHaveTextContent(/^Done: /);
   });
 
   it("opens the timeline and the ownership request", async () => {

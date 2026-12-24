@@ -230,7 +230,7 @@ describe("VoteTally (US-53)", () => {
   it("shows the tally as information only to someone who cannot vote", async () => {
     mockApi({ ...perms([]), "GET /api/v1/change-requests/cr1/votes": TALLY });
     renderWithProviders(<VoteTally changeRequestId="cr1" />);
-    expect(await screen.findByText(/3 support · ▼ 1 oppose/)).toBeInTheDocument();
+    expect(await screen.findByText(/3 support, 1 oppose/)).toBeInTheDocument();
     expect(screen.getByText("(not a review; votes never decide)")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Support/ })).not.toBeInTheDocument();
   });

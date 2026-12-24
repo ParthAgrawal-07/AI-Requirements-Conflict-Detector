@@ -127,7 +127,7 @@ describe("ResultCard", () => {
     });
 
     expect(await screen.findByText("Conflicting with REQ-014")).toBeInTheDocument();
-    expect(screen.getByText("high")).toBeInTheDocument();
+    expect(screen.getByText("High severity")).toBeInTheDocument();
     expect(screen.getByText("AI score 86%")).toBeInTheDocument();
     expect(screen.getByText(/Which inactivity limit applies/)).toBeInTheDocument();
     expect(screen.getByText("14 s")).toBeInTheDocument();

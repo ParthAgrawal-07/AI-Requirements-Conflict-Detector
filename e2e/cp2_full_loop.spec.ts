@@ -168,8 +168,8 @@ test("CP2: rule conflict → issue for both owners → AI suggestions → edited
   const analystPanel = analystPage.getByRole("region", { name: "Suggested solutions" });
   await analystPanel.getByRole("button", { name: "Mark A as my preference" }).click();
   await visit(analystPage, ANALYST, issuePath);
-  await expect(analystPanel.locator(".preference-marks").first()).toContainText("Demo Developer ✓");
-  await expect(analystPanel.locator(".preference-marks").first()).toContainText("Demo Business Analyst ✓");
+  await expect(analystPanel.locator(".preference-marks").first()).toContainText("Demo Developer");
+  await expect(analystPanel.locator(".preference-marks").first()).toContainText("Demo Business Analyst");
 
   // 4. The manager edits option A and accepts it: the change editor opens pre-filled, linked to the
   //    suggestion and the issue; the requirement itself is untouched until a merge.

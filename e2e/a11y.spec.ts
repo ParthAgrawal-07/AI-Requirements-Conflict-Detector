@@ -50,6 +50,7 @@ async function expectAccessible(page: Page, screen: string, heading?: string) {
     await page.waitForLoadState("networkidle");
   }
   await expect(page.locator(".muted", { hasText: /^Loading…$/ })).toHaveCount(0);
+  await expect(page.locator(".skeleton")).toHaveCount(0);
   const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   const accepted = new Set(ACCEPTED.map((a) => a.rule));
   const violations = results.violations

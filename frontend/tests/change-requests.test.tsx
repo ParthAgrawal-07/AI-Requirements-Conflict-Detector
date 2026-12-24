@@ -273,7 +273,7 @@ describe("ChangeRequestPage", () => {
 });
 
 describe("MergeBox", () => {
-  it("lists every condition with ✓ or ✗ and keeps merge disabled until all pass", async () => {
+  it("lists every condition as met or not and keeps merge disabled until all pass", async () => {
     pageApi(["view", "rcr.review", "rcr.merge"], {
       "GET /api/v1/change-requests/cr1/agreement": {
         mergeable: false,
@@ -369,7 +369,7 @@ describe("ChecksTab", () => {
     expect(within(delta).getByText(/Two steps away through REQ-031/)).toBeInTheDocument();
 
     const duplicates = screen.getByText("Duplicates").closest("li") as HTMLElement;
-    expect(duplicates).toHaveTextContent("⚠");
+    expect(duplicates).toContainElement(duplicates.querySelector(".mark-warn"));
     expect(duplicates).toHaveTextContent("Warning");
     expect(duplicates).toHaveTextContent("REQ-077");
     expect(screen.getByText("Medium")).toBeInTheDocument();
