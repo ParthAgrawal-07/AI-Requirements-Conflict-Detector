@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// Smoke (Sprint 0): the app is served, the API answers, and a signed-out visitor lands on sign-in.
+// Smoke (Sprint 0): the app is served, the API answers, and a signed-out visitor can try the product.
 // Sprint 6 (Affan, with Madhav): production smoke — run against staging and production after each
 // deploy with `npm run test:smoke`. Read-only: it signs in but changes nothing.
 //   E2E_PRODUCTION=1   also check what production must hide (API docs, the schema)
@@ -21,8 +21,13 @@ test("the API is ready: database and Redis answer", async ({ request }) => {
   expect(await response.json()).toEqual({ status: "ready", checks: { database: "ok", redis: "ok" } });
 });
 
-test("a signed-out visitor is sent to sign in", async ({ page }) => {
+test("a visitor can review a sample finding before signing in", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("link", { name: "Try interactive demo" }).click();
+  await expect(page.getByRole("heading", { name: "Session timeout conflict" })).toBeVisible();
+  await page.getByRole("button", { name: "See suggested fix" }).click();
+  await expect(page.getByText("Suggested change for your team to review")).toBeVisible();
+  await page.getByRole("banner").getByRole("link", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
 });
