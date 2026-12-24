@@ -178,6 +178,10 @@ fails when `package.json` and `package-lock.json` do.
 revision, waits for `/health/ready?require=worker,embeddings`, and **returns to the previous release by itself** when the new one is not ready
 (the workflow still goes red). It keeps the list of releases in `~/.rcd/releases` on the host.
 
+* **Disk space.** A release first removes images that this deployment no longer runs, and the build cache too when less
+  than 15 GB is free (`WANTED_GB`). Volumes and other projects' images are never touched. The API, the worker, beat and
+  the migration run one image, built once. If the build still fails, nothing that runs is changed, and the log says how
+  much space was free. Then look at `docker system df` on the host, or give the VM a larger disk.
 * **Going back by hand:** *Actions → Roll back (Azure VM) → Run workflow*, or `release.sh --rollback` on the host.
 * **The database does not go back.** Older code cannot migrate a newer database, so a rollback starts with
   migrations off. A migration therefore has to keep the release before it working
