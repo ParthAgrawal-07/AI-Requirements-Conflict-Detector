@@ -1,7 +1,10 @@
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import type { ReactNode } from "react";
+import { Icon, type IconName } from "./Icon";
 
 export type ToastTone = "info" | "success" | "error";
+
+const ICON: Record<ToastTone, IconName> = { info: "info", success: "check", error: "warning" };
 
 interface ToastItem {
   id: number;
@@ -43,6 +46,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             className={`toast toast-${item.tone}`}
             role={item.tone === "error" ? "alert" : "status"}
           >
+            <Icon name={ICON[item.tone]} />
             <span>{item.message}</span>
             <button
               type="button"
@@ -50,7 +54,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               aria-label="Dismiss"
               onClick={() => dismiss(item.id)}
             >
-              ×
+              <Icon name="close" size={14} />
             </button>
           </div>
         ))}

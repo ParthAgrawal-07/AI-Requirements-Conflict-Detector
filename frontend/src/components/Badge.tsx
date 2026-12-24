@@ -1,31 +1,31 @@
 import type { ReactNode } from "react";
+import { Icon, type IconName } from "./Icon";
 
-// Every badge carries an icon AND a word, so state never depends on colour alone (design rule).
-export type BadgeTone = "approved" | "proposed" | "conflict" | "neutral" | "ai" | "info";
+// Every badge says its state in words; the icon and the colour only repeat it (design rule, NFR-29).
+export type BadgeTone = "approved" | "proposed" | "conflict" | "duplicate" | "neutral" | "ai" | "info";
 
-const ICONS: Record<BadgeTone, string> = {
-  approved: "■",
-  proposed: "▢",
-  conflict: "✕",
-  neutral: "—",
-  ai: "AI",
-  info: "i",
+const ICONS: Record<BadgeTone, IconName | null> = {
+  approved: "check",
+  proposed: "clock",
+  conflict: "warning",
+  duplicate: "copy",
+  neutral: null,
+  ai: "spark",
+  info: "info",
 };
 
 export interface BadgeProps {
   tone?: BadgeTone;
   children: ReactNode;
-  /** Override the default icon of the tone (e.g. "⚑" for protected). */
-  icon?: string;
+  /** Another icon than the tone's own (e.g. "flag" for protected); null for none. */
+  icon?: IconName | null;
   title?: string;
 }
 
-export function Badge({ tone = "neutral", children, icon, title }: BadgeProps) {
+export function Badge({ tone = "neutral", children, icon = ICONS[tone], title }: BadgeProps) {
   return (
     <span className={`badge badge-${tone}`} title={title}>
-      <span className="badge-icon" aria-hidden="true">
-        {icon ?? ICONS[tone]}
-      </span>
+      {icon && <Icon name={icon} size={13} />}
       {children}
     </span>
   );

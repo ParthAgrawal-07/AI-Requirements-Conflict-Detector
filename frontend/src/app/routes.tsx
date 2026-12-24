@@ -3,6 +3,7 @@ import { lazy, Suspense } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import type { RouteObject } from "react-router-dom";
 import { Button } from "../components/Button";
+import { Loading } from "../components/Loading";
 import { CreateAccountPage } from "../features/auth/CreateAccountPage";
 import { LoginPage } from "../features/auth/LoginPage";
 import { SignupWithCodePage } from "../features/auth/SignupWithCodePage";
@@ -24,11 +25,11 @@ function page<M>(load: () => Promise<M>, pick: (module: M) => ComponentType) {
 export function RequireAuth({ children }: { children?: ReactNode }) {
   const { token, loading, restoring } = useAuth();
   const location = useLocation();
-  if (restoring) return <p className="page">Loading…</p>;
+  if (restoring) return <div className="page"><Loading /></div>;
   if (!token) {
     return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
   }
-  if (loading) return <p className="page">Loading…</p>;
+  if (loading) return <div className="page"><Loading /></div>;
   return <>{children ?? <Outlet />}</>;
 }
 
@@ -37,10 +38,10 @@ const LandingPage = lazy(() => import("../features/landing/LandingPage"));
 /** Wait for cookie restoration before deciding which home to show (US-19, US-24). */
 function HomeEntry() {
   const { token, restoring } = useAuth();
-  if (restoring) return <p className="page">Loading…</p>;
+  if (restoring) return <div className="page"><Loading /></div>;
   if (token) return <RequireAuth><AppShell /></RequireAuth>;
   return (
-    <Suspense fallback={<p className="page">Loading…</p>}>
+    <Suspense fallback={<div className="page"><Loading /></div>}>
       <LandingPage />
     </Suspense>
   );
@@ -55,7 +56,7 @@ export function RootRedirect() {
   const project = useProject(last?.projectId ?? undefined);
 
   if (workspaces.isLoading || (Boolean(last?.projectId) && project.isLoading)) {
-    return <p className="page">Loading…</p>;
+    return <div className="page"><Loading /></div>;
   }
 
   if (workspaces.isError) {
@@ -85,14 +86,14 @@ export function RootRedirect() {
 
 export function NoWorkspace() {
   return (
-    <div className="page">
+    <div className="page page-narrow">
       <h1>You are not in a workspace yet</h1>
-      <p className="muted">
+      <p className="page-sub">
         Ask your project manager for a join code. If you are waiting for approval, your workspace
         appears here once a manager approves your request.
       </p>
       <p>
-        <Link to="/join">I have a join code</Link>
+        <Link className="btn btn-primary" to="/join">I have a join code</Link>
       </p>
     </div>
   );

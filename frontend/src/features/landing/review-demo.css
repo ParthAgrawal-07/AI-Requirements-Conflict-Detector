@@ -80,7 +80,7 @@
   padding: 4px 8px;
   border-radius: 5px;
 }
-.demo-pair article:last-child h3 span { color: #2854b3; background: #e8f0ff; }
+.demo-pair article:last-child h3 span { color: #8a510e; background: #fff3dc; }
 .demo-pair p { margin-top: 15px; line-height: 1.6; font-size: 16px; }
 .demo-pair mark {
   color: inherit;
