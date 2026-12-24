@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "../../components/Button";
+import { EmptyState } from "../../components/EmptyState";
 import { Icon, type IconName } from "../../components/Icon";
+import { Loading } from "../../components/Loading";
 import {
   GROUPS,
   useMarkRead,
@@ -76,7 +78,7 @@ export function Inbox() {
       </header>
 
       {waiting > 0 && (
-        <div className="banner banner-review" role="status">
+        <div className="banner banner-you" role="status">
           <p>
             <strong>
               {waiting} review{waiting === 1 ? " is" : "s are"} waiting for you.
@@ -117,23 +119,20 @@ export function Inbox() {
               All
             </button>
           </div>
-          {list.isLoading && <p className="page-state">Loading…</p>}
+          {list.isLoading && <Loading lines={6} />}
           {!list.isLoading && rows.length === 0 && (
-            <div className="placeholder">
-              <p className="placeholder-title">You are up to date</p>
-              <p className="muted">
-                {unread ? (
-                  <>
-                    No unread notifications here.{" "}
-                    <button type="button" className="link-button" onClick={() => setUnread(false)}>
-                      Show earlier ones
-                    </button>
-                  </>
-                ) : (
-                  "Reviews, assignments, mentions and analysis results for you land here."
-                )}
-              </p>
-            </div>
+            <EmptyState icon="check" title="You are up to date">
+              {unread ? (
+                <>
+                  No unread notifications here.{" "}
+                  <button type="button" className="link-button" onClick={() => setUnread(false)}>
+                    Show earlier ones
+                  </button>
+                </>
+              ) : (
+                "Reviews, assignments, mentions and analysis results for you land here."
+              )}
+            </EmptyState>
           )}
           {rows.length > 0 && (
             <ul className="inbox-list">
@@ -169,7 +168,7 @@ function GroupButton({ icon, label, count, selected, onSelect }: GroupButtonProp
 function InboxRow({ row, onDone }: { row: Notification; onDone: () => void }) {
   const reason = row.read ? GROUPS.find((group) => group.id === row.group)?.label : REASON[row.group];
   return (
-    <li className={`inbox-row ${row.read ? "is-read" : "is-unread"}${row.group === "review" && !row.read ? " needs-me" : ""}`}>
+    <li className={`inbox-row ${row.read ? "is-read" : "is-unread"}`}>
       <span className="inbox-dot" aria-hidden="true" />
       <span className="inbox-icon" aria-hidden="true">
         <Icon name={GROUP_ICON[row.group]} />
@@ -180,8 +179,8 @@ function InboxRow({ row, onDone }: { row: Notification; onDone: () => void }) {
           {row.payload.title}
         </Link>
         <span className="inbox-meta">
-          <span className={`tag tag-${row.group}`}>{reason}</span>
-          {row.payload.key && <span className="mono">{row.payload.key}</span>}
+          <span className={row.group === "review" && !row.read ? "badge badge-you" : undefined}>{reason}</span>
+          {row.payload.key && <span>{row.payload.key}</span>}
           <time dateTime={row.updated_at}>{formatWhen(row.updated_at)}</time>
         </span>
       </div>

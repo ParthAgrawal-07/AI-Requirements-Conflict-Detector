@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Button } from "../../components/Button";
+import { EmptyState } from "../../components/EmptyState";
+import { Loading } from "../../components/Loading";
 import { useMessages, type Member, type Message } from "./api";
 import { dayLabel, startsNewDay } from "./dates";
 import { MessageItem } from "./MessageItem";
@@ -45,7 +47,7 @@ export function MessageList({ channelId, members, canPost, onOpenThread }: Messa
     pinned.current = true;
   }, [channelId]);
 
-  if (query.isLoading) return <p className="muted">Loading messages…</p>;
+  if (query.isLoading) return <div className="message-list"><Loading label="Loading messages…" lines={5} /></div>;
   if (query.isError) return <p role="alert">The messages could not be loaded.</p>;
 
   // A divider names the day wherever it changes (and above the first message loaded).
@@ -88,7 +90,7 @@ export function MessageList({ channelId, members, canPost, onOpenThread }: Messa
           </Button>
         </div>
       )}
-      {messages.length === 0 && <p className="empty-state">No messages yet. Say hello.</p>}
+      {messages.length === 0 && <EmptyState icon="comment" title="No messages yet. Say hello." />}
       {virtual ? (
         <div style={{ height: rows.getTotalSize(), position: "relative" }}>
           {rows.getVirtualItems().map((row) => (

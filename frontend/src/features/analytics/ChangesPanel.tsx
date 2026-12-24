@@ -63,7 +63,7 @@ export function ChangesPanel({ projectId, names, untilRevision, hoveredNode, onS
   const items = changes.data?.items ?? [];
   return (
     <section className="changes-panel" aria-label="Changes panel">
-      <h2 className="eyebrow">Changes</h2>
+      <h2 className="mini-title">Changes</h2>
       <div className="changes-filters" role="group" aria-label="Filter changes">
         <label>
           <span className="sr-only">Person</span>

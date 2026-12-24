@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent } from "react";
 import { ApiError } from "../../api/client";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
+import { Loading } from "../../components/Loading";
 import { useToast } from "../../components/Toast";
 import {
   EVENT_GROUPS,
@@ -21,9 +22,9 @@ import {
 } from "./alerts";
 
 const MESSAGE_STATES = {
-  delivered: { tone: "approved", label: "Delivered", icon: "✓" },
-  pending: { tone: "proposed", label: "On its way", icon: "…" },
-  failed: { tone: "conflict", label: "Not delivered" },
+  delivered: { tone: "approved", label: "Delivered", icon: "check" },
+  pending: { tone: "proposed", label: "On its way", icon: "clock" },
+  failed: { tone: "conflict", label: "Not delivered", icon: "warning" },
 } as const;
 
 function useProblem() {
@@ -44,7 +45,7 @@ export function AlertsTab({ projectId }: { projectId: string }) {
         people, IDs and counts. It never contains the text of a requirement, and protected requirements are not named.
       </p>
       {secret && <SecretNote {...secret} onDone={() => setSecret(null)} />}
-      {alerts.isPending && <p className="muted">Loading…</p>}
+      {alerts.isPending && <Loading />}
       {alerts.isError && <p role="alert">The alerts could not be loaded. Try again in a moment.</p>}
       {alerts.data?.length === 0 && !adding && <p className="muted">No app gets alerts yet.</p>}
       {alerts.data && alerts.data.length > 0 && (
@@ -232,7 +233,7 @@ function AlertRow({
     <li className="alert-panel">
       <div className="alert-head">
         <h2>{alert.name}</h2>
-        <Badge tone={alert.active ? "approved" : "neutral"} icon={alert.active ? "✓" : undefined}>
+        <Badge tone={alert.active ? "approved" : "neutral"} icon={alert.active ? "check" : null}>
           {alert.active ? "On" : "Off"}
         </Badge>
         <span className="muted small">
@@ -389,7 +390,7 @@ function Messages({ projectId, alert }: { projectId: string; alert: Alert }) {
   const messages = useAlertMessages(alert.id);
   const resend = useResend(projectId, alert.id);
   const problem = useProblem();
-  if (messages.isPending) return <p className="muted">Loading…</p>;
+  if (messages.isPending) return <Loading />;
   if (messages.isError) return <p role="alert">The messages could not be loaded.</p>;
   if (messages.data.length === 0) return <p className="muted">Nothing has been sent yet.</p>;
   return (
@@ -424,7 +425,7 @@ function Messages({ projectId, alert }: { projectId: string; alert: Alert }) {
 function MessageState({ message }: { message: AlertMessage }) {
   const state = MESSAGE_STATES[message.status];
   return (
-    <Badge tone={state.tone} icon={"icon" in state ? state.icon : undefined}>
+    <Badge tone={state.tone} icon={state.icon}>
       {message.status === "pending" && message.attempts > 0 ? "Trying again" : state.label}
     </Badge>
   );
@@ -432,7 +433,7 @@ function MessageState({ message }: { message: AlertMessage }) {
 
 function whenOf(message: AlertMessage): string {
   if (message.status === "pending" && message.attempts > 0 && message.next_attempt_at) {
-    return `Next try ${new Date(message.next_attempt_at).toLocaleString()}`;
+    return `Next try ${new Date(message.next_attempt_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   }
-  return new Date(message.finished_at ?? message.created_at).toLocaleString();
+  return new Date(message.finished_at ?? message.created_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 }

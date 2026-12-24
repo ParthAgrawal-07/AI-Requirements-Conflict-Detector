@@ -3,6 +3,7 @@ import { ApiError } from "../../api/client";
 import { useAuth } from "../../app/auth";
 import { Button } from "../../components/Button";
 import { Drawer } from "../../components/Drawer";
+import { Loading } from "../../components/Loading";
 import { useToast } from "../../components/Toast";
 import { useDecideOwnership, useOwnershipRequests, useRequestOwnership } from "./api";
 import { OwnerChip } from "./OwnerChip";
@@ -88,7 +89,7 @@ export function OwnershipRequestDialog({
       )}
       {mine && <p className="muted">Your request is waiting for the owner or a manager.</p>}
 
-      {requests.isPending && <p className="muted">Loading ownership requests…</p>}
+      {requests.isPending && <Loading label="Loading ownership requests…" lines={2} />}
       {requests.isError && (
         <div role="alert">
           <p>The ownership requests could not be loaded.</p>

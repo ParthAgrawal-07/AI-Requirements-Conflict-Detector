@@ -6,8 +6,10 @@ import type { BadgeTone } from "../../components/Badge";
 import { useParams, useSearchParams } from "react-router-dom";
 import { usePermissions } from "../../app/usePermissions";
 import { Button } from "../../components/Button";
+import { EmptyState } from "../../components/EmptyState";
 import { Icon } from "../../components/Icon";
 import { Drawer } from "../../components/Drawer";
+import { Loading } from "../../components/Loading";
 import { useMembers } from "../channels/api";
 import { hasScope, scopeFromParams, type DrillScope } from "../dashboard/drilldown";
 import { ScopeNote } from "../dashboard/ScopeNote";
@@ -46,11 +48,9 @@ const ORIGIN_LABEL: Record<RequirementRead["origin"], string> = {
 
 export function StateBadge({ requirement }: { requirement: RequirementRead }) {
   const label = requirement.state.replace("_", " ");
-  const version = requirement.state === "Approved" ? ` v${requirement.current_version}` : "";
   return (
     <Badge tone={STATE_TONE[requirement.state]}>
       {label}
-      {version}
     </Badge>
   );
 }
@@ -257,7 +257,7 @@ function RequirementList({ projectId, extractionFailed }: { projectId: string; e
             <Button size="sm" variant="ghost" onClick={resetFilters}>Clear filters</Button>
           )}
           <Button onClick={() => setOptions(true)}>
-            <Icon name="panel" />
+            <Icon name="filter" />
             View options
           </Button>
         </div>
@@ -274,7 +274,7 @@ function RequirementList({ projectId, extractionFailed }: { projectId: string; e
           onDone={(left) => setPicked(new Set(left))}
         />
       )}
-      <div className="card table-wrap" aria-busy={isFetching}>
+      <div className="table-wrap" aria-busy={isFetching}>
         {isError ? (
           <div className="empty-state error-state" role="alert">
             <strong>Could not load requirements:</strong>{" "}
@@ -282,9 +282,9 @@ function RequirementList({ projectId, extractionFailed }: { projectId: string; e
             <Button size="sm" onClick={() => void refetch()}>Try again</Button>
           </div>
         ) : isLoading ? (
-          <p className="empty-state">Loading requirements…</p>
+          <Loading label="Loading requirements…" lines={8} />
         ) : total === 0 ? (
-          <EmptyState filtered={filtered} failed={extractionFailed && !filtered} />
+          <NoRows filtered={filtered} failed={extractionFailed && !filtered} />
         ) : (
           <table className="table">
             <thead>
@@ -323,8 +323,8 @@ function RequirementList({ projectId, extractionFailed }: { projectId: string; e
                     )}
                     {item.source_req_id ?? <span className="muted">—</span>}
                     {item.is_protected && (
-                      <span className="protected-flag" title="Protected" aria-label="Protected">
-                        ⚑
+                      <span className="protected-flag" role="img" title="Protected" aria-label="Protected">
+                        <Icon name="flag" size={13} />
                       </span>
                     )}
                   </td>
@@ -332,33 +332,34 @@ function RequirementList({ projectId, extractionFailed }: { projectId: string; e
                     {statement(item)}
                     {item.needs_review && (
                       <div className="cell-note">
-                        <Badge tone="info" icon="?" title={item.review_reasons.join(" ")}>
+                        <Badge tone="info" icon="question" title={item.review_reasons.join(" ")}>
                           Check extraction
                         </Badge>
                       </div>
                     )}
                   </td>
                   {shown("state") && <td className="col-actions">
-                    <StateBadge requirement={item} />{" "}
-                    <Button
-                      size="sm"
-                      variant="ghost"
+                    <StateBadge requirement={item} />
+                    <button
+                      type="button"
+                      className="cell-button"
+                      title="Version history"
                       aria-label={`History of ${item.source_req_id ?? "this requirement"}`}
                       onClick={() => setHistory(item)}
                     >
-                      v{item.current_version} · History
-                    </Button>
+                      v{item.current_version}
+                    </button>
                   </td>}
                   {shown("owner") && <td className="col-actions">
-                    <OwnerChip ownerName={item.owner_name} group={null} />{" "}
-                    <Button
-                      size="sm"
-                      variant="ghost"
+                    <button
+                      type="button"
+                      className="cell-button"
+                      title="Ownership"
                       aria-label={`Ownership of ${item.source_req_id ?? "this requirement"}`}
                       onClick={() => setOwnership(item)}
                     >
-                      Ownership…
-                    </Button>
+                      <OwnerChip ownerName={item.owner_name} group={null} />
+                    </button>
                   </td>}
                   {shown("origin") && <td className="origin-value"><span className="mobile-label" aria-hidden="true">Origin </span>{ORIGIN_LABEL[item.origin]}</td>}
                   {shown("group") && <td>
@@ -423,7 +424,7 @@ function RequirementList({ projectId, extractionFailed }: { projectId: string; e
   );
 }
 
-function EmptyState({ filtered, failed }: { filtered: boolean; failed: boolean }) {
+function NoRows({ filtered, failed }: { filtered: boolean; failed: boolean }) {
   if (failed) {
     return (
       <p className="empty-state" role="status">
@@ -433,11 +434,11 @@ function EmptyState({ filtered, failed }: { filtered: boolean; failed: boolean }
     );
   }
   if (filtered) {
-    return <p className="empty-state">No requirements match these filters.</p>;
+    return <EmptyState icon="search" title="No requirements match these filters" />;
   }
   return (
-    <p className="empty-state">
-      No requirements yet. Upload an SRS to extract them, or wait for a running upload to finish.
-    </p>
+    <EmptyState icon="list" title="No requirements yet">
+      Upload an SRS to extract them, or wait for a running upload to finish.
+    </EmptyState>
   );
 }

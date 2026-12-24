@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../app/auth";
 import { usePermissions } from "../../app/usePermissions";
+import { Avatar } from "../../components/Avatar";
+import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { Drawer } from "../../components/Drawer";
 import { useToast } from "../../components/Toast";
@@ -64,9 +66,14 @@ export function MembersTab({ workspaceId }: { workspaceId: string }) {
               return (
                 <tr key={member.user.id}>
                   <td>
-                    {member.user.full_name}
-                    {self && <span className="muted"> (you)</span>}
-                    <div className="muted small">{member.user.email}</div>
+                    <div className="person">
+                      <Avatar name={member.user.full_name} />
+                      <div>
+                        {member.user.full_name}
+                        {self && <span className="muted"> (you)</span>}
+                        <div className="muted small">{member.user.email}</div>
+                      </div>
+                    </div>
                   </td>
                   <td>
                     {manage ? (
@@ -98,13 +105,13 @@ export function MembersTab({ workspaceId }: { workspaceId: string }) {
                   </td>
                   <td>
                     <span className="joined-label" aria-hidden="true">Joined </span>
-                    {new Date(member.joined_at).toLocaleDateString()}
+                    {new Date(member.joined_at).toLocaleDateString([], { dateStyle: "medium" })}
                   </td>
                   <td className="row-actions">
                     {manage && !self && (
                       <Button size="sm" variant="ghost" onClick={() => setPermissionsOf(member)}>
                         Permissions
-                        {member.permission_overrides ? <span className="tag tag-custom">Custom · {member.permission_overrides}</span> : null}
+                        {member.permission_overrides ? <Badge tone="info" icon={null}>Custom · {member.permission_overrides}</Badge> : null}
                       </Button>
                     )}
                     {manage && (
@@ -156,7 +163,7 @@ export function MembersTab({ workspaceId }: { workspaceId: string }) {
           <ul>
             {orphans.data?.map((item) => (
               <li key={item.id}>
-                <span className="mono">{item.label ?? "Unnumbered requirement"}</span> — owned by{" "}
+                <span className="row-key">{item.label ?? "Unnumbered requirement"}</span> — owned by{" "}
                 {item.former_owner_name} <span className="muted">(former member)</span>
               </li>
             ))}

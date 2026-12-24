@@ -3,6 +3,7 @@ import { ApiError } from "../../api/client";
 import { usePermissions } from "../../app/usePermissions";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
+import { Icon } from "../../components/Icon";
 import { useToast } from "../../components/Toast";
 import {
   useCreateRole,
@@ -32,25 +33,26 @@ export function RolesTab({ workspaceId }: { workspaceId: string }) {
     <div>
       {manage && (
         <div className="page-header">
-          <p className="muted" style={{ margin: 0 }}>
+          <p className="page-sub">
             Default roles cannot be changed. A custom role holds only permissions you hold yourself.
           </p>
           <Button variant="primary" onClick={() => setEditing("new")}>
-            + Custom role
+            <Icon name="plus" />
+            Custom role
           </Button>
         </div>
       )}
       <ul className="role-list">
         {roles.data?.map((role) => (
-          <li key={role.id} className="card role-card">
-            <strong>{role.name}</strong>{" "}
-            {role.is_default ? <Badge>default</Badge> : <Badge tone="info">custom</Badge>}{" "}
-            {!role.grantable_by_join_code && <Badge tone="neutral">not by join code</Badge>}
+          <li key={role.id} className="role-card">
+            <h2>{role.name}</h2>
+            {role.is_default ? <span className="muted small">default</span> : <Badge tone="info">custom</Badge>}{" "}
+            {!role.grantable_by_join_code && <span className="muted small">not by join code</span>}
             {role.description && <p className="muted">{role.description}</p>}
             <p className="role-sentence">{describeRole(role.permissions)}</p>
             <details>
               <summary>{role.permissions.length} permissions</summary>
-              <p className="mono small">{role.permissions.join(" · ")}</p>
+              <p className="muted small">{role.permissions.join(" · ")}</p>
             </details>
             {manage && !role.is_default && (
               <div className="role-actions">

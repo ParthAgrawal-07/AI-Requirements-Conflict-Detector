@@ -78,9 +78,9 @@ function Steps({ projectId, contextConfirmed, hasDocuments, canInvite, onUpload,
   const next = steps.findIndex((step) => !step.done);
 
   return (
-    <section className="first-steps" aria-labelledby="first-steps-title">
-      <header>
-        <h2 id="first-steps-title" className="section-title">First steps</h2>
+    <section className="sheet first-steps" aria-labelledby="first-steps-title">
+      <header className="sheet-head">
+        <h2 id="first-steps-title" className="sheet-title">First steps</h2>
         <span className="muted small">
           {steps.filter((step) => step.done).length} of {steps.length} done
         </span>

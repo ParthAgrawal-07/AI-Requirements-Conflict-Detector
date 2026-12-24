@@ -25,9 +25,9 @@ export function WorkspaceCreate() {
   };
 
   return (
-    <div className="page" style={{ maxWidth: 560 }}>
+    <div className="page page-narrow">
       <h1>Create a workspace</h1>
-      <p className="muted">
+      <p className="page-sub">
         A workspace holds your team and its projects. You become its Owner; next you create the
         first project.
       </p>

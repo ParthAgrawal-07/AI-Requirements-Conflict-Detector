@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { apiFetch } from "../../api/client";
 import type { UUID } from "../../api/types";
+import { Loading } from "../../components/Loading";
 
 export type TimelineKind =
   | "post"
@@ -110,7 +111,7 @@ export function Timeline({ requirementId }: { requirementId: string }) {
           </select>
         </label>
       </div>
-      {timeline.isLoading && <p className="muted small">Loading…</p>}
+      {timeline.isLoading && <Loading />}
       {timeline.isError && <p role="alert">The timeline could not be loaded.</p>}
       {timeline.data && timeline.data.entries.length === 0 && <p className="muted small">Nothing yet.</p>}
       <ol className="timeline-list">
@@ -118,17 +119,13 @@ export function Timeline({ requirementId }: { requirementId: string }) {
           const target = href(entry);
           return (
             <li key={`${entry.at}-${index}`} className={`timeline-${entry.kind}`}>
-              <time className="muted small" dateTime={entry.at}>
-                {when(entry.at)}
-              </time>{" "}
-              <span className="badge badge-neutral">
-                <span className="badge-icon" aria-hidden="true">
-                  •
-                </span>
-                {KIND_TEXT[entry.kind]}
-              </span>{" "}
               {target ? <Link to={target}>{entry.title}</Link> : entry.title}
-              {entry.actor_name && <span className="muted small"> · {entry.actor_name}</span>}
+              <div className="muted small">
+                {KIND_TEXT[entry.kind]}
+                {" · "}
+                <time dateTime={entry.at}>{when(entry.at)}</time>
+                {entry.actor_name && <> · {entry.actor_name}</>}
+              </div>
               {entry.detail && <div className="muted small">{entry.detail}</div>}
             </li>
           );

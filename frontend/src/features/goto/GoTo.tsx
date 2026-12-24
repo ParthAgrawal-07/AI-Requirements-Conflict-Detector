@@ -2,24 +2,24 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { Drawer } from "../../components/Drawer";
-import { Icon } from "../../components/Icon";
+import { Icon, type IconName } from "../../components/Icon";
 import { SearchPicker, type SearchOption } from "../../components/SearchPicker";
 import { useRequirementSearch } from "../requirements/RequirementPicker";
 
-const PROJECT_PAGES: [path: string, name: string][] = [
-  ["", "Home"],
-  ["/map", "Map"],
-  ["/requirements", "Requirements"],
-  ["/requirements/new", "New requirement"],
-  ["/findings", "Findings"],
-  ["/review", "Review Center"],
-  ["/issues", "Issues"],
-  ["/changes", "Change requests"],
-  ["/baselines", "Baselines"],
-  ["/baselines/srs", "Updated SRS"],
-  ["/traceability", "Traceability"],
-  ["/insights", "Insights"],
-  ["/settings", "Project settings"],
+const PROJECT_PAGES: [path: string, name: string, icon: IconName][] = [
+  ["", "Home", "home"],
+  ["/map", "Map", "map"],
+  ["/requirements", "Requirements", "list"],
+  ["/requirements/new", "New requirement", "plus"],
+  ["/findings", "Findings", "findings"],
+  ["/review", "Review Center", "review"],
+  ["/issues", "Issues", "issues"],
+  ["/changes", "Change requests", "changes"],
+  ["/baselines", "Baselines", "baselines"],
+  ["/baselines/srs", "Updated SRS", "file"],
+  ["/traceability", "Traceability", "trace"],
+  ["/insights", "Insights", "insights"],
+  ["/settings", "Project settings", "settings"],
 ];
 const SEARCH_FROM = 2; // letters: one letter matches nearly every requirement
 
@@ -55,7 +55,7 @@ export function GoTo({ workspaceId, projectId }: { workspaceId?: string; project
       </button>
       {open &&
         createPortal( // outside the top bar, which is a landmark of its own
-          <Drawer open onClose={() => setOpen(false)} title="Go to">
+          <Drawer open onClose={() => setOpen(false)} title="Go to" placement="center">
             <Finder workspaceId={workspaceId} projectId={projectId} onDone={() => setOpen(false)} />
           </Drawer>,
           document.body,
@@ -80,13 +80,16 @@ function Finder({ workspaceId, projectId = "", onDone }: { workspaceId?: string;
   }, []);
 
   const pages: SearchOption[] = [
-    ...(projectId ? PROJECT_PAGES.map(([path, name]) => ({ id: base + path, label: name })) : []),
+    ...(projectId ? PROJECT_PAGES.map(([path, label, icon]) => ({ id: base + path, label, icon })) : []),
     ...(workspaceId
-      ? [{ id: `/w/${workspaceId}`, label: "Projects" }, { id: `/w/${workspaceId}/members`, label: "Members and roles" }]
+      ? [
+          { id: `/w/${workspaceId}`, label: "Projects", icon: "projects" as const },
+          { id: `/w/${workspaceId}/members`, label: "Members and roles", icon: "members" as const },
+        ]
       : []),
-    { id: "/inbox", label: "Inbox" },
-    { id: "/account", label: "Your account" },
-    { id: "/help", label: "Help" },
+    { id: "/inbox", label: "Inbox", icon: "inbox" as const },
+    { id: "/account", label: "Your account", icon: "user" as const },
+    { id: "/help", label: "Help", icon: "help" as const },
   ].filter((page) => page.label.toLowerCase().includes(typed));
   // Not while the list still answers earlier words: Enter would open the wrong requirement.
   const requirements = searching && found.settled

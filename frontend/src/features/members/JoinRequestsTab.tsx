@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ApiError } from "../../api/client";
+import { Avatar } from "../../components/Avatar";
 import { Button } from "../../components/Button";
 import { useToast } from "../../components/Toast";
 import { useDecideJoinRequest, useJoinRequests, type RoleRead } from "./api";
@@ -38,38 +39,25 @@ export function JoinRequestsTab({
 
   const waiting = requests.data ?? [];
   return (
-    <section className="card" aria-labelledby="requests-title">
-      <h2 id="requests-title" style={{ margin: 0, padding: "16px 20px", fontSize: 18 }}>
+    <section className="sheet" aria-labelledby="requests-title">
+      <h2 id="requests-title" className="sheet-title">
         Join requests{" "}
         {waiting.length > 0 && (
-          <span className="mono" style={{ color: "var(--conflict)", fontSize: 14 }}>
-            {waiting.length} waiting
-          </span>
+          <span className="count">{waiting.length} waiting</span>
         )}
       </h2>
       {waiting.length === 0 ? (
-        <p className="empty-state" style={{ paddingTop: 0 }}>
-          Nobody is waiting.
-        </p>
+        <p className="sheet-body muted">Nobody is waiting.</p>
       ) : (
-        <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+        <ul className="request-list">
           {waiting.map((request) => (
-            <li
-              key={request.id}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 12,
-                padding: "12px 20px",
-                borderTop: "1px solid var(--line)",
-              }}
-            >
-              <div style={{ flex: 1 }}>
+            <li key={request.id}>
+              <Avatar name={request.user.full_name} />
+              <div className="request-who">
                 <strong>{request.user.full_name}</strong>{" "}
-                <span className="muted">{request.user.email}</span>
-                <div className="mono muted" style={{ fontSize: 13 }}>
-                  {ago(request.created_at)}
-                </div>
+                <span className="muted small">
+                  {request.user.email} · {ago(request.created_at)}
+                </span>
               </div>
               <label className="visually-hidden" htmlFor={`role-${request.id}`}>
                 Role for {request.user.full_name}

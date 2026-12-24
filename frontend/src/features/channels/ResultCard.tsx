@@ -4,6 +4,7 @@ import { usePermissions } from "../../app/usePermissions";
 import { Badge } from "../../components/Badge";
 import { AiScore } from "../findings/AiScore";
 import { CATEGORY_ICONS } from "../findings/api";
+import { SeverityBadge } from "../findings/SeverityBadge";
 import { RaiseConcernDialog } from "../issues/RaiseConcernDialog";
 import type { Message } from "./api";
 import { useAnalysisRun, type AnalysisRun, type RunFinding } from "./runs";
@@ -65,7 +66,7 @@ export function ResultCard({ message }: { message: Message }) {
 function RunStatusLine({ run }: { run: AnalysisRun }) {
   if (run.status === "waiting_budget") {
     return (
-      <Badge tone="info" icon="⏸">
+      <Badge tone="info" icon="pause">
         Waiting for budget
       </Badge>
     );
@@ -136,10 +137,10 @@ function FindingLine({ finding, subjectId }: { finding: RunFinding; subjectId: s
       : finding.category;
   return (
     <li className="result-finding">
-      <Badge tone="conflict" icon={CATEGORY_ICONS[finding.category]}>
+      <Badge tone={finding.category === "Conflicting" ? "conflict" : "proposed"} icon={CATEGORY_ICONS[finding.category]}>
         {relation}
       </Badge>{" "}
-      {finding.severity && <span className="mono small">{finding.severity}</span>}{" "}
+      {finding.severity && <SeverityBadge finding={finding} />}{" "}
       <AiScore finding={finding} />
       {finding.low_confidence && (
         <span className="low-confidence"> · low confidence — recommend manual review</span>

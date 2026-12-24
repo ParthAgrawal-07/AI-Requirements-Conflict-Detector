@@ -31,9 +31,9 @@ export function ProjectCreatePage() {
   };
 
   return (
-    <div className="page" style={{ maxWidth: 640 }}>
+    <div className="page page-narrow">
       <h1>New project</h1>
-      <p className="muted">
+      <p className="page-sub">
         Each project has its own requirements, baseline and settings. Next you give it its
         context — the analysis stays off until you do.
       </p>

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, apiFetch } from "../../api/client";
 import { Badge, type BadgeTone } from "../../components/Badge";
 import { Button } from "../../components/Button";
+import type { IconName } from "../../components/Icon";
 import { useToast } from "../../components/Toast";
 
 // API by Parth (ADR-39, ADR-40): GET /projects/{p}/system-status, GET /projects/{p}/jobs?status=failed,
@@ -30,12 +31,12 @@ const NAMES: Record<string, string> = {
   backups: "Backups",
 };
 
-const STATES: Record<ComponentState, { tone: BadgeTone; label: string; icon?: string }> = {
-  operational: { tone: "approved", label: "Working", icon: "✓" },
-  rate_limited: { tone: "proposed", label: "Rate limited", icon: "!" },
+const STATES: Record<ComponentState, { tone: BadgeTone; label: string; icon?: IconName }> = {
+  operational: { tone: "approved", label: "Working", icon: "check" },
+  rate_limited: { tone: "proposed", label: "Rate limited", icon: "clock" },
   unavailable: { tone: "conflict", label: "Not available" },
   not_configured: { tone: "neutral", label: "Not set up" },
-  unknown: { tone: "neutral", label: "Not known yet", icon: "?" },
+  unknown: { tone: "neutral", label: "Not known yet", icon: "question" },
 };
 
 const TASKS: Record<string, string> = {
@@ -46,7 +47,7 @@ const TASKS: Record<string, string> = {
 const REFRESH_MS = 30_000;
 
 function when(value: string | null): string {
-  return value ? new Date(value).toLocaleString() : "";
+  return value ? new Date(value).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "";
 }
 
 /** System status (NFR-08): which parts work right now, and the background jobs that gave up. */

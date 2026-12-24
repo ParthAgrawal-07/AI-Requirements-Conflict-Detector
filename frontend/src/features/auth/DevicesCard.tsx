@@ -56,7 +56,7 @@ export function DevicesCard() {
               {rows.map((row) => (
                 <tr key={row.id}>
                   <td>{row.device}</td>
-                  <td>{new Date(row.signed_in_at).toLocaleDateString()}</td>
+                  <td>{new Date(row.signed_in_at).toLocaleDateString([], { dateStyle: "medium" })}</td>
                   <td>{lastUsed(row)}</td>
                   <td className="row-actions">
                     {row.current ? (

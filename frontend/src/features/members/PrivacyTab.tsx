@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError, apiFetch } from "../../api/client";
 import type { Project } from "../../api/types";
 import { Button } from "../../components/Button";
+import { Loading } from "../../components/Loading";
 import { useToast } from "../../components/Toast";
 import { useProject } from "../projects/api";
 
@@ -16,7 +17,7 @@ const PROVIDERS = [
 /** AI and privacy (NFR-14): what may leave our servers, and how long uploaded files are kept. */
 export function PrivacyTab({ projectId }: { projectId: string }) {
   const project = useProject(projectId);
-  if (!project.data) return <p className="muted">Loading…</p>;
+  if (!project.data) return <Loading />;
   return <PrivacyForm key={projectId} project={project.data} />;
 }
 

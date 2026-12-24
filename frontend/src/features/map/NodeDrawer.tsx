@@ -6,9 +6,13 @@ import { usePermissions } from "../../app/usePermissions";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { Drawer } from "../../components/Drawer";
+import { Loading } from "../../components/Loading";
+import { Mark } from "../../components/Mark";
+import { SourceBadge } from "../../components/SourceBadge";
 import { useToast } from "../../components/Toast";
 import { DiscussionPanel } from "../discussion/DiscussionPanel";
-import { CATEGORY_ICONS, useFindings } from "../findings/api";
+import { useFindings } from "../findings/api";
+import { CategoryBadge } from "../findings/CategoryBadge";
 import { OwnerChip } from "../requirements/OwnerChip";
 import { OwnershipRequestDialog } from "../requirements/OwnershipRequestDialog";
 import { ProtectedBadge } from "../compliance/ProtectedBadge";
@@ -43,7 +47,7 @@ export function NodeDrawer({ projectId, requirementId, names, onClose, onExplore
   const data = requirement.data;
   return (
     <Drawer open={requirementId !== null} onClose={onClose} title={data?.source_req_id ?? "Requirement"}>
-      {requirement.isLoading && <p className="muted">Loading…</p>}
+      {requirement.isLoading && <Loading />}
       {requirement.isError && <p role="alert">This requirement could not be loaded.</p>}
       {requirementId && onExplore && (
         <p>
@@ -90,7 +94,7 @@ function Detail({ detail, projectId, names }: { detail: RequirementDetail; proje
 
   return (
     <>
-      <p>
+      <p className="status-row">
         <Badge tone={detail.state === "Approved" || detail.state === "Implemented" ? "approved" : "proposed"}>
           {detail.state.replace("_", " ")} · v{detail.current_version}
         </Badge>{" "}
@@ -104,13 +108,13 @@ function Detail({ detail, projectId, names }: { detail: RequirementDetail; proje
           isProtected={detail.is_protected}
       />
       <blockquote className="requirement-quote">{detail.body}</blockquote>
-      <p>
+      <p className="status-row">
         <OwnerChip ownerName={detail.owner_name} group={detail.stakeholder_group} />{" "}
         <Button size="sm" variant="ghost" onClick={() => setOwnership(true)}>
           Ownership…
         </Button>{" "}
         {can("rcr.open") && (
-          <Link className="btn btn-cta btn-sm" to={`/w/${workspaceId}/p/${projectId}/changes/new?requirement=${detail.requirement_id}`}>
+          <Link className="btn btn-sm" to={`/w/${workspaceId}/p/${projectId}/changes/new?requirement=${detail.requirement_id}`}>
             Propose change
           </Link>
         )}
@@ -126,10 +130,10 @@ function Detail({ detail, projectId, names }: { detail: RequirementDetail; proje
           <h3>Lifecycle</h3>
           {detail.allowed_transitions.includes("Approved") && (
             <ul className="readiness">
-              <li>{detail.readiness.analysis_current ? "✓" : "✗"} Analysis has finished on this text</li>
-              {detail.is_protected && <li>{detail.readiness.needs_signoff ? "✗" : "✓"} Compliance sign-off</li>}
+              <li><Mark state={detail.readiness.analysis_current ? "ok" : "no"} />Analysis has finished on this text</li>
+              {detail.is_protected && <li><Mark state={detail.readiness.needs_signoff ? "no" : "ok"} />Compliance sign-off</li>}
               <li>
-                {highOpen ? "⚠" : "✓"}{" "}
+                <Mark state={highOpen ? "warn" : "ok"} />
                 {highOpen
                   ? `${detail.readiness.open_high_findings.length} High-severity finding open`
                   : "No High-severity finding open"}
@@ -170,13 +174,14 @@ function Detail({ detail, projectId, names }: { detail: RequirementDetail; proje
           <p className="muted small">None open. Analysis can miss conflicts.</p>
         )}
         {(findings.data?.items ?? []).map((finding) => (
-          <article key={finding.id} className="finding-card">
-            <p>
-              <Badge tone="conflict" icon={CATEGORY_ICONS[finding.category]}>
-                {finding.category}
-              </Badge>{" "}
-              {finding.requirements.map((r) => r.label ?? "—").join(" ↔ ")} {finding.source === "AI" ? ` · AI score ${finding.confidence_percent}%` : ""}{" "}
-              <Badge tone="ai">AI</Badge>
+          <article key={finding.id} className="drawer-finding">
+            <p className="finding-header">
+              <CategoryBadge category={finding.category} />
+              <span>
+                {finding.requirements.map((r) => r.label ?? "—").join(" ↔ ")}
+                {finding.source === "AI" ? ` · AI score ${finding.confidence_percent}%` : ""}
+              </span>
+              <SourceBadge source={finding.source} />
             </p>
             <p className="finding-explanation">{finding.explanation}</p>
             {finding.clarification && (

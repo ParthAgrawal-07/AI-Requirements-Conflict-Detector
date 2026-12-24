@@ -35,7 +35,7 @@ export function KitPage() {
         <Badge tone="neutral">Deprecated</Badge>
         <Badge tone="ai">Suggested</Badge>
         <Badge tone="info">needs review</Badge>
-        <Badge tone="neutral" icon="⚑">
+        <Badge tone="neutral" icon="flag">
           protected
         </Badge>
       </div>

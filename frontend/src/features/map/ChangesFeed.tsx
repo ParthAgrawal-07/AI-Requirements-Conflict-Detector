@@ -14,8 +14,9 @@ function time(iso: string): string {
 export function ChangesFeed({ items, onSelect }: ChangesFeedProps) {
   return (
     <section className="changes-feed" aria-label="Changes">
-      <h2 className="eyebrow">
-        <span aria-hidden="true">◉ </span>Live
+      <h2 className="mini-title">
+        <span className="live-dot" aria-hidden="true" />
+        Live
       </h2>
       <p className="sr-only" aria-live="polite">
         {items[0]?.sentence ?? ""}
