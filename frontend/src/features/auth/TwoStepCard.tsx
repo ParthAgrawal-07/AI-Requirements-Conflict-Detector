@@ -35,6 +35,7 @@ export function TwoStepCard() {
   const notify = useToast();
   const overview = () => {
     void queryClient.invalidateQueries({ queryKey: KEY });
+    void queryClient.invalidateQueries({ queryKey: ["devices"] }); // switching it on signs the others out
     setStep({ name: "overview" });
   };
   const showCodes = ({ recovery_codes }: { recovery_codes: string[] }) =>
@@ -52,7 +53,7 @@ export function TwoStepCard() {
     body = (
       <ProofForm key="scan" ask={["code"]} submit="Turn on" onCancel={overview}
         send={(proof) => post<{ recovery_codes: string[] }>("confirm", proof)} onDone={showCodes}>
-        <p>Scan this with an authenticator app, such as Google Authenticator, Microsoft Authenticator or 1Password.</p>
+        <p>Scan this with an authenticator app, such as Google Authenticator, Microsoft Authenticator or 1Password. Turning it on signs out your other devices.</p>
         <div className="qr-code">
           <Suspense fallback={null}>
             <QRCodeSVG value={step.setup.uri} size={176} marginSize={4} title="QR code for your authenticator app" />

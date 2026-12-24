@@ -45,6 +45,7 @@ from app.models import Membership, User
 from app.realtime import bus
 from app.realtime.events import CHANNEL_MEMBER_REMOVED, MEMBERSHIP_REVOKED, Event
 from app.services import channels as channel_service
+from app.services import devices
 from app.services.access import build_access_context, resolve_scope
 from app.services.users import get_user
 
@@ -199,7 +200,17 @@ def _load_active_user(db: Session, subject: uuid.UUID) -> tuple[User, list[uuid.
         return user, workspaces
 
 
-async def _authenticate(websocket: WebSocket, db: Session) -> tuple[User, list[uuid.UUID]] | None:
+def _signed_out(db: Session, session_id: uuid.UUID | None) -> bool:
+    """Whether the sign-in behind the socket was ended, here or from another device (ADR-56)."""
+    if session_id is None:
+        return False
+    with _released(db):
+        return devices.has_ended(db, session_id)
+
+
+async def _authenticate(
+    websocket: WebSocket, db: Session
+) -> tuple[User, list[uuid.UUID], uuid.UUID | None] | None:
     try:
         frame = await asyncio.wait_for(websocket.receive_json(), AUTH_TIMEOUT_SECONDS)
     except (TimeoutError, ValueError, WebSocketDisconnect):
@@ -210,7 +221,10 @@ async def _authenticate(websocket: WebSocket, db: Session) -> tuple[User, list[u
         payload = decode_access_token(str(frame.get("token", "")))
     except TokenError:
         return None
-    return await run_in_threadpool(_load_active_user, db, payload.subject)
+    if await run_in_threadpool(_signed_out, db, payload.session_id):
+        return None
+    loaded = await run_in_threadpool(_load_active_user, db, payload.subject)
+    return (*loaded, payload.session_id) if loaded else None
 
 
 def _check_subscription(
@@ -252,7 +266,7 @@ async def websocket_endpoint(websocket: WebSocket, db: Annotated[Session, Depend
     if signed_in is None:
         await websocket.close(code=CLOSE_UNAUTHENTICATED)
         return
-    user, member_of = signed_in
+    user, member_of, session_id = signed_in
     await websocket.send_json({"type": "ready", "user_id": str(user.id)})
 
     state = _Session(user, member_of)
@@ -273,6 +287,10 @@ async def websocket_endpoint(websocket: WebSocket, db: Annotated[Session, Depend
             if not isinstance(frame, dict):
                 continue
             if frame.get("type") == "ping":
+                # The client pings every 25 seconds: that is how long a signed-out one can listen.
+                if await run_in_threadpool(_signed_out, db, session_id):
+                    await websocket.close(code=CLOSE_UNAUTHENTICATED)
+                    break
                 await websocket.send_json({"type": "pong"})
             elif frame.get("type") == "subscribe":
                 await _subscribe(websocket, db, fanout, state, frame)

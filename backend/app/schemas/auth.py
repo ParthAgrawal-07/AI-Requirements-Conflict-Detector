@@ -89,6 +89,16 @@ class RecoveryCodes(BaseModel):
     recovery_codes: list[str]  # shown once; the server keeps hashes
 
 
+class DeviceRead(BaseModel):
+    """One place the person is signed in (ADR-56)."""
+
+    id: uuid.UUID
+    device: str  # "Chrome on Windows"
+    signed_in_at: datetime
+    last_used_at: datetime  # at most an hour behind: it moves when the session is renewed
+    current: bool  # the device that asks
+
+
 class SignupRequest(BaseModel):
     """There is no open sign-up: a valid join code is part of the request (SX-02, US-19)."""
 
