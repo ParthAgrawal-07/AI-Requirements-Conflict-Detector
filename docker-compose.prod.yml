@@ -40,7 +40,8 @@ services:
   # The embedding model is in the image. This one-shot service fetches the optional NLI_MODEL (ADR-38,
   # ~370 MB) into the volume before the worker starts; a failure is a warning, never a stopped deploy.
   models:
-    build: ./backend
+    image: rcd-backend
+    pull_policy: never
     env_file: .env
     entrypoint: ["python", "-m", "app.embeddings.artifacts", "prefetch"]
     volumes:
