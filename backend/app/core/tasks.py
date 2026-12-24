@@ -101,6 +101,16 @@ def deliver_jobs_task() -> int:
         return jobs.deliver_due(db)
 
 
+@celery_app.task(name="documents.expire_files")
+def expire_files_task() -> int:
+    """Remove uploaded files past their project's retention period (ADR-42; daily, Celery beat)."""
+    from app.services.documents import expire_files
+    from app.services.storage import get_storage
+
+    with session_scope() as db:
+        return expire_files(db, get_storage())
+
+
 @celery_app.task(name="join_codes.expire")
 def expire_join_codes_task() -> list[int]:
     """Mark expired join codes and 14-day-old join requests (US-25; scheduled by Celery beat)."""

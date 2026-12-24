@@ -37,7 +37,9 @@ from typing import Any, Protocol, TypeVar, runtime_checkable
 
 from pydantic import BaseModel, ValidationError
 
+from app.classification.ai_policy import PROVIDERS, AIPolicy, PolicySource, load_policy
 from app.classification.budget import BudgetExceededError, BudgetGuard, UnlimitedBudget
+from app.classification.redaction import Redactor
 from app.core.config import Effort, get_settings
 
 logger = logging.getLogger(__name__)
@@ -86,6 +88,11 @@ class LLMRateLimitedError(LLMUnavailableError):
 
 class LLMRefusedError(LLMError):
     """The model declined the request (a safety block)."""
+
+
+class ExternalAIDisabledError(LLMRefusedError):
+    """The project does not allow this text to go to a provider (ADR-42). Nothing was sent, and
+    trying again changes nothing."""
 
 
 class LLMOutputError(LLMError):
@@ -354,6 +361,23 @@ def report_health(model: str, error: Exception | None) -> None:
         report(Component.AI, State.UNAVAILABLE, "The AI provider rejects the key or the request.")
 
 
+def _allowed(transport: LLMTransport, policy: AIPolicy) -> LLMTransport | None:
+    """The part of ``transport`` the project allows: all of it, one provider, or nothing."""
+    if not policy.external:
+        return None
+
+    def fine(candidate: LLMTransport | None) -> bool:
+        # A transport of ours is labelled "<provider>/<model>"; tests' fakes name no provider.
+        provider = model_label(candidate).split("/", 1)[0]
+        return candidate is not None and (provider not in PROVIDERS or provider in policy.providers)
+
+    if isinstance(transport, FallbackTransport):
+        if fine(transport.primary) and (transport.backup is None or fine(transport.backup)):
+            return transport
+        return next((part for part in (transport.primary, transport.backup) if fine(part)), None)
+    return transport if fine(transport) else None
+
+
 class LLMClient:
     def __init__(
         self,
@@ -361,18 +385,22 @@ class LLMClient:
         budget: BudgetGuard | None = None,
         usage: UsageSink | None = None,
         health: HealthSink | None = None,
+        policy: PolicySource | None = None,
     ) -> None:
         self._transport = transport
         self._budget = budget or UnlimitedBudget()
         self._usage = usage
         self._health = health
+        self._policy = policy
+        # Per thread, like FallbackTransport's label: a project's policy can pick the provider.
+        self._used = threading.local()
         self.calls = 0  # requests sent, for analysis-run accounting (llm_calls)
 
     @property
     def model(self) -> str:
         """``"<provider>/<model>"`` that answered this thread's last call (e.g.
         ``gemini/gemini-2.5-flash``, or ``groq/…`` after a fall-over)."""
-        return model_label(self._transport)
+        return model_label(getattr(self._used, "transport", self._transport))
 
     def complete_text(self, system: str, user: str, *, project_id: uuid.UUID | None = None) -> str:
         """A plain-text reply (the brief drafter validates its own JSON)."""
@@ -418,6 +446,14 @@ class LLMClient:
     def _call(
         self, system: str, user: str, *, project_id: uuid.UUID | None, json_output: bool
     ) -> str:
+        policy = self._policy(project_id) if self._policy is not None else None
+        transport = self._transport if policy is None else _allowed(self._transport, policy)
+        if transport is None:
+            raise ExternalAIDisabledError("External AI is switched off for this project")
+        self._used.transport = transport
+        redactor = Redactor(policy.terms) if policy is not None and policy.redact else None
+        if redactor is not None:
+            system, user = redactor.hide(system), redactor.hide(user)
         try:
             self._budget.reserve(project_id)
         except BudgetExceededError:
@@ -426,7 +462,7 @@ class LLMClient:
         self.calls += 1
         tokens_in = estimate(system + user) if self._usage is not None else 0
         try:
-            reply = _send(self._transport, system, user, json_output=json_output)
+            reply = _send(transport, system, user, json_output=json_output)
         except Exception as exc:
             self._note(project_id, "failed", tokens_in, 0)
             if self._health is not None:
@@ -436,7 +472,7 @@ class LLMClient:
             self._health(self.model, None)
         if self._usage is not None:
             self._note(project_id, "ok", tokens_in, estimate(reply))
-        return reply
+        return reply if redactor is None else redactor.restore(reply, in_json=json_output)
 
 
 def _parse(reply: str, output: type[T]) -> T:
@@ -495,4 +531,4 @@ def get_llm_client() -> LLMClient | None:
     from app.classification.budget import get_budget_guard
     from app.services.llm_usage import record
 
-    return LLMClient(transport, get_budget_guard(), record, report_health)
+    return LLMClient(transport, get_budget_guard(), record, report_health, load_policy)

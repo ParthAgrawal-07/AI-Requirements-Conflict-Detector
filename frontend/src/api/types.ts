@@ -91,6 +91,12 @@ export interface Project {
   llm_budget_monthly_calls: number;
   required_approvals: number;
   chat_detection_enabled: boolean;
+  /** ADR-42: what may be sent to an AI provider, and how long uploaded files are kept. */
+  ai_external_enabled: boolean;
+  ai_providers: string[] | null;
+  ai_redaction_enabled: boolean;
+  ai_redacted_terms: string[];
+  document_retention_days: number | null;
   created_at: string;
 }
 

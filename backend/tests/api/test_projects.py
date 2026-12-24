@@ -488,3 +488,56 @@ class TestUpdate:
             ).status_code
             == 422
         )
+
+
+class TestDataPolicy:
+    """ADR-42: what may go to an AI provider and how long files are kept."""
+
+    def _patch(self, client: TestClient, url: str, headers: dict[str, str], **body: object):
+        return client.patch(url, json=body, headers=headers)
+
+    def test_a_manager_sets_and_clears_it(
+        self, client: TestClient, project: Project, manager: User
+    ) -> None:
+        url = f"/api/v1/projects/{project.id}"
+        body = self._patch(
+            client,
+            url,
+            headers_for(manager),
+            ai_external_enabled=False,
+            ai_providers=["groq"],
+            ai_redaction_enabled=False,
+            ai_redacted_terms=["Falcon ", "Falcon", "ACME"],
+            document_retention_days=90,
+        ).json()
+        assert body["ai_external_enabled"] is False
+        assert body["ai_providers"] == ["groq"]
+        assert body["ai_redacted_terms"] == ["Falcon", "ACME"]
+        assert body["document_retention_days"] == 90
+        body = self._patch(
+            client, url, headers_for(manager), ai_providers=None, document_retention_days=None
+        ).json()
+        assert body["ai_providers"] is None
+        assert body["document_retention_days"] is None
+
+    @pytest.mark.parametrize(
+        "change",
+        [
+            {"ai_providers": ["openai"]},
+            {"ai_redacted_terms": ["x"]},
+            {"ai_redacted_terms": ["  a "]},
+            {"ai_external_enabled": None},
+            {"document_retention_days": 0},
+        ],
+    )
+    def test_refuses_what_makes_no_sense(
+        self,
+        client: TestClient,
+        project: Project,
+        manager: User,
+        change: dict[str, object],
+    ) -> None:
+        response = self._patch(
+            client, f"/api/v1/projects/{project.id}", headers_for(manager), **change
+        )
+        assert response.status_code == 422

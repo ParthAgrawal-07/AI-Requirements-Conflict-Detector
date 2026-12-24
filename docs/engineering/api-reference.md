@@ -33,7 +33,7 @@
 | `POST /workspaces/{w}/projects` | `project.manage` | Create a project (starts in `setup`) | US-24 |
 | `GET /workspaces/{w}/projects` | `view` | List projects (`include_archived`, `limit`, `offset`) | US-24 |
 | `GET /projects/{p}` | `view` | One project, incl. `status` and `analysis_enabled` | US-24 |
-| `PATCH /projects/{p}` | `project.manage` | Edit name, description, thresholds, budget, approvals, chat detection. **Not** the status | US-24 |
+| `PATCH /projects/{p}` | `project.manage` | Edit name, description, thresholds, budget, approvals, chat detection, AI and privacy (`ai_external_enabled`, `ai_providers`, `ai_redaction_enabled`, `ai_redacted_terms`, `document_retention_days`, ADR-42). **Not** the status | US-24 |
 | `POST /projects/{p}/documents` | `doc.upload` (proposals) / `baseline.manage` (baseline) | Upload an SRS, queue extraction | US-01 |
 | `GET /projects/{p}/documents` | `view` | List the project's documents | US-03 |
 | `GET /documents/{id}` | `view` | Document status and progress | US-03 |
@@ -303,6 +303,10 @@ QA Engineer and Stakeholder). `duplicate_of` is informational: a re-upload is st
 | 400 | `unsafe_file` | a `.docx` that expands to an unreasonable size (zip bomb) |
 | 403 | `forbidden` | the role lacks `doc.upload` (Viewer, Compliance Reviewer), or lacks `baseline.manage` for a baseline import |
 | 404 | `not_found` | the project does not exist or the caller is not a member of its workspace |
+| 400 | `malware_found` | the virus scanner refused the file (ADR-42; only when scanning is on) |
+| 413 | `storage_quota_exceeded` | the workspace has no room left (`WORKSPACE_STORAGE_QUOTA_MB`) |
+| 429 | `too_many_requests` | more than 30 uploads by one person, or 120 in one workspace, in ten minutes; see `Retry-After` |
+| 503 | `scanner_unavailable`, `storage_unavailable` | the scanner or the file storage does not answer; nothing was stored |
 | 413 | `payload_too_large` | larger than the limit — refused **before** the body is read when the client declares its size, and cut off mid-stream when it doesn't |
 | 422 | `validation_error` | no `file` part, or an unknown `import_mode` |
 
