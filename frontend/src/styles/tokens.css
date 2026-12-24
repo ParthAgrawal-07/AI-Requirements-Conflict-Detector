@@ -1,53 +1,61 @@
-/* Design tokens (Sprint 0 kit, redrawn on frontend-design-update).
-   Colour carries meaning, never decoration: the chrome is slate, and hue is kept for requirement
-   state, finding category and AI provenance. Violet is reserved for AI output so it never reads as
-   human-approved content (NFR-17). State is never colour alone: every badge pairs a glyph with its
-   word. Token names are kept from the first kit, so screens that use var(--…) inline still work. */
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("/brand/fonts/instrument-sans-latin-wght-normal.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
 
-@import url("https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&family=JetBrains+Mono:wght@400;500&display=swap");
+@font-face {
+  font-family: "Newsreader";
+  src: url("/brand/fonts/newsreader-latin-wght-italic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 200 800;
+  font-display: swap;
+}
 
 :root {
   color-scheme: light;
 
   --font-sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Newsreader", Georgia, serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
 
   /* Surfaces: the canvas holds the chrome, the sheet holds the work. */
-  --paper: #ecf0f3;
+  --paper: #f6f8fd;
   --paper-raised: #ffffff;
-  --paper-sunken: #f4f6f8;
+  --paper-sunken: #f1f5fc;
   --grid-line: rgba(23, 32, 43, 0.07);
-  --ink: #17202b;
-  --ink-soft: #4f5c6b;
-  --ink-faint: #5f6b78; /* Secondary text meets WCAG AA on every surface (NFR-29). */
-  --line: #dde3e9;
-  --line-strong: #c3ccd5;
+  --ink: #0d1e3c;
+  --ink-soft: #485872;
+  --ink-faint: #586985; /* Secondary text meets WCAG AA on every surface (NFR-29). */
+  --line: #dde5f1;
+  --line-strong: #c6d2e5;
   --hover: rgba(23, 32, 43, 0.05);
   --on-ink: #ffffff;
 
   /* Interaction: links, focus, the one "create" action. */
-  --accent: #2b59c3;
-  --accent-soft: #e9effc;
+  --accent: #215bea;
+  --accent-soft: #e9f0ff;
   --on-accent: #ffffff;
 
   /* Meaning. */
-  --approved: #1d7a4e;
-  --approved-soft: #e6f4ec;
-  --proposed: #94610a;
-  --proposed-soft: #fbf3e2;
-  --conflict: #ae3219;
-  --conflict-soft: #fdece7;
-  --duplicate: #0d7680;
+  --approved: #116548;
+  --approved-soft: #e2f6ee;
+  --proposed: #8a510e;
+  --proposed-soft: #fff3dc;
+  --conflict: #ae3037;
+  --conflict-soft: #ffebed;
+  --duplicate: #106d78;
   --duplicate-soft: #e3f4f5;
   --ai: #6a4bc4;
   --ai-soft: #f1edfc;
   --danger: #c0301c;
 
   --radius-sm: 6px;
-  --radius: 8px;
-  --radius-lg: 12px;
-  --shadow-sm: 0 1px 2px rgba(23, 32, 43, 0.06);
-  --shadow: 0 1px 2px rgba(23, 32, 43, 0.05), 0 4px 12px rgba(23, 32, 43, 0.05);
+  --radius: 9px;
+  --radius-lg: 14px;
+  --shadow-sm: 0 2px 5px #10366808;
+  --shadow: 0 4px 18px #1036680e, 0 1px 3px #10366808;
   --shadow-overlay: 0 12px 40px rgba(23, 32, 43, 0.18), 0 2px 6px rgba(23, 32, 43, 0.08);
 
   --space-1: 4px;
@@ -63,26 +71,26 @@
   --dur-2: 200ms;
   --dur-3: 320ms;
 
-  --sidebar-width: 244px;
-  --topbar-height: 56px;
+  --sidebar-width: 234px;
+  --topbar-height: 68px;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --paper: #0f1419;
-    --paper-raised: #161c23;
-    --paper-sunken: #1c232c;
+    --paper: #0b1426;
+    --paper-raised: #111e34;
+    --paper-sunken: #192942;
     --grid-line: rgba(228, 233, 239, 0.06);
-    --ink: #e4e9ef;
-    --ink-soft: #a7b2be;
-    --ink-faint: #7f8b98;
-    --line: #262f39;
-    --line-strong: #364250;
+    --ink: #edf3ff;
+    --ink-soft: #becde5;
+    --ink-faint: #9bacca;
+    --line: #263955;
+    --line-strong: #405473;
     --hover: rgba(228, 233, 239, 0.06);
     --on-ink: #11161c;
 
-    --accent: #7ea3ff;
+    --accent: #94b5ff;
     --accent-soft: rgba(126, 163, 255, 0.14);
     --on-accent: #0d1420;
 
@@ -135,12 +143,11 @@ h3 {
   letter-spacing: -0.01em;
 }
 
-/* Headings run semi-condensed, like the numbered headings of a specification. */
+
 h1 {
-  font-size: 28px;
-  font-stretch: 87.5%;
+  font-size: clamp(27px, 2.5vw, 34px);
   font-weight: 650;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.035em;
 }
 
 h2 {
@@ -438,18 +445,19 @@ input[type="file"]::file-selector-button {
 
 .page {
   padding: var(--space-6) var(--space-6) var(--space-7);
-  max-width: 1200px;
+  max-width: 1420px;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
 }
 
 .page-header {
   display: flex;
   justify-content: space-between;
-  align-items: flex-end;
+  align-items: center;
   flex-wrap: wrap;
   gap: var(--space-4);
   margin-bottom: var(--space-5);
-  padding-bottom: var(--space-5);
-  border-bottom: 1px solid var(--line);
+  padding-bottom: 0;
 }
 
 .page-header h1 {

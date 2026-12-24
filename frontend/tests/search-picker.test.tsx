@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { fetchAllPages } from "../src/api/pages";
 import { Drawer } from "../src/components/Drawer";
 import { RequirementPicker } from "../src/features/requirements/RequirementPicker";
-import { pickMatch, renderWithProviders, screen, waitFor } from "./test-utils";
+import { mockApi, pickMatch, renderWithProviders, screen, waitFor } from "./test-utils";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -55,6 +55,20 @@ function Form({ onSubmit = () => undefined, onClose = () => undefined }: { onSub
 }
 
 describe("RequirementPicker", () => {
+  it("distinguishes repeated imports in search without repeating the printed ID", async () => {
+    const items = ["r31", "r32"].map((id) => ({
+      requirement_id: id, source_req_id: "REQ-014", body: "REQ-014: End the session.", owner_name: "Asha",
+    }));
+    mockApi({ "GET /api/v1/projects/p1/requirements": { items, total: 2 } });
+    const { user } = renderWithProviders(<Form />);
+    await user.click(screen.getByLabelText("Requirement"));
+    const matches = await screen.findAllByRole("option");
+    expect(matches[0]).toHaveTextContent("REQ-014 — End the session. · Asha · r31");
+    expect(matches[1]).toHaveTextContent("REQ-014 — End the session. · Asha · r32");
+    await user.click(matches[1]);
+    expect(screen.getByText("r32")).toBeInTheDocument();
+  });
+
   it("finds requirement 5,000 without loading the others", async () => {
     const asked = server();
     const { user } = renderWithProviders(<Form />);

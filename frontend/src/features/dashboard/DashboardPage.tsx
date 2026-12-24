@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useAuth } from "../../app/auth";
 import { useProjectRealtime } from "../../app/socket";
+import { Icon } from "../../components/Icon";
 import { Button } from "../../components/Button";
 import { BarChart, Donut, type Datum } from "../../components/Charts";
 import { useProjectDashboard, type Counts, type DashboardFilters } from "./api";
@@ -48,9 +49,10 @@ function Tile({ title, counts, label = (key) => key, href, donut = false }: Tile
 
 function Kpi({ value, label, to, tone = "" }: { value: number; label: string; to: string; tone?: string }) {
   return (
-    <Link to={to} className={`kpi ${tone}`}>
+    <Link to={to} className={`kpi ${value > 0 ? tone : ""}`}>
       <span className="kpi-value">{value}</span>
       <span className="kpi-label">{label}</span>
+      <Icon name="next" />
     </Link>
   );
 }
@@ -87,15 +89,15 @@ export function DashboardPage() {
     });
 
   return (
-    <div className="page">
+    <div className="page insights-page">
       <header className="page-header">
         <div>
           <h1>Insights</h1>
           <p className="muted" style={{ margin: 0 }}>
-            Counts of what analysis, rules and people found — analysis can miss issues.
+            Explore requirements, findings and decisions. Select a count to see the records behind it.
           </p>
         </div>
-        <Link to="ai-feedback">AI feedback →</Link>
+        <Link className="btn" to="ai-feedback">AI feedback <Icon name="next" /></Link>
       </header>
 
       <div className="filters" role="group" aria-label="Filter the dashboard">

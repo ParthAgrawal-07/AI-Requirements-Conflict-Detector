@@ -2,6 +2,16 @@
 // the kit adds no dependency; every icon is decorative and hidden from assistive technology.
 
 export type IconName =
+  | "panel"
+  | "menu"
+  | "help"
+  | "exit"
+  | "next"
+  | "hash"
+  | "lock"
+  | "review"
+  | "trace"
+  | "check"
   | "home"
   | "map"
   | "list"
@@ -25,6 +35,16 @@ export type IconName =
   | "eye";
 
 const PATHS: Record<IconName, string> = {
+  panel: "M3 2.5h10a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H3A1.5 1.5 0 0 1 1.5 12V4A1.5 1.5 0 0 1 3 2.5zM6 2.5v11",
+  menu: "M2 3.5h12M2 8h12M2 12.5h12",
+  help: "M14.5 8a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0zM6.3 6a1.8 1.8 0 1 1 2.6 1.6Q8 8.1 8 9m0 2.3v.1",
+  exit: "M7 2H3a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h4M6 8h8m-3-3 3 3-3 3",
+  next: "m6 3.5 4.5 4.5L6 12.5",
+  hash: "M6.5 2 4 14M12 2 9.5 14M2.5 6h12m-13 4h12",
+  lock: "M4 7h8a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM5 7V5a3 3 0 0 1 6 0v2M8 10v1",
+  review: "M14 8a6 6 0 1 1-12 0 6 6 0 1 1 12 0zM5.4 8l1.8 1.9L11 6",
+  trace: "M2 2h4v4H2zM10 10h4v4h-4zM4 6v4q0 2 2 2h4M6 4h4q2 0 2 2v4",
+  check: "m3 8 3.2 3.1L13 4.5",
   home: "M3 7.5 8 3.5l5 4V13H9.5V9.5h-3V13H3z",
   map: "M2.5 4.5 6 3l4 1.5 3.5-1.5v8.5L10 13 6 11.5 2.5 13zM6 3v8.5M10 4.5V13",
   list: "M6 4.5h7.5M6 8h7.5M6 11.5h7.5M2.5 4.5h1M2.5 8h1M2.5 11.5h1",

@@ -1,3 +1,5 @@
+import { Icon } from "../../components/Icon";
+
 export interface OwnerChipProps {
   ownerName: string | null;
   group: string | null;
@@ -7,7 +9,7 @@ export interface OwnerChipProps {
 export function OwnerChip({ ownerName, group }: OwnerChipProps) {
   return (
     <span className="owner-chip" title="Owner · stakeholder group">
-      <span aria-hidden="true">👤</span> {ownerName ?? "Unassigned"}
+      <Icon name="user" /> {ownerName ?? "Unassigned"}
       {group && <span className="muted"> · {group}</span>}
     </span>
   );

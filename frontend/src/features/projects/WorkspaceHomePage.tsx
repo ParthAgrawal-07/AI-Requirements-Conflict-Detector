@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
+import { Icon } from "../../components/Icon";
+import { Button } from "../../components/Button";
 import { Badge } from "../../components/Badge";
 import { useWorkspaceDashboard, type WorkspaceRow } from "../dashboard/api";
 import { useProjects, useWorkspaces } from "./api";
@@ -23,8 +25,8 @@ export function WorkspaceHomePage({ actions }: { actions?: ReactNode }) {
   const stats = new Map((dashboard.data?.projects ?? []).map((row) => [row.project_id, row]));
 
   return (
-    <div className="page">
-      <div className="page-header">
+    <div className="page workspace-home">
+      <div className="page-header welcome">
         <div>
           <h1>{workspace?.name ?? "Workspace"}</h1>
           <p className="page-sub">
@@ -34,23 +36,34 @@ export function WorkspaceHomePage({ actions }: { actions?: ReactNode }) {
         </div>
         {actions}
       </div>
+      <div className="project-list-header">
+        <h2 className="section-title">Projects</h2>
+        {projects.data && projects.data.items.length > FILTER_FROM && (
+          <label className="search">
+            <Icon name="search" />
+            <input
+              className="input"
+              type="search"
+              aria-label="Find a project"
+              placeholder="Find a project…"
+              value={find}
+              onChange={(event) => setFind(event.target.value)}
+            />
+          </label>
+        )}
+      </div>
+      {projects.isLoading && <p role="status" className="page-state">Loading projects…</p>}
+      {projects.isError && (
+        <div className="placeholder" role="alert">
+          <p className="placeholder-title">Could not load projects</p>
+          <Button onClick={() => void projects.refetch()}>Try again</Button>
+        </div>
+      )}
       {projects.data?.items.length === 0 && (
         <div className="placeholder">
           <p className="placeholder-title">No projects yet</p>
           <p className="muted">Projects you create or are added to appear here.</p>
         </div>
-      )}
-      {projects.data && projects.data.items.length > FILTER_FROM && (
-        <p className="search">
-          <input
-            className="input"
-            type="search"
-            aria-label="Find a project"
-            placeholder="Find a project…"
-            value={find}
-            onChange={(event) => setFind(event.target.value)}
-          />
-        </p>
       )}
       {projects.data && projects.data.items.length > 0 && matches.length === 0 && (
         <p className="muted">No project matches “{find.trim()}”.</p>
@@ -74,6 +87,7 @@ export function WorkspaceHomePage({ actions }: { actions?: ReactNode }) {
               ) : (
                 <Badge tone="approved">Active</Badge>
               )}
+              <Icon name="next" />
             </li>
           ))}
         </ul>

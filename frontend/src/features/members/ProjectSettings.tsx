@@ -182,7 +182,7 @@ export function ProjectSettings({ tab: initial = "thresholds" }: { tab?: "thresh
   ];
   const selected = tabs.some((item) => item.id === tab) ? tab : "decision-rules";
   return (
-    <div className="page">
+    <div className="page project-settings">
       <header className="page-header">
         <h1>Project settings</h1>
       </header>

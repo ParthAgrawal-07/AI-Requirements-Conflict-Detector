@@ -12,6 +12,7 @@ import { useMembers } from "../channels/api";
 import { hasScope, scopeFromParams, type DrillScope } from "../dashboard/drilldown";
 import { ScopeNote } from "../dashboard/ScopeNote";
 import { useRequirements, type RequirementFilters } from "./api";
+import { statement } from "./statement";
 import { OwnerChip } from "./OwnerChip";
 import { OwnershipRequestDialog } from "./OwnershipRequestDialog";
 import { VersionHistory } from "./VersionHistory";
@@ -240,7 +241,10 @@ function RequirementList({ projectId, extractionFailed }: { projectId: string; e
           {(filtered || search) && (
             <Button size="sm" variant="ghost" onClick={resetFilters}>Clear filters</Button>
           )}
-          <Button variant="ghost" onClick={() => setOptions(true)}>View options</Button>
+          <Button onClick={() => setOptions(true)}>
+            <Icon name="panel" />
+            View options
+          </Button>
         </div>
       </div>
 
@@ -278,7 +282,7 @@ function RequirementList({ projectId, extractionFailed }: { projectId: string; e
                     )}
                   </td>
                   <td>
-                    {item.body}
+                    {statement(item)}
                     {item.needs_review && (
                       <div className="cell-note">
                         <Badge tone="info" icon="?" title={item.review_reasons.join(" ")}>
@@ -309,7 +313,7 @@ function RequirementList({ projectId, extractionFailed }: { projectId: string; e
                       Ownership…
                     </Button>
                   </td>}
-                  {shown("origin") && <td><span className="mobile-label" aria-hidden="true">Origin </span>{ORIGIN_LABEL[item.origin]}</td>}
+                  {shown("origin") && <td className="origin-value"><span className="mobile-label" aria-hidden="true">Origin </span>{ORIGIN_LABEL[item.origin]}</td>}
                   {shown("group") && <td>
                     <span className="mobile-label" aria-hidden="true">Group </span>
                     {item.stakeholder_group ?? <span className="muted">—</span>}

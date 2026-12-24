@@ -30,7 +30,7 @@ export function RequirementsPage() {
           <p className="page-sub">{project.data?.name}</p>
         </div>
         {(can("doc.upload") || can("baseline.manage")) && (
-          <Button onClick={() => setUploading(true)}>
+          <Button variant="primary" onClick={() => setUploading(true)}>
             <Icon name="upload" />
             Upload SRS
           </Button>

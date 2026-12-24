@@ -45,7 +45,7 @@ export function MembersTab({ workspaceId }: { workspaceId: string }) {
 
   return (
     <div>
-      <div className="table-wrap">
+      <div className="table-wrap members-table">
         <table className="table">
           <caption className="sr-only">Workspace members</caption>
           <thead>
@@ -96,7 +96,10 @@ export function MembersTab({ workspaceId }: { workspaceId: string }) {
                       member.role.name
                     )}
                   </td>
-                  <td>{new Date(member.joined_at).toLocaleDateString()}</td>
+                  <td>
+                    <span className="joined-label" aria-hidden="true">Joined </span>
+                    {new Date(member.joined_at).toLocaleDateString()}
+                  </td>
                   <td className="row-actions">
                     {manage && !self && (
                       <Button size="sm" variant="ghost" onClick={() => setPermissionsOf(member)}>
