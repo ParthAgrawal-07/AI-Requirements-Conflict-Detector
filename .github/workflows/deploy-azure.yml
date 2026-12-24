@@ -1,6 +1,13 @@
 # Continuous deployment to the single Azure VM (docs/engineering/devops-guide.md, "Single-host
-# production"). A tested main revision is pulled onto the VM and rebuilt with docker-compose.prod.yml;
-# migrations run through the `migrate` service as usual. .env and all data stay on the VM.
+# production"). A tested main revision goes to staging (when there is one) and then to production
+# through deploy-host.yml, which returns to the previous release when the new one is not ready.
+# Migrations run through the `migrate` service as usual. .env and all data stay on the VM.
+#
+# To go back by hand: Actions > "Roll back (Azure VM)" > Run workflow.
+#
+# Repository variables (both off by default):
+#   DEPLOY_FROM_REGISTRY  true: build the images once here, push them to ghcr.io, pull them on the VM
+#   STAGING_ENABLED       true: deploy to the "staging" environment first
 #
 # Repository secrets:
 #   VM_HOST         public host name of the VM (also the site's address)
@@ -54,51 +61,62 @@ jobs:
     if: needs.release-scope.outputs.deploy == 'true'
     uses: ./.github/workflows/frontend-ci.yml
 
-  deploy:
+  # Build once: the images staging, production and a rollback all run. Switched on with the
+  # repository variable DEPLOY_FROM_REGISTRY=true; until then the host builds the revision itself.
+  images:
     needs: [backend, frontend, e2e]
-    concurrency:
-      group: deploy-azure
-      cancel-in-progress: false
+    if: vars.DEPLOY_FROM_REGISTRY == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      prefix: ${{ steps.names.outputs.prefix }}
     steps:
-      - name: Configure SSH
+      - uses: actions/checkout@v4
+      - id: names
+        # Registry names are lower case; repository names need not be.
+        run: echo "prefix=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - name: Sign in to the GitHub container registry
         env:
-          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
-          VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - name: Build and push, tagged with the commit
+        env:
+          PREFIX: ${{ steps.names.outputs.prefix }}
         run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
-          printf '%s\n' "$VM_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          source_label="org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          revision_label="org.opencontainers.image.revision=$GITHUB_SHA"
+          docker build --label "$source_label" --label "$revision_label" \
+            --tag "$PREFIX/backend:$GITHUB_SHA" ./backend
+          docker build --label "$source_label" --label "$revision_label" \
+            --target prod --tag "$PREFIX/frontend:$GITHUB_SHA" ./frontend
+          docker push "$PREFIX/backend:$GITHUB_SHA"
+          docker push "$PREFIX/frontend:$GITHUB_SHA"
 
-      - name: Pull and rebuild on the VM
-        env:
-          VM_HOST: ${{ secrets.VM_HOST }}
-          VM_USER: ${{ secrets.VM_USER }}
-          SHA: ${{ github.sha }}
-        run: |
-          ssh -o StrictHostKeyChecking=yes "$VM_USER@$VM_HOST" "SHA=$SHA bash -s" <<'REMOTE'
-          set -euo pipefail
-          cd ~/rcd
-          git fetch --quiet origin main
-          if [ "$(git rev-parse HEAD)" != "$SHA" ] && git merge-base --is-ancestor "$SHA" HEAD; then
-            echo "A newer commit is already on the VM"; exit 0
-          fi
-          git reset --hard "$SHA"
-          docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build --remove-orphans
-          docker image prune -f >/dev/null
-          REMOTE
+  # Switched on with the repository variable STAGING_ENABLED=true once a GitHub environment named
+  # "staging" holds the second host's VM_* secrets.
+  staging:
+    needs: [backend, frontend, e2e, images]
+    if: >-
+      !cancelled() && !failure() && vars.STAGING_ENABLED == 'true'
+      && needs.backend.result == 'success'
+    uses: ./.github/workflows/deploy-host.yml
+    with:
+      environment: staging
+      image-prefix: ${{ needs.images.outputs.prefix }}
+    secrets: inherit
 
-      - name: Wait until the site is ready
-        env:
-          VM_HOST: ${{ secrets.VM_HOST }}
-        run: |
-          for i in $(seq 1 30); do
-            if curl -fsS "https://$VM_HOST/health/ready" >/dev/null; then
-              echo "ready"; exit 0
-            fi
-            sleep 10
-          done
-          echo "https://$VM_HOST/health/ready did not answer within 5 minutes" >&2
-          exit 1
+  production:
+    needs: [backend, frontend, e2e, images, staging]
+    # images and staging may be skipped (their switches are off) but must not have failed.
+    if: >-
+      !cancelled() && !failure()
+      && needs.backend.result == 'success' && needs.frontend.result == 'success'
+      && needs.e2e.result == 'success'
+    uses: ./.github/workflows/deploy-host.yml
+    with:
+      environment: production
+      image-prefix: ${{ needs.images.outputs.prefix }}
+    secrets: inherit

@@ -199,8 +199,8 @@ confirmation e-mail is printed in the backend log. Every setting is explained in
  
 ```bash
 make check                                       # backend: ruff, mypy and pytest inside Docker (what CI runs)
-cd frontend && npm install && npm run test:run   # frontend unit and component tests
-cd e2e && npm install && npx playwright test     # end-to-end, needs the stack running
+cd frontend && npm ci && npm run test:run   # frontend unit and component tests
+cd e2e && npm ci && npx playwright test     # end-to-end, needs the stack running
 ```
  
 Database tests skip themselves when Postgres isn't reachable; set `REQUIRE_DB=1` to make that a
