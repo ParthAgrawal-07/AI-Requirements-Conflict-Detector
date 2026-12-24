@@ -72,6 +72,7 @@ from app.services.access import AccessContext
 from app.services.agreement import AgreementGuard
 from app.services.baselines import advance_revision
 from app.services.reviews import ReviewPolicy
+from app.webhooks import events as outside
 
 BASELINE = (RequirementState.APPROVED, RequirementState.IMPLEMENTED)
 # A change request on a retired requirement can neither be approved nor merged (review B05).
@@ -204,6 +205,7 @@ def update_proposal(
         )
     if change_request.status == DRAFT and open_draft:
         change_request.status = OPEN
+        outside.change_request(db, change_request, outside.CHANGE_REQUEST_OPENED, ctx.user)
     elif change_request.status != DRAFT:
         change_request.status = OPEN  # earlier approvals were for the old revision
     db.add(
@@ -246,6 +248,7 @@ def _decide(
             details={"change_request_id": str(change_request.id), "status": status},
         )
     )
+    outside.change_request(db, change_request, outside.CHANGE_REQUEST_CLOSED, ctx.user)
     db.commit()
     announce(db, change_request, CHANGE_REQUEST_CLOSED, ctx.user)
     return change_request
@@ -406,6 +409,7 @@ def merge(
             },
         )
     )
+    outside.change_request(db, change_request, outside.CHANGE_REQUEST_MERGED, ctx.user)
     db.commit()  # the merge itself: everything above, or nothing
 
     if run is not None:

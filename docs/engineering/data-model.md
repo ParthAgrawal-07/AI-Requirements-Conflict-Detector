@@ -224,6 +224,32 @@ Work that must not get lost, stored in the transaction it belongs to (ADR-39, 00
 | last_error | text, nullable | Plain words, never exception text |
 | requested_at, finished_at | timestamp with time zone | |
 
+### webhooks
+
+An address outside CohereSpace that a project tells about its events (ADR-53, 0021).
+
+| Column | Type | Notes |
+|---|---|---|
+| id, project_id | UUID (PK), UUID (FK, cascade) | |
+| name, kind | varchar | json / slack / teams / discord |
+| sealed_url, host | text, varchar | The address, encrypted; only the host is ever shown |
+| events | JSONB | What it is told about |
+| active, failures, paused_reason | boolean, integer, text | Five messages given up in a row switch it off |
+| secret_version | integer | The signing secret is derived from it and a server key, not stored |
+| created_by | UUID (FK -> users, SET NULL) | |
+
+### webhook_deliveries
+
+One message to one webhook, written with the event it announces. Deleted 30 days after it is finished.
+
+| Column | Type | Notes |
+|---|---|---|
+| id, webhook_id | UUID (PK), UUID (FK, cascade) | |
+| event_id | UUID, unique per webhook | The same at every attempt and for every receiver |
+| event, body | varchar, JSONB | Ids, names and counts only (CR-04) |
+| status, attempts, next_attempt_at | varchar, integer, timestamp | pending / delivered / failed |
+| response_status, last_error, finished_at | integer, text, timestamp; nullable | The error is in our words, never the receiver's |
+
 ### analysis_work_items
 
 | Column | Type | Notes |

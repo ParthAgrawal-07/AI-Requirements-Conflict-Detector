@@ -55,6 +55,7 @@ from app.models.social import RequirementLink, Vote, Watch
 from app.models.srs import SrsDocument, SrsSection
 from app.models.suggestion import Suggestion, SuggestionFeedback
 from app.models.user import User
+from app.models.webhook import Webhook, WebhookDelivery
 from app.models.workspace import Workspace
 
 __all__ = [
@@ -139,5 +140,7 @@ __all__ = [
     "User",
     "Vote",
     "Watch",
+    "Webhook",
+    "WebhookDelivery",
     "Workspace",
 ]

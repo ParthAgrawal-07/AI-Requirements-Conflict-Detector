@@ -60,6 +60,7 @@ from app.realtime.events import analysis_progress
 from app.services import jobs
 from app.services.baselines import advance_revision
 from app.services.storage import LocalFileStorage, StorageUnavailableError, get_storage
+from app.webhooks import events as outside
 
 logger = logging.getLogger(__name__)
 
@@ -341,6 +342,8 @@ def _fail(
     document.processing_token = document.processing_lease_until = None
     document.progress_percent = 0
     document.error_message = f"[{failure.stage.value}] {failure.message}"
+    if not may_retry:
+        outside.document_failed(db, document)
     db.commit()
     _announce(document, None if may_retry else failure.stage)
     return ProcessingOutcome.RETRY if may_retry else ProcessingOutcome.FAILED

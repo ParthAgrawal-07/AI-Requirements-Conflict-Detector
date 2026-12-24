@@ -56,6 +56,7 @@ from app.models import (
 )
 from app.services import issues
 from app.services.access import AccessContext
+from app.webhooks import events as outside
 
 ReviewAction = Literal["confirm", "dismiss", "merge", "reclassify", "reopen", "escalate"]
 
@@ -195,6 +196,7 @@ def review(
             },
         )
     )
+    outside.finding_reviewed(db, finding, action, requirements, ctx.user)
     db.commit()
     issues.on_finding_changed(db, finding, actor=ctx.user)
     sentence = narrator.reviewed(

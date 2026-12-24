@@ -35,6 +35,7 @@ from app.realtime.events import SRS_PUBLISHED, srs_event
 from app.services.access import AccessContext
 from app.srs import fidelity, generator, outline
 from app.srs import inputs as section_inputs
+from app.webhooks import events as outside
 
 MAX_BODY = 20_000
 MAX_INSTRUCTION = 500
@@ -240,6 +241,7 @@ def publish(db: Session, ctx: AccessContext, document: SrsDocument) -> SrsDocume
         )
     )
     try:
+        outside.srs_published(db, document, ctx.user)  # reads first, so it may find the clash
         db.commit()
     except IntegrityError:  # another version was published at the same moment
         db.rollback()

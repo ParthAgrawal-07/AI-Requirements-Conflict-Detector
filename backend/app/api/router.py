@@ -62,6 +62,7 @@ from app.notifications import api as notifications_api
 from app.schemas.common import ErrorResponse
 from app.search import similar as search_similar
 from app.search import thresholds as search_thresholds
+from app.webhooks import api as webhooks_api
 
 api_router = APIRouter(prefix="/api/v1")
 
@@ -100,6 +101,7 @@ for _router in (
     search_thresholds.router,
     suggestions.router,
     notifications_api.router,
+    webhooks_api.router,
     lint_api.router,
     baselines.router,
     analytics.router,

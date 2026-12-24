@@ -7,6 +7,7 @@ import { Button } from "../../components/Button";
 import { Tabs } from "../../components/Tabs";
 import { useToast } from "../../components/Toast";
 import { useProject } from "../projects/api";
+import { AlertsTab } from "./AlertsTab";
 import { DecisionRulesTab } from "./DecisionRulesTab";
 import { PrivacyTab } from "./PrivacyTab";
 import { SystemStatusTab } from "./SystemStatusTab";
@@ -163,7 +164,7 @@ export function ThresholdsTab({ projectId }: { projectId: string }) {
   );
 }
 
-/** Project settings (US-06, US-57, NFR-08): thresholds, decision rules and system status. Managers only edit. */
+/** Project settings (US-06, US-57, NFR-08, ADR-53): thresholds, decision rules, privacy, alerts and system status. Managers only edit. */
 export function ProjectSettings({ tab: initial = "thresholds" }: { tab?: "thresholds" | "decision-rules" }) {
   const { workspaceId = "", projectId = "" } = useParams();
   const { can } = usePermissions({ projectId });
@@ -176,6 +177,7 @@ export function ProjectSettings({ tab: initial = "thresholds" }: { tab?: "thresh
     ...(can("project.manage")
       ? [
           { id: "privacy", label: "AI and privacy" },
+          { id: "alerts", label: "Alerts to other apps" },
           { id: "system-status", label: "System status" },
         ]
       : []),
@@ -190,6 +192,7 @@ export function ProjectSettings({ tab: initial = "thresholds" }: { tab?: "thresh
         {selected === "thresholds" && <ThresholdsTab projectId={projectId} />}
         {selected === "decision-rules" && <DecisionRulesTab workspaceId={workspaceId} projectId={projectId} />}
         {selected === "privacy" && <PrivacyTab projectId={projectId} />}
+        {selected === "alerts" && <AlertsTab projectId={projectId} />}
         {selected === "system-status" && <SystemStatusTab projectId={projectId} />}
       </Tabs>
     </div>

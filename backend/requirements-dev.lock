@@ -803,6 +803,7 @@ cryptography==51.0.1 \
     --hash=sha256:fe98363c62de07fa9ac1644432df4981eeefede15d14284b75dd365493b0a4dd
     # via
     #   -c requirements.lock
+    #   -r requirements.txt
     #   azure-storage-blob
     #   google-auth
 cyclonedx-python-lib==11.14.0 \

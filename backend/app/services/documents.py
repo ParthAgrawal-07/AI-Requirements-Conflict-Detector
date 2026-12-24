@@ -40,6 +40,7 @@ from app.models import (
 from app.services import jobs, malware
 from app.services.storage import LocalFileStorage, StagedFile, UploadTooLargeError
 from app.services.upload_validation import sanitize_filename, validate_upload
+from app.webhooks import events as outside
 
 logger = logging.getLogger(__name__)
 
@@ -245,6 +246,7 @@ def abandon_document(db: Session, document_id: uuid.UUID, reason: str) -> None:
     document.processing_token = document.processing_lease_until = None
     document.progress_percent = 0
     document.error_message = f"[processing] {reason} You can try again."
+    outside.document_failed(db, document)
 
 
 def _audit(

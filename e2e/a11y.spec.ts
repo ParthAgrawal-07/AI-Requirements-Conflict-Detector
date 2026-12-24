@@ -146,6 +146,7 @@ test.describe("core screens", () => {
     ["/compliance", "Compliance"],
     ["/settings", "Project settings"],
     ["/settings?tab=privacy", "Privacy settings"],
+    ["/settings?tab=alerts", "Alerts to other apps"],
     ["/settings/decision-rules", "Decision rules"],
   ];
 
