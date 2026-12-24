@@ -30,10 +30,7 @@ export function renderWithProviders(
       <QueryClientProvider client={queryClient}>
         <ToastProvider>
           <AuthProvider restoreSession={restoreSession}>
-            <MemoryRouter
-              initialEntries={[route]}
-              future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-            >
+            <MemoryRouter initialEntries={[route]}>
               {path ? (
                 <Routes>
                   <Route path={path} element={children} />

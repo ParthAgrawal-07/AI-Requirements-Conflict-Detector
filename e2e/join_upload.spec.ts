@@ -62,6 +62,16 @@ test("create code → join → upload → see requirements", async ({ browser })
   });
   await expect(developer.getByText(/inactive|unsuccessful login attempt/).first()).toBeVisible();
 
+  // US-04: keep both the shell and the requirements readable on phones and narrow tablets.
+  for (const width of [390, 861]) {
+    await developer.setViewportSize({ width, height: 820 });
+    await expect(developer.getByRole("button", { name: "Sign out" })).toBeInViewport();
+    await expect(developer.getByRole("cell", { name: "REQ-014" }).first()).toBeVisible();
+    const board = developer.getByRole("region", { name: "Requirements" });
+    expect(await board.locator(".table-wrap").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    expect(await developer.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+
   // 5. The code's use was counted on the manager's screen.
   // Switching tabs remounts the list, which always refetches. (A reload would sign the manager
   // out: the token lives in memory only, US-19.)

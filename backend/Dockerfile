@@ -21,19 +21,24 @@ RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:${PATH}"
 
 WORKDIR /build
-COPY requirements.txt requirements-dev.txt ./
+COPY requirements*.txt requirements*.lock ./
 
-# INSTALL_DEV=1 adds pytest, ruff and mypy (requirements-dev.txt) for `make test/lint/typecheck`,
+# INSTALL_DEV=1 adds pytest, ruff and mypy (requirements-dev.lock) for `make test/lint/typecheck`,
 # which run inside the compose `backend` container. Production builds leave it at 0.
 ARG INSTALL_DEV=0
 
 # sentence-transformers (Role 2) pulls PyTorch as a transitive dependency, which defaults to
 # the CUDA build (~2 GB of nvidia-* packages) on Linux even though this service has no GPU.
-# Installing the CPU-only build from PyTorch's own index first satisfies that dependency;
-# `pip install -r requirements.txt` then sees it already fulfilled and leaves it alone.
-RUN pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.2,<3" \
-    && pip install -r requirements.txt \
-    && if [ "$INSTALL_DEV" = "1" ]; then pip install -r requirements-dev.txt; fi
+# requirements-torch.txt pins the CPU-only build from PyTorch's own index. Everything else comes from
+# the hashed lockfile (scripts/lock_requirements.sh), so the same commit always builds the same image;
+# `pip check` fails the build if the two ever disagree.
+RUN pip install -r requirements-torch.txt \
+    && if [ "$INSTALL_DEV" = "1" ]; then \
+        pip install --no-deps --require-hashes -r requirements-dev.lock; \
+    else \
+        pip install --no-deps --require-hashes -r requirements.lock; \
+    fi \
+    && pip check
 
 
 FROM python:3.11-slim AS runtime

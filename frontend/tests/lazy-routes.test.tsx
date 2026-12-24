@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { RouterProvider, createMemoryRouter, type RouteObject } from "react-router-dom";
+import { withLoadingFallback } from "../src/app/loadingFallback";
 import { routes } from "../src/app/routes";
 import { render, screen } from "./test-utils";
 
@@ -17,7 +18,9 @@ describe("code-split routes", () => {
     const lazy = lazyRoutes(routes);
     expect(lazy.length).toBeGreaterThan(25);
     for (const route of lazy) {
-      const loaded = await route.lazy!();
+      const load = route.lazy;
+      if (typeof load !== "function") throw new Error("routes.tsx uses lazy functions only");
+      const loaded = await load();
       const label = route.path ?? (route.index ? "index" : "?");
       expect(loaded.Component ?? loaded.element, label).toBeTruthy();
     }
@@ -30,8 +33,11 @@ describe("code-split routes", () => {
   });
 
   it("opens a lazily loaded page through the real router", async () => {
-    const router = createMemoryRouter(routes, { initialEntries: ["/prototypes"] });
-    render(<RouterProvider router={router} fallbackElement={<p>Loading…</p>} />);
+    const router = createMemoryRouter(withLoadingFallback(routes), {
+      initialEntries: ["/prototypes"],
+    });
+    render(<RouterProvider router={router} />);
+    expect(screen.getByText("Loading…")).toBeInTheDocument(); // never a blank first page
     expect(await screen.findByText("Prototypes")).toBeInTheDocument();
   });
 });

@@ -41,11 +41,25 @@ const ACTIVE: DocumentRead["status"][] = ["queued", "processing"];
 /** The project's documents. Polls every 3 s while one is still processing — the fallback for
  *  when the socket is down (US-03); with the socket up, events refresh it sooner. */
 export function useDocuments(projectId: string | undefined) {
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: ["documents", projectId],
     enabled: Boolean(projectId),
-    queryFn: () =>
-      apiFetch<Page<DocumentRead>>(`/projects/${projectId}/documents`, { query: { limit: 50 } }),
+    queryFn: async ({ queryKey, signal }) => {
+      const previous = queryClient.getQueryData<Page<DocumentRead>>(queryKey);
+      const page = await apiFetch<Page<DocumentRead>>(`/projects/${projectId}/documents`, {
+        query: { limit: 50 },
+        signal,
+      });
+      // US-03: polling may be the only completion signal when realtime is off.
+      if (previous) {
+        const completed = new Set(previous.items.filter((d) => d.status === "done").map((d) => d.document_id));
+        if (page.items.some((d) => d.status === "done" && !completed.has(d.document_id))) {
+          void queryClient.invalidateQueries({ queryKey: ["requirements", projectId] });
+        }
+      }
+      return page;
+    },
     refetchInterval: (query) =>
       query.state.data?.items.some((doc) => ACTIVE.includes(doc.status)) ? 3000 : false,
   });
@@ -70,6 +84,16 @@ export function useUploadDocument(projectId: string) {
         form,
       });
     },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["documents", projectId] }),
+  });
+}
+
+/** Process a failed SRS again from the file the server already has (no new upload). */
+export function useRetryDocument(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (documentId: string) =>
+      apiFetch<DocumentRead>(`/documents/${documentId}/retry`, { method: "POST" }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["documents", projectId] }),
   });
 }

@@ -4,8 +4,24 @@
 
 import type { ApiErrorBody, TokenResponse } from "./types";
 
-export const API_BASE_URL: string =
-  import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
+/**
+ * Where the API lives. An explicit VITE_API_BASE_URL wins (the API is on another host). Otherwise a
+ * production build calls the origin that served it (Caddy proxies /api and /ws), so the same image
+ * runs on staging and production; the dev server falls back to the local API.
+ */
+export function resolveApiBaseUrl(
+  configured: string | undefined,
+  production: boolean,
+  origin: string,
+): string {
+  return configured || (production ? origin : "http://localhost:8000");
+}
+
+export const API_BASE_URL: string = resolveApiBaseUrl(
+  import.meta.env.VITE_API_BASE_URL,
+  import.meta.env.PROD,
+  window.location.origin,
+);
 const API_PREFIX = "/api/v1";
 
 /** A failed request, with the backend's machine-readable code (e.g. "signup_refused"). */

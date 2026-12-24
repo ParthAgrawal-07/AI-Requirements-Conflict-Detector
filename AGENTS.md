@@ -128,4 +128,5 @@ a single-Alembic-head check, and Docker builds. Run the same locally before push
 - Conventional Commits: `feat(embeddings): …`, `fix(api): …`, `docs: …`. Subject ≤ 72 chars; a `fix` body explains the root cause.
 - PRs target `main` and fill in `.github/pull_request_template.md`: link the story, how to test, the checklist.
 - Never commit secrets. New config goes in `.env.example` with a comment. GitGuardian scans every push.
-- Don't commit `package-lock.json` churn from Windows unless the dependency change is intended.
+- Dependencies are locked. After editing `requirements*.txt` run `backend/scripts/lock_requirements.sh`; install npm
+  packages with `npm ci`, and commit `package-lock.json` only together with an intended `package.json` change.

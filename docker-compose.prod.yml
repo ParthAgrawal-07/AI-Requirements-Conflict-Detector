@@ -8,7 +8,10 @@
 # backend, so the SPA and the API share one origin (the refresh cookie can stay SameSite=lax).
 #
 # Needs Compose >= 2.24.4 for the !reset / !override tags. Required in .env: SITE_ADDRESS,
-# VITE_API_BASE_URL (both the public https URL), ENVIRONMENT=production, TRUSTED_PROXY_HOPS=1.
+# ENVIRONMENT=production, TRUSTED_PROXY_HOPS=1.
+
+# The API, the worker, beat and the migration are one image. It is built once, for `backend`, and the
+# others use it: built per service, a release unpacked four copies at a time and filled the disk.
 
 services:
   db:
@@ -17,7 +20,13 @@ services:
   redis:
     ports: !reset []
 
+  migrate:
+    image: rcd-backend
+    pull_policy: never
+    build: !reset null
+
   backend:
+    image: rcd-backend
     build:
       args:
         INSTALL_DEV: "0"
@@ -41,9 +50,15 @@ services:
       timeout: 20s
       start_period: 60s
       retries: 3
+    image: rcd-backend
+    pull_policy: never
+    build: !reset null
     restart: unless-stopped
 
   beat:
+    image: rcd-backend
+    pull_policy: never
+    build: !reset null
     healthcheck:
       disable: true
     restart: unless-stopped
@@ -53,7 +68,9 @@ services:
       context: ./frontend
       target: prod
       args:
-        VITE_API_BASE_URL: ${VITE_API_BASE_URL:?set VITE_API_BASE_URL to the public https URL}
+        # Empty is right when Caddy serves both the SPA and the API (the SPA then calls its own
+        # origin); set it only for an API on another host.
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-}
     env_file: !reset []
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS to the public host name}

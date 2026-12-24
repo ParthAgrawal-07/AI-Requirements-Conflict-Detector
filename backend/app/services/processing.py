@@ -14,6 +14,9 @@ Properties the rest of the system relies on:
   US-03 / US-02. Raw exception text is logged, not stored: it can contain file paths.
 * **Requirement text is stored verbatim** (FR-04), except NUL bytes, which PostgreSQL text
   columns cannot hold and PDF extraction sometimes emits.
+* **Retried when it may help.** The document's background job (``app.services.jobs``, ADR-39) runs
+  it again after a crash, and after a failure that may pass (storage, saving). A document that
+  cannot be read fails at once: trying again would give the same answer.
 
 After the requirements, the document's sections are stored (``document_sections``) and, while the
 project is still in Setup, the project brief is drafted from them (US-60, Bansil —
@@ -32,7 +35,7 @@ from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 
 from celery.exceptions import SoftTimeLimitExceeded
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.context import service as context_service
@@ -54,6 +57,7 @@ from app.models import (
 )
 from app.realtime import bus
 from app.realtime.events import analysis_progress
+from app.services import jobs
 from app.services.baselines import advance_revision
 from app.services.storage import LocalFileStorage, get_storage
 
@@ -79,6 +83,11 @@ class ProcessingOutcome(StrEnum):
     DONE = "done"
     FAILED = "failed"
     SKIPPED = "skipped"
+    RETRY = "retry"  # back in the queue: the job tries again later
+
+
+# Failures of our own infrastructure; an unreadable document stays unreadable.
+_MAY_PASS = frozenset({Stage.STORAGE, Stage.PERSISTENCE})
 
 
 Extractor = Callable[[str], SegmentationResult]
@@ -97,6 +106,7 @@ def process_document(
     *,
     storage: LocalFileStorage | None = None,
     extract: Extractor = ingest_document,
+    final_attempt: bool = True,
 ) -> ProcessingOutcome:
     storage = storage or get_storage()
 
@@ -138,7 +148,8 @@ def process_document(
             return ProcessingOutcome.SKIPPED
         _persist(db, document, result)
     except _StageFailure as failure:
-        return _fail(db, document_id, token, failure.stage, failure.message)
+        may_retry = not final_attempt and failure.stage in _MAY_PASS
+        return _fail(db, document_id, token, failure, may_retry=may_retry)
     _announce(document, None)
 
     logger.info("Processed document %s: %d requirements", document_id, len(result.requirements))
@@ -156,24 +167,6 @@ def _lock_claim(db: Session, document_id: uuid.UUID, token: uuid.UUID) -> Docume
     if document is None:
         db.rollback()
     return document
-
-
-def expired_documents(db: Session) -> list[uuid.UUID]:
-    """Processing attempts a dead worker left behind (including pre-lease rows)."""
-    return list(
-        db.scalars(
-            select(Document.id)
-            .where(
-                Document.status == DocumentStatus.PROCESSING,
-                or_(
-                    Document.processing_lease_until.is_(None),
-                    Document.processing_lease_until <= datetime.now(UTC),
-                ),
-            )
-            .order_by(Document.updated_at)
-            .limit(100)
-        )
-    )
 
 
 def _extract(
@@ -250,6 +243,10 @@ def _persist(db: Session, document: Document, result: SegmentationResult) -> Non
         document.status = DocumentStatus.DONE
         document.processing_token = document.processing_lease_until = None
         document.progress_percent = PROGRESS_DONE
+        # In this transaction, so a processed document can never miss its analysis (ADR-39).
+        jobs.enqueue(
+            db, task=jobs.RUN_DOCUMENT, subject_id=document.id, project_id=document.project_id
+        )
         db.commit()
     except _StageFailure:
         db.rollback()
@@ -327,19 +324,24 @@ def _draft_project_context(
 
 
 def _fail(
-    db: Session, document_id: uuid.UUID, token: uuid.UUID, stage: Stage, message: str
+    db: Session,
+    document_id: uuid.UUID,
+    token: uuid.UUID,
+    failure: _StageFailure,
+    *,
+    may_retry: bool,
 ) -> ProcessingOutcome:
     db.rollback()
     document = _lock_claim(db, document_id, token)
     if document is None:
         return ProcessingOutcome.SKIPPED
-    document.status = DocumentStatus.FAILED
+    document.status = DocumentStatus.QUEUED if may_retry else DocumentStatus.FAILED
     document.processing_token = document.processing_lease_until = None
     document.progress_percent = 0
-    document.error_message = f"[{stage.value}] {message}"
+    document.error_message = f"[{failure.stage.value}] {failure.message}"
     db.commit()
-    _announce(document, stage)
-    return ProcessingOutcome.FAILED
+    _announce(document, None if may_retry else failure.stage)
+    return ProcessingOutcome.RETRY if may_retry else ProcessingOutcome.FAILED
 
 
 def _announce(document: Document, stage: Stage | None) -> None:

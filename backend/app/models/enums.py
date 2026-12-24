@@ -65,6 +65,16 @@ class DocumentStatus(StrEnum):
     FAILED = "failed"
 
 
+class JobStatus(StrEnum):
+    """A durable background job (ADR-39). Only ``done`` and ``failed`` are final."""
+
+    PENDING = "pending"
+    SENT = "sent"
+    RUNNING = "running"
+    DONE = "done"
+    FAILED = "failed"
+
+
 class FindingCategory(StrEnum):
     """The 5-category issue taxonomy (ADR-02)."""
 
@@ -112,6 +122,8 @@ class AuditAction(StrEnum):
     PROJECT_UPDATED = "project_updated"
     MEMBER_ADDED = "member_added"
     DOCUMENT_UPLOADED = "document_uploaded"
+    DOCUMENT_RETRIED = "document_retried"  # a failed SRS sent for processing again
+    JOB_RETRIED = "job_retried"  # a failed background job started again by a manager
     DOCUMENT_ARCHIVED = "document_archived"  # an uploaded SRS removed from the project list
     PROJECT_MEMBER_SET = "project_member_set"  # added to a project team / its role changed
     # Members and roles (US-26, US-49). Ids only.
