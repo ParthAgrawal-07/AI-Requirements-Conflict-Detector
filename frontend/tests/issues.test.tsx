@@ -3,7 +3,7 @@ import { IssueList } from "../src/features/issues/IssueList";
 import { IssuePage } from "../src/features/issues/IssuePage";
 import { RaiseConcernDialog } from "../src/features/issues/RaiseConcernDialog";
 import { sourceOf, type Issue } from "../src/features/issues/api";
-import { mockApi, renderWithProviders, screen, waitFor, within } from "./test-utils";
+import { mockApi, pickMatch, renderWithProviders, screen, waitFor, within } from "./test-utils";
 
 vi.mock("../src/app/auth", async (original) => ({
   ...(await original<typeof import("../src/app/auth")>()),
@@ -141,7 +141,8 @@ describe("IssueList", () => {
 
     await user.click(await screen.findByRole("button", { name: "New issue" }));
     await user.type(screen.getByLabelText("Title"), "Which timeout?");
-    await user.selectOptions(await screen.findByLabelText("Requirements it is about"), ["r14", "r31"]);
+    await pickMatch(user, screen.getByLabelText("Requirements it is about"), /REQ-014/);
+    await pickMatch(user, screen.getByLabelText("Requirements it is about"), /REQ-031/);
     await user.type(screen.getByLabelText(/Labels/), "sessions, ux");
     await user.click(screen.getByRole("button", { name: "Open issue" }));
 
@@ -257,7 +258,7 @@ describe("RaiseConcernDialog", () => {
     const submit = await screen.findByRole("button", { name: "Raise concern" });
     await user.type(screen.getByLabelText("Explain it"), "Thirty and five minutes cannot both hold.");
     expect(submit).toBeDisabled(); // the second requirement is missing
-    await user.selectOptions(await screen.findByLabelText("Second requirement"), "r31");
+    await pickMatch(user, screen.getByLabelText("Second requirement"), /REQ-031/);
     await user.type(screen.getByLabelText(/What it is based on/), "Contract §7.2");
     await user.selectOptions(screen.getByLabelText("Severity"), "high");
     await user.click(submit);
@@ -280,6 +281,8 @@ describe("RaiseConcernDialog", () => {
     await user.selectOptions(await screen.findByLabelText("What is wrong?"), "Ambiguous");
 
     expect(screen.queryByLabelText("Second requirement")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Requirement")).toHaveValue("r14");
+    await waitFor(() =>
+      expect(screen.getByLabelText("Requirement")).toHaveValue("REQ-014 — Sessions end after 30 minutes."),
+    );
   });
 });

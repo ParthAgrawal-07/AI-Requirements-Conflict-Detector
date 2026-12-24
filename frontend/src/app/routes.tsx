@@ -7,7 +7,7 @@ import { CreateAccountPage } from "../features/auth/CreateAccountPage";
 import { LoginPage } from "../features/auth/LoginPage";
 import { SignupWithCodePage } from "../features/auth/SignupWithCodePage";
 import { VerifyEmailPage } from "../features/auth/VerifyEmailPage";
-import { lastProject, useProjects, useWorkspaces } from "../features/projects/api";
+import { lastProject, useProject, useWorkspaces } from "../features/projects/api";
 import { prototypeRoutes } from "../features/prototypes/routes";
 import { ProjectSetupLayout } from "../features/setup/SetupBanner";
 import { AppShell } from "./AppShell";
@@ -52,9 +52,9 @@ export function RootRedirect() {
   const { user } = useAuth();
   const workspaces = useWorkspaces();
   const last = lastProject();
-  const projects = useProjects(last?.workspaceId);
+  const project = useProject(last?.projectId ?? undefined);
 
-  if (workspaces.isLoading || (Boolean(last?.projectId) && projects.isLoading)) {
+  if (workspaces.isLoading || (Boolean(last?.projectId) && project.isLoading)) {
     return <p className="page">Loading…</p>;
   }
 
@@ -72,10 +72,8 @@ export function RootRedirect() {
 
   const list = workspaces.data ?? [];
   if (last && list.some((workspace) => workspace.id === last.workspaceId)) {
-    const projectExists =
-      Boolean(last.projectId) &&
-      Boolean(projects.data?.items.some((p) => p.id === last.projectId));
-    const target = projectExists
+    const open = project.data?.workspace_id === last.workspaceId && project.data.status !== "archived";
+    const target = open
       ? `/w/${last.workspaceId}/p/${last.projectId}`
       : `/w/${last.workspaceId}`;
     return <Navigate to={target} replace />;

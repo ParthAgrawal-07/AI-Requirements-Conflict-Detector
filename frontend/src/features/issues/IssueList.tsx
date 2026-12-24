@@ -11,7 +11,7 @@ import { SourceBadge } from "../../components/SourceBadge";
 import { scopeFromParams } from "../dashboard/drilldown";
 import { ScopeNote } from "../dashboard/ScopeNote";
 import { useToast } from "../../components/Toast";
-import { useRequirements } from "../requirements/api";
+import { RequirementsPicker } from "../requirements/RequirementPicker";
 import { CLOSE_REASON_TEXT, sourceOf, useCreateIssue, useIssues, type IssueStatus } from "./api";
 import { RaiseConcernDialog } from "./RaiseConcernDialog";
 
@@ -231,7 +231,6 @@ function NewIssueDrawer({
 }) {
   const notify = useToast();
   const create = useCreateIssue(projectId);
-  const requirements = useRequirements(projectId, { limit: 200, offset: 0 });
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
@@ -263,21 +262,12 @@ function NewIssueDrawer({
           Title
           <input required minLength={3} maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
         </label>
-        <label>
-          Requirements it is about
-          <select
-            multiple
-            required
-            value={picked}
-            onChange={(e) => setPicked(Array.from(e.target.selectedOptions, (o) => o.value))}
-          >
-            {(requirements.data?.items ?? []).map((r) => (
-              <option key={r.requirement_id} value={r.requirement_id}>
-                {r.source_req_id ?? "Unnumbered"} — {r.body.length > 60 ? `${r.body.slice(0, 59)}…` : r.body}
-              </option>
-            ))}
-          </select>
-        </label>
+        <RequirementsPicker
+          projectId={projectId}
+          label="Requirements it is about"
+          value={picked}
+          onChange={setPicked}
+        />
         <label>
           Description
           <textarea rows={4} maxLength={10000} value={body} onChange={(e) => setBody(e.target.value)} />

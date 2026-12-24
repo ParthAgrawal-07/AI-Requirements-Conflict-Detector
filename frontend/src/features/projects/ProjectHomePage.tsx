@@ -13,6 +13,8 @@ import { UsagePanel } from "../usage/UsagePanel";
 import { ProjectOverview } from "./ProjectOverview";
 import { DocumentProgressList, UploadDialog } from "./UploadDialog";
 
+const SHOWN_DOCS = 20;
+
 /** Project home for Sprint 1: the project, its status, and its documents with live progress.
  *  The dashboard cards of the Home board arrive with US-13 (Sprint 5). */
 export function ProjectHomePage() {
@@ -23,6 +25,7 @@ export function ProjectHomePage() {
   const documents = useDocuments(projectId);
   const { can } = usePermissions({ projectId });
   const [uploading, setUploading] = useState(false);
+  const [allDocs, setAllDocs] = useState(false);
   const archive = useArchiveDocument(projectId);
   const retry = useRetryDocument(projectId);
   const toast = useToast();
@@ -94,7 +97,7 @@ export function ProjectHomePage() {
       <section aria-label="Documents">
         <h2 className="section-title">
           Documents
-          {docs.length > 0 && <span className="count">{docs.length}</span>}
+          {docs.length > 0 && <span className="count">{documents.data?.total}</span>}
         </h2>
         {documents.data && docs.length === 0 ? (
           <div className="placeholder">
@@ -107,7 +110,7 @@ export function ProjectHomePage() {
           </div>
         ) : (
           <DocumentProgressList
-            documents={docs}
+            documents={allDocs ? docs : docs.slice(0, SHOWN_DOCS)}
             onRetry={
               canUpload
                 ? (doc) =>
@@ -130,6 +133,11 @@ export function ProjectHomePage() {
                 : undefined
             }
           />
+        )}
+        {!allDocs && docs.length > SHOWN_DOCS && (
+          <Button size="sm" onClick={() => setAllDocs(true)}>
+            Show all {docs.length} documents
+          </Button>
         )}
       </section>
       <UploadDialog projectId={projectId} open={uploading} onClose={() => setUploading(false)} />
