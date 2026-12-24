@@ -10,6 +10,9 @@
 # Needs Compose >= 2.24.4 for the !reset / !override tags. Required in .env: SITE_ADDRESS,
 # ENVIRONMENT=production, TRUSTED_PROXY_HOPS=1.
 
+# The API, the worker, beat and the migration are one image. It is built once, for `backend`, and the
+# others use it: built per service, a release unpacked four copies at a time and filled the disk.
+
 services:
   db:
     ports: !reset []
@@ -17,7 +20,13 @@ services:
   redis:
     ports: !reset []
 
+  migrate:
+    image: rcd-backend
+    pull_policy: never
+    build: !reset null
+
   backend:
+    image: rcd-backend
     build:
       args:
         INSTALL_DEV: "0"
@@ -41,9 +50,15 @@ services:
       timeout: 20s
       start_period: 60s
       retries: 3
+    image: rcd-backend
+    pull_policy: never
+    build: !reset null
     restart: unless-stopped
 
   beat:
+    image: rcd-backend
+    pull_policy: never
+    build: !reset null
     healthcheck:
       disable: true
     restart: unless-stopped
