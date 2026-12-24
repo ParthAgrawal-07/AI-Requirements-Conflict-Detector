@@ -146,6 +146,15 @@ def followups(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, list[str]]]:
     return sent
 
 
+@pytest.fixture
+def keys_work(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Everyone has a Groq key that works (ADR-57), for tests about something else. The calls
+    themselves still go to the test's own ``FakeTransport``."""
+    from app.services import ai_keys
+
+    monkeypatch.setattr(ai_keys, "state_for", lambda *_: ai_keys.State.READY)
+
+
 # ── Database ─────────────────────────────────────────────────────────────────
 def _ensure_database(url_str: str) -> None:
     """Create the target database if it does not exist yet."""

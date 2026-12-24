@@ -31,8 +31,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.change_summary import SUMMARIES_PER_MINUTE
+from app.api.deps import get_caller_llm
 from app.classification.budget import CountingBudget, get_budget_guard
-from app.classification.llm_client import FakeTransport, LLMClient, get_llm_client
+from app.classification.llm_client import FakeTransport, LLMClient
 from app.core.config import get_settings
 from app.core.permissions import DefaultRole
 from app.core.rate_limit import InMemoryRateLimiter, get_rate_limiter
@@ -74,10 +75,10 @@ def stack() -> Iterator[Stack]:
     llm = LLMClient(state.transport, CountingBudget(100))
     app.dependency_overrides[get_rate_limiter] = lambda: state.limiter
     app.dependency_overrides[get_embedder] = HashingEmbedder
-    app.dependency_overrides[get_llm_client] = lambda: llm
+    app.dependency_overrides[get_caller_llm] = lambda: llm
     app.dependency_overrides[get_budget_guard] = lambda: CountingBudget(100)
     yield state
-    for dependency in (get_rate_limiter, get_embedder, get_llm_client, get_budget_guard):
+    for dependency in (get_rate_limiter, get_embedder, get_caller_llm, get_budget_guard):
         app.dependency_overrides.pop(dependency, None)
 
 

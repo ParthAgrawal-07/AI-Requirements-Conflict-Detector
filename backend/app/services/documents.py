@@ -118,7 +118,11 @@ def create_document_from_upload(
         key = storage_key(document, f".{detected_format.value}")
         document.storage_path = key
         job = jobs.enqueue(
-            db, task=jobs.PROCESS_DOCUMENT, subject_id=document.id, project_id=project.id
+            db,
+            task=jobs.PROCESS_DOCUMENT,
+            subject_id=document.id,
+            project_id=project.id,
+            requested_by=user.id,
         )
         _audit(db, AuditAction.DOCUMENT_UPLOADED, user, document, import_mode=import_mode.value)
         storage.commit(staged, key)
@@ -221,7 +225,11 @@ def retry_document(
         )
     requeue_document(db, document.id)
     job = jobs.enqueue(
-        db, task=jobs.PROCESS_DOCUMENT, subject_id=document.id, project_id=project.id
+        db,
+        task=jobs.PROCESS_DOCUMENT,
+        subject_id=document.id,
+        project_id=project.id,
+        requested_by=user.id,
     )
     _audit(db, AuditAction.DOCUMENT_RETRIED, user, document)
     db.commit()

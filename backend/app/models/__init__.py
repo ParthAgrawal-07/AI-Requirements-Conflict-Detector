@@ -4,6 +4,7 @@ Importing this package registers every table on ``Base.metadata`` — Alembic's 
 relies on that, so a new model file must be imported here.
 """
 
+from app.models.ai_key import UserAIKey
 from app.models.analysis import AnalysisRun, CandidatePair, Clarification, Finding
 from app.models.attributes import RequirementAttribute
 from app.models.audit import AuditLog
@@ -142,6 +143,7 @@ __all__ = [
     "TwoStep",
     "TwoStepRecoveryCode",
     "User",
+    "UserAIKey",
     "UserSession",
     "Vote",
     "Watch",

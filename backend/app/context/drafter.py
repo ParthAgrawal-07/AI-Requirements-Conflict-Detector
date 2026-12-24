@@ -289,13 +289,13 @@ def draft_by_rules(sections: Sequence[SectionLike]) -> BriefValues:
         return BriefValues()
 
 
-def get_brief_drafter(project_id: uuid.UUID | None = None) -> BriefDrafter:
-    """The drafter the worker uses: the LLM when ``LLM_API_KEY`` is set, else the rules drafter.
+def get_brief_drafter(*, user_id: uuid.UUID, project_id: uuid.UUID) -> BriefDrafter:
+    """The drafter: the LLM when ``user_id``, who asked, has a Groq key (ADR-57), else the rules.
 
     Keval's ``LLMClient`` is the one place that calls the provider (budget guard included).
     Tests replace this function.
     """
     from app.classification.llm_client import get_llm_client
 
-    client = get_llm_client()
+    client = get_llm_client(user_id, project_id)
     return BriefDrafter(llm=client.as_draft_llm(project_id=project_id) if client else None)

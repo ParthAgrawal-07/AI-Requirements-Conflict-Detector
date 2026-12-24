@@ -9,7 +9,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.classification.llm_client import FakeTransport, LLMClient, get_llm_client
+from app.api.deps import get_caller_llm
+from app.classification.llm_client import FakeTransport, LLMClient
 from app.core.permissions import DefaultRole
 from app.graph import deltas
 from app.models import (
@@ -185,7 +186,7 @@ def test_the_summary_paragraph_is_optional_labelled_and_checked(
 
     plain = client.post(path, json={"narrative": False}, headers=headers).json()
     assert (plain["narrative"], plain["narrative_status"]) == (None, "not_requested")
-    app.dependency_overrides[get_llm_client] = lambda: None
+    app.dependency_overrides[get_caller_llm] = lambda: None
     try:
         none = client.post(path, json={}, headers=headers).json()
         assert none["narrative_status"] == "no_model" and none["counts"]["requirements_added"] == 1
@@ -193,15 +194,16 @@ def test_the_summary_paragraph_is_optional_labelled_and_checked(
             {"paragraph": "One requirement, REQ-1, was added.", "cited_keys": ["REQ-1"]}
         )
         llm = LLMClient(FakeTransport([paragraph], label="groq/llama"))
-        app.dependency_overrides[get_llm_client] = lambda: llm
+        app.dependency_overrides[get_caller_llm] = lambda: llm
         body = client.post(path, json={}, headers=headers).json()
     finally:
-        app.dependency_overrides.pop(get_llm_client, None)
+        app.dependency_overrides.pop(get_caller_llm, None)
     assert body["narrative"] == {"text": "One requirement, REQ-1, was added.", "ai": True,
                                  "provider": "groq", "model": "llama"}  # fmt: skip
     assert body["markdown"] == plain["markdown"]  # the numbers never come from the model
 
 
+@pytest.mark.usefixtures("keys_work")
 def test_an_unavailable_model_leaves_the_summary_without_a_paragraph(
     client: TestClient, db_session: Session, project: Project, user: User
 ) -> None:
@@ -212,12 +214,12 @@ def test_an_unavailable_model_leaves_the_summary_without_a_paragraph(
                    deltas.Change(new_requirements={post.id}, sentences=["Test added REQ-1 (Proposed)."]),
                    actor=user)  # fmt: skip
     llm = LLMClient(FakeTransport([]))  # no reply: the provider is unavailable
-    app.dependency_overrides[get_llm_client] = lambda: llm
+    app.dependency_overrides[get_caller_llm] = lambda: llm
     try:
         body = client.post(url("projects", project.id, "changes", "summary"), json={},
                            headers=headers_for(user)).json()  # fmt: skip
     finally:
-        app.dependency_overrides.pop(get_llm_client, None)
+        app.dependency_overrides.pop(get_caller_llm, None)
 
     assert (body["narrative"], body["narrative_status"]) == (None, "unavailable")
     assert body["counts"]["requirements_added"] == 1  # the numbers stand without the model

@@ -261,9 +261,9 @@ def make_llm(spec: str, record: Path | None) -> tuple[LLMClient | None, Recordin
         return LLMClient(ReplayTransport(replies)), None
     if spec == "live" or spec.startswith("resume:"):
         from app.classification.budget import UnlimitedBudget
-        from app.classification.llm_client import get_llm_client
+        from app.classification.llm_client import get_benchmark_client
 
-        client = get_llm_client()
+        client = get_benchmark_client()
         if client is None:
             raise SystemExit("--llm live needs GEMINI_API_KEY (or GROQ_API_KEY), see .env.example")
         transport = client._transport  # the benchmark is not a project's budget

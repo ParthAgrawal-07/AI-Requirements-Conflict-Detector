@@ -4,6 +4,7 @@ import { ApiError } from "../../api/client";
 import { usePermissions } from "../../app/usePermissions";
 import { Button } from "../../components/Button";
 import { useToast } from "../../components/Toast";
+import { AiKeyNotice } from "../auth/AiKeyNotice";
 import { useBaselines } from "../baselines/api";
 import { useCreateSrs, useReadiness, type ReadinessCheck } from "./api";
 
@@ -76,6 +77,7 @@ export function ReadinessCard({ onCreated }: { onCreated: (id: string) => void }
               </li>
             ))}
           </ul>
+          {can("srs.generate") && <AiKeyNotice>Until then, a draft gets template text in place of the AI’s.</AiKeyNotice>}
           <div className="row-actions">
             <Button variant="primary" disabled={!data.ready || !can("srs.generate")} loading={create.isPending}
               onClick={() => generate()}>

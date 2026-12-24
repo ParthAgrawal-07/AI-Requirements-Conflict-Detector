@@ -260,7 +260,8 @@ def test_without_an_llm_the_run_ends_after_candidates_and_says_so(
     )
 
     assert run is not None and run.status is AnalysisRunStatus.DONE
-    assert run.error_message == orchestrator.NO_LLM and recorder.sent == []
+    assert "has no Groq key on their account" in (run.error_message or "")
+    assert recorder.sent == []
 
 
 def test_nothing_is_classified_while_the_project_is_in_setup(
@@ -283,7 +284,12 @@ def test_activating_a_project_analyses_its_documents(
     db_session: Session, document: Document, project: Project
 ) -> None:
     recorder = Recorder()
-    assert orchestrator.analyse_project(db_session, project.id, dispatch=recorder) == 1
+    assert (
+        orchestrator.analyse_project(
+            db_session, project.id, dispatch=recorder, started_by=document.uploaded_by
+        )
+        == 1
+    )
     assert recorder.sent == [(orchestrator.RUN_DOCUMENT, [str(document.id)])]
 
 

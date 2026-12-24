@@ -276,6 +276,10 @@ class AnalysisRun(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
     scope: Mapped[AnalysisScope] = mapped_column(enum_column(AnalysisScope, "analysis_scope"))
     subject_id: Mapped[uuid.UUID]  # the document / requirement / change request analysed
+    # Whose action started it: its AI calls run on this person's own key (ADR-57).
+    started_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
     status: Mapped[AnalysisRunStatus] = mapped_column(
         enum_column(AnalysisRunStatus, "analysis_run_status"),
         default=AnalysisRunStatus.QUEUED,

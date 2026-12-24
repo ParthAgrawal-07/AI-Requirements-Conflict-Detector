@@ -191,7 +191,9 @@ def _not_run(outcomes: list[Outcome]) -> tuple[CheckStatus, str]:
     if any(o.state == "budget" for o in outcomes):
         return "pending", "Waiting for analysis budget; re-run the checks once it is back"
     if any(o.state == "unavailable" for o in outcomes):
-        return "info", "No analysis model is configured, so this was not checked"
+        return "info", (
+            "Not checked: it needs a working Groq key on the account of whoever runs the checks"
+        )
     return "info", "The analysis could not answer for some requirements; re-run the checks"
 
 

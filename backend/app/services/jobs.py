@@ -83,7 +83,12 @@ def send(task: str, args: list[str]) -> bool:
 
 # ── asking for work ──────────────────────────────────────────────────────────
 def enqueue(
-    db: Session, *, task: str, subject_id: uuid.UUID, project_id: uuid.UUID
+    db: Session,
+    *,
+    task: str,
+    subject_id: uuid.UUID,
+    project_id: uuid.UUID,
+    requested_by: uuid.UUID | None,
 ) -> BackgroundJob:
     """Record that ``task`` must run for ``subject_id``. No commit: it is the caller's transaction.
 
@@ -97,6 +102,7 @@ def enqueue(
         "max_attempts": MAX_ATTEMPTS,
         "next_attempt_at": now,
         "requested_at": now,
+        "requested_by": requested_by,
         "last_error": None,
         "finished_at": None,
     }
@@ -169,6 +175,12 @@ def deliver_due(db: Session, *, dispatch: Send | None = None) -> int:
             break  # the broker is down: the rest stay pending for the next round
         sent += 1
     return sent
+
+
+def requester(db: Session, task: str, subject_id: uuid.UUID) -> uuid.UUID | None:
+    """Who asked for the job last."""
+    key = job_key(task, subject_id)
+    return db.scalar(select(BackgroundJob.requested_by).where(BackgroundJob.key == key))
 
 
 # ── the worker's side ────────────────────────────────────────────────────────
@@ -274,7 +286,13 @@ def retry_failed(db: Session, *, project: Project, job_id: uuid.UUID, actor: Use
             details={"job_id": str(job.id), "task": job.task, "subject_id": str(job.subject_id)},
         )
     )
-    job = enqueue(db, task=job.task, subject_id=job.subject_id, project_id=job.project_id)
+    job = enqueue(
+        db,
+        task=job.task,
+        subject_id=job.subject_id,
+        project_id=job.project_id,
+        requested_by=actor.id,
+    )
     db.commit()
     deliver(db, job)
     return job

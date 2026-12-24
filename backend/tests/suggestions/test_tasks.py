@@ -36,26 +36,18 @@ def test_only_newly_requested_suggestions_are_queued(monkeypatch: pytest.MonkeyP
     fresh, existing = SimpleNamespace(id=uuid.uuid4()), SimpleNamespace(id=uuid.uuid4())
     first, second = SimpleNamespace(name="first"), SimpleNamespace(name="second")
     answers = {"first": (fresh, True), "second": (existing, False)}
-    monkeypatch.setattr(service, "request", lambda _db, finding: answers[finding.name])
+    monkeypatch.setattr(
+        service, "request", lambda _db, finding, requested_by: answers[finding.name]
+    )
     sent: list[tuple[str, list[str]]] = []
     monkeypatch.setattr(analysis_orchestrator, "send", lambda name, args: sent.append((name, args)))
 
-    queued = suggestion_tasks.for_run(FakeDb([first, second]), SimpleNamespace(id=uuid.uuid4()))  # type: ignore[arg-type]
+    queued = suggestion_tasks.for_run(
+        FakeDb([first, second]), SimpleNamespace(id=uuid.uuid4(), started_by=None)
+    )  # type: ignore[arg-type]
 
     assert queued == [fresh.id]
     assert sent == [(service.GENERATE, [str(fresh.id)])]
-
-
-def test_without_a_model_the_suggestion_stays_pending(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
-    monkeypatch.setattr(suggestion_tasks, "get_llm_client", lambda: None)
-    monkeypatch.setattr(suggestion_tasks, "session_scope", lambda: pytest.fail("no session"))
-
-    with caplog.at_level("INFO"):
-        assert suggestion_tasks.generate_task.run("s-1") is None
-
-    assert "No LLM configured: suggestion s-1 stays pending" in caplog.text
 
 
 @pytest.mark.parametrize(
@@ -64,7 +56,9 @@ def test_without_a_model_the_suggestion_stays_pending(
 def test_generate_returns_the_stored_status(
     monkeypatch: pytest.MonkeyPatch, row: Any, expected: str | None
 ) -> None:
-    session, llm = object(), object()
+    llm = object()
+    asked = SimpleNamespace(requested_by="reader", project_id="project")
+    session = SimpleNamespace(get=lambda *_: asked)
 
     @contextmanager
     def scope() -> Iterator[object]:
@@ -76,7 +70,11 @@ def test_generate_returns_the_stored_status(
         seen.append((db, suggestion_id, client))
         return row
 
-    monkeypatch.setattr(suggestion_tasks, "get_llm_client", lambda: llm)
+    monkeypatch.setattr(
+        suggestion_tasks,
+        "get_llm_client",
+        lambda *who: llm if who == ("reader", "project") else None,
+    )
     monkeypatch.setattr(suggestion_tasks, "session_scope", scope)
     monkeypatch.setattr(service, "generate", generate)
     suggestion_id = uuid.uuid4()

@@ -36,8 +36,14 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.classification.budget import BudgetExceededError
-from app.classification.llm_client import LLMClient, LLMError
+from app.classification.llm_client import (
+    AIKeyError,
+    LLMClient,
+    LLMError,
+    LLMRateLimitedError,
+)
 from app.classification.prompting import _as_data, _pack, _schema_json, load_prompt
+from app.services.ai_keys import State, reason
 
 PROMPT_VERSION = "srs-section-v1"
 ATTEMPTS = 2
@@ -142,7 +148,8 @@ def write_section(
     baseline_ids: set[str],
     instruction: str | None = None,
 ) -> SectionDraft:
-    """One checked narrative section, or :class:`SectionUnavailable`."""
+    """One checked narrative section, or :class:`SectionUnavailable`. A rate limit passes
+    through (``LLMRateLimitedError``): what to do about a pause is the caller's decision."""
     system = load_prompt("srs_section_system", "v1").substitute(
         section_title=spec.title,
         section_guidance=spec.guidance,
@@ -162,6 +169,11 @@ def write_section(
             output = llm.complete_json(system, user, SectionOutput, project_id=project_id)
         except BudgetExceededError:
             raise SectionUnavailable(spec.key, "LLM budget used up", llm.calls - before) from None
+        except LLMRateLimitedError:
+            raise  # the caller waits, or gives up
+        except AIKeyError as error:
+            why = reason(State(error.state)) or type(error).__name__
+            raise SectionUnavailable(spec.key, why, llm.calls - before) from None
         except LLMError as error:
             raise SectionUnavailable(spec.key, type(error).__name__, llm.calls - before) from None
         reasons = problems(output.body, output.cited_ids, known_ids=known_ids,

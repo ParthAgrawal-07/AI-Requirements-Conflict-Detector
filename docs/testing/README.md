@@ -33,7 +33,7 @@ E2E, security audit, Docker builds, deploy). Evidence:
 
 | Spec | Why it is skipped |
 |---|---|
-| `cp2_full_loop.spec.ts` | Needs a model key on the stack (`E2E_LLM=1`); CI has none. The loop's backend steps (rule conflict → auto issue → suggestions → change request → merge → comparison) are covered by backend tests |
+| `cp2_full_loop.spec.ts` | Needs a Groq key (`E2E_GROQ_KEY`); CI has none. The loop's backend steps (rule conflict → auto issue → suggestions → change request → merge → comparison) are covered by backend tests |
 | `smoke.spec.ts` "production hides the API docs and schema" | Only meaningful in production mode; CI runs it separately against the production Caddy configuration, where it passes (the "1 passed" above) |
 | `change_request.spec.ts` "change request on a protected requirement needs a compliance approval" | `test.fixme` placeholder; the rule is covered by backend tests (`tests/api/test_compliance.py`, `test_review_merge.py`) |
 

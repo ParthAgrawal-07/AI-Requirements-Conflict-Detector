@@ -9,8 +9,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.api.deps import get_caller_llm
 from app.classification.budget import CountingBudget, get_budget_guard
-from app.classification.llm_client import FakeTransport, LLMClient, get_llm_client
+from app.classification.llm_client import FakeTransport, LLMClient
 from app.core import rate_limit
 from app.core.permissions import DefaultRole
 from app.core.rate_limit import InMemoryRateLimiter, get_rate_limiter
@@ -47,11 +48,11 @@ def setup() -> Iterator[Setup]:
     state = Setup()
     limiter = InMemoryRateLimiter(clock=lambda: 30.0)
     app.dependency_overrides[get_embedder] = HashingEmbedder
-    app.dependency_overrides[get_llm_client] = lambda: state.llm
+    app.dependency_overrides[get_caller_llm] = lambda: state.llm
     app.dependency_overrides[get_budget_guard] = lambda: state.budget
     app.dependency_overrides[get_rate_limiter] = lambda: limiter
     yield state
-    for dependency in (get_embedder, get_llm_client, get_budget_guard, get_rate_limiter):
+    for dependency in (get_embedder, get_caller_llm, get_budget_guard, get_rate_limiter):
         app.dependency_overrides.pop(dependency, None)
 
 
@@ -243,7 +244,7 @@ def test_improve_wording_without_a_model_or_budget(
     setup.llm = None
     response = client.post(url(project, "improve-wording"), json={"text": DRAFT},
                            headers=headers_for(writer))  # fmt: skip
-    assert (response.status_code, response.json()["error"]["code"]) == (503, "ai_unavailable")
+    assert (response.status_code, response.json()["error"]["code"]) == (409, "ai_key_missing")
 
     setup.budget = CountingBudget(0)
     setup.llm = LLMClient(FakeTransport(["{}"]), setup.budget)

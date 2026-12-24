@@ -248,12 +248,12 @@ def scope(monkeypatch: pytest.MonkeyPatch) -> list[object]:
 
     @contextmanager
     def session_scope() -> Iterator[object]:
-        session = object()
+        session = SimpleNamespace(get=lambda *_: None)
         sessions.append(session)
         yield session
 
     monkeypatch.setattr(tasks, "session_scope", session_scope)
-    monkeypatch.setattr(tasks, "get_llm_client", lambda: "llm")
+    monkeypatch.setattr(tasks, "_llm_for", lambda _subject, _asked_by: "llm")
     return sessions
 
 
@@ -277,9 +277,9 @@ WRAPPERS = [
 @pytest.mark.parametrize(("task", "target"), WRAPPERS)
 class TestWrappers:
     def test_no_llm_configured_does_nothing(
-        self, task: Any, target: str, monkeypatch: pytest.MonkeyPatch
+        self, task: Any, target: str, scope: list[object], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        monkeypatch.setattr(tasks, "get_llm_client", lambda: None)
+        monkeypatch.setattr(tasks, "_llm_for", lambda _subject, _asked_by: None)
         monkeypatch.setattr(tasks, target, _returning(AssertionError("called"), []))
 
         assert task.run(str(uuid.uuid4())) is None
@@ -293,7 +293,7 @@ class TestWrappers:
         subject, run = uuid.uuid4(), uuid.uuid4()
 
         assert task.run(str(subject), str(run)) == str(finding.id)
-        assert seen == [(scope[0], subject, "llm", run)]
+        assert seen == [(scope[-1], subject, "llm", run)]
 
     def test_no_finding_and_no_run(
         self, task: Any, target: str, scope: list[object], monkeypatch: pytest.MonkeyPatch

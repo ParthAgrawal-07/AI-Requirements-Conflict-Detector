@@ -189,7 +189,7 @@ def test_failed_follow_ups_are_logged_and_never_reopen_the_run(
         def on_run(self, run: AnalysisRun) -> None:
             boom()
 
-    monkeypatch.setattr(llm_client, "get_llm_client", lambda: None)
+    monkeypatch.setattr(llm_client, "get_llm_client", lambda *_: None)
     monkeypatch.setattr(rule_checker, "on_run", boom)
     monkeypatch.setattr(issues, "ConflictIssueOpener", BrokenOpener)
     monkeypatch.setattr(deltas, "run_finished", boom)
@@ -199,7 +199,7 @@ def test_failed_follow_ups_are_logged_and_never_reopen_the_run(
         db_session,
         project,
         status=AnalysisRunStatus.DONE,
-        error_message=orchestrator.NO_LLM,
+        error_message=orchestrator.LOCAL_ONLY,
         finished_at=datetime.now(UTC),
     )
 

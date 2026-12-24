@@ -50,6 +50,10 @@ class BudgetGuard(Protocol):
         """Count one call, or raise :class:`BudgetExceededError` if none is left."""
         ...
 
+    def release(self, project_id: uuid.UUID | None) -> None:
+        """Give one call back: the provider turned it away without doing any work."""
+        ...
+
     def remaining(self, project_id: uuid.UUID | None) -> int | None:
         """Calls left this month, or ``None`` when unlimited."""
         ...
@@ -59,6 +63,9 @@ class UnlimitedBudget:
     """No limit (Sprints 0–2, tests)."""
 
     def reserve(self, project_id: uuid.UUID | None) -> None:
+        return None
+
+    def release(self, project_id: uuid.UUID | None) -> None:
         return None
 
     def remaining(self, project_id: uuid.UUID | None) -> int | None:
@@ -77,6 +84,9 @@ class CountingBudget:
         if used >= self._allowance:
             raise BudgetExceededError(project_id)
         self._used[project_id] = used + 1
+
+    def release(self, project_id: uuid.UUID | None) -> None:
+        self._used[project_id] = max(0, self._used.get(project_id, 0) - 1)
 
     def remaining(self, project_id: uuid.UUID | None) -> int | None:
         return self._allowance - self._used.get(project_id, 0)
@@ -116,6 +126,12 @@ class RedisBudget:
                 raise BudgetExceededError(project_id)
         except redis.RedisError:
             logger.warning("LLM budget counter unavailable; call for %s not counted", project_id)
+
+    def release(self, project_id: uuid.UUID | None) -> None:
+        try:
+            self._client.decr(self.key(project_id))
+        except redis.RedisError:
+            logger.warning("LLM budget counter unavailable; call for %s stays counted", project_id)
 
     def remaining(self, project_id: uuid.UUID | None) -> int | None:
         try:

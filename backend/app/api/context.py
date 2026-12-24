@@ -104,7 +104,7 @@ def put_context(
     project = _project(db, project_id)
     db.refresh(project)
     if result.activated:  # leaving Setup: analyse what was uploaded meanwhile (FR-103)
-        analysis_orchestrator.analyse_project(db, project.id)
+        analysis_orchestrator.analyse_project(db, project.id, started_by=ctx.user.id)
     return ContextSaveResult(
         context=_read(db, project),
         created=result.created,
@@ -167,7 +167,7 @@ def draft_context(
         db,
         project_id=project_id,
         sections=sections,
-        drafter=get_brief_drafter(project_id=project_id),
+        drafter=get_brief_drafter(user_id=ctx.user.id, project_id=project_id),
         document=document,
         actor=ctx.user,
     )

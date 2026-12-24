@@ -13,6 +13,8 @@ from app.core.database import session_scope
 from app.core.errors import AppError
 
 if TYPE_CHECKING:
+    from app.classification.llm_client import LLMClient, LLMUnavailableError
+    from app.services.analysis_orchestrator import WorkKind
     from app.services.jobs import Attempt
     from app.services.processing import ProcessingOutcome
 
@@ -125,7 +127,6 @@ def expire_join_codes_task() -> list[int]:
 def run_document_task(document_id: str) -> str | None:
     """Embed a processed document, then (once the project is active) find candidate pairs and fan
     out their classification. Returns the analysis run id, or ``None`` while in Setup."""
-    from app.classification.llm_client import get_llm_client
     from app.embeddings.artifacts import ModelUnavailableError
     from app.embeddings.model import get_embedder
     from app.embeddings.store import embed_document
@@ -137,7 +138,8 @@ def run_document_task(document_id: str) -> str | None:
         attempt = jobs.begin(db, jobs.RUN_DOCUMENT, subject)
         try:
             embed_document(db, subject, get_embedder())
-            run = start_document_run(db, subject, llm_configured=get_llm_client() is not None)
+            asked_by = jobs.requester(db, jobs.RUN_DOCUMENT, subject)
+            run = start_document_run(db, subject, started_by=asked_by)
         except ModelUnavailableError:
             if attempt is None:
                 raise
@@ -167,17 +169,11 @@ def run_requirement_task(run_id: str) -> str | None:
     """Live analysis of a posted requirement (US-31): embed it, pair it with its neighbours and
     fan out. Returns the run id, or ``None`` if the run was not waiting to start. A failed start
     hands the run back as queued, so the retry (or the project's next activation) starts it."""
-    from app.classification.llm_client import get_llm_client
     from app.embeddings.model import get_embedder
     from app.services.analysis_orchestrator import start_requirement_run
 
     with session_scope() as db:
-        run = start_requirement_run(
-            db,
-            uuid.UUID(run_id),
-            llm_configured=get_llm_client() is not None,
-            embedder=get_embedder(),
-        )
+        run = start_requirement_run(db, uuid.UUID(run_id), embedder=get_embedder())
         return str(run.id) if run else None
 
 
@@ -194,57 +190,91 @@ def after_run_task(run_id: str, transition: str = "closed") -> None:
 def resume_waiting_task() -> list[str]:
     """Resume runs parked for budget once their project has calls left (NFR-28, Celery beat)."""
     from app.classification.budget import get_budget_guard
-    from app.classification.llm_client import get_llm_client
     from app.services.analysis_orchestrator import resume_waiting
 
     with session_scope() as db:
-        resumed = resume_waiting(
-            db, budget=get_budget_guard(), llm_configured=get_llm_client() is not None
-        )
+        resumed = resume_waiting(db, budget=get_budget_guard())
         return [str(run_id) for run_id in resumed]
 
 
 @celery_app.task(name="analysis.recover")
 def recover_analysis_task() -> None:
     """Retry the deliveries of running analyses (US-03). Whole documents: ``jobs.deliver``."""
-    from app.classification.llm_client import get_llm_client
     from app.services.analysis_orchestrator import recover_analysis
 
     with session_scope() as db:
-        recover_analysis(db, llm_configured=get_llm_client() is not None)
+        recover_analysis(db)
 
 
 def _backoff(retries: int) -> int:
     return int(min(300, 10 * 2**retries))
 
 
+LATER = "later"  # Groq asked for a pause; the item is sent again after it
+
+
+def _llm_of(db: Session, run_id: uuid.UUID) -> "LLMClient | None":
+    """The AI of the run's work, on the key of the person who started it (ADR-57)."""
+    from app.classification.llm_client import get_llm_client
+    from app.models import AnalysisRun
+
+    run = db.get(AnalysisRun, run_id)
+    return get_llm_client(run.started_by, run.project_id) if run is not None else None
+
+
+def _comes_back(
+    task: Task,
+    db: Session,
+    exc: "LLMUnavailableError",
+    run_id: uuid.UUID,
+    kind: "WorkKind",
+    subjects: list[uuid.UUID],
+) -> bool:
+    """The provider did not serve the call. After a pause Groq asked for the items are sent again
+    (``True``); an outage retries this task (raises). ``False``: give up on them."""
+    from app.classification.llm_client import LLMRateLimitedError
+    from app.services import analysis_orchestrator as orchestrator
+
+    db.rollback()
+    if isinstance(exc, LLMRateLimitedError):
+        return orchestrator.defer(db, run_id, kind, subjects, exc.retry_after or 60)
+    if task.request.retries < (task.max_retries or 0):
+        raise task.retry(exc=exc, countdown=_backoff(task.request.retries)) from exc
+    return False
+
+
+def _gave_up(exc: "LLMUnavailableError") -> str:
+    from app.classification.llm_client import LLMRateLimitedError
+
+    return "rate_limited" if isinstance(exc, LLMRateLimitedError) else "provider_unavailable"
+
+
 @celery_app.task(name="analysis.classify_pair", bind=True, max_retries=5)
 def classify_pair_in_run_task(self: Task, run_id: str, pair_id: str) -> str:
     """Classify one pair of a run and count it (done, failed or waiting for budget)."""
     from app.classification.budget import BudgetExceededError
-    from app.classification.llm_client import LLMUnavailableError, get_llm_client
+    from app.classification.llm_client import LLMUnavailableError
     from app.classification.tasks import classify_candidate_pair
     from app.models import CandidatePair, ClassificationStatus
     from app.services import analysis_orchestrator as orchestrator
 
     run_uuid, pair_uuid = uuid.UUID(run_id), uuid.UUID(pair_id)
-    llm = get_llm_client()
     with session_scope() as db:
         if not orchestrator.work_pending(db, run_uuid, "pair", pair_uuid):
             return "skipped"
+        llm = _llm_of(db, run_uuid)
         try:
             if llm is not None:
                 classify_candidate_pair(db, pair_uuid, llm, run_id=run_uuid)
         except LLMUnavailableError as exc:
-            if self.request.retries < (self.max_retries or 0):
-                raise self.retry(exc=exc, countdown=_backoff(self.request.retries)) from exc
-            db.rollback()
+            if _comes_back(self, db, exc, run_uuid, "pair", [pair_uuid]):
+                return LATER
             pair = db.get(CandidatePair, pair_uuid, with_for_update=True)
             if (
                 pair is not None and pair.classification_status is ClassificationStatus.PENDING
             ):  # gave up: recorded, never dropped (G1)
                 pair.classification_status = ClassificationStatus.FAILED
-                pair.last_error = "provider_unavailable"
+                pair.last_error = _gave_up(exc)
                 db.commit()
         except BudgetExceededError:
             db.rollback()
@@ -260,33 +290,32 @@ def classify_group_in_run_task(self: Task, run_id: str, anchor_id: str, *pair_id
     """Classify the pairs of one group (all share ``anchor_id``) in one LLM call and count each
     (done, failed or waiting for budget). A retry pays only for the pairs still pending."""
     from app.classification.budget import BudgetExceededError
-    from app.classification.llm_client import LLMUnavailableError, get_llm_client
+    from app.classification.llm_client import LLMUnavailableError
     from app.classification.tasks import classify_pair_group
     from app.models import CandidatePair, ClassificationStatus
     from app.services import analysis_orchestrator as orchestrator
 
     run_uuid, anchor_uuid = uuid.UUID(run_id), uuid.UUID(anchor_id)
     ids = [uuid.UUID(pair_id) for pair_id in pair_ids]
-    llm = get_llm_client()
     with session_scope() as db:
         ids = [
             pair_id for pair_id in ids if orchestrator.work_pending(db, run_uuid, "pair", pair_id)
         ]
         if not ids:
             return "skipped"
+        llm = _llm_of(db, run_uuid)
         try:
             if llm is not None:
                 classify_pair_group(db, anchor_uuid, ids, llm, run_id=run_uuid)
         except LLMUnavailableError as exc:
-            if self.request.retries < (self.max_retries or 0):
-                raise self.retry(exc=exc, countdown=_backoff(self.request.retries)) from exc
-            db.rollback()
+            if _comes_back(self, db, exc, run_uuid, "pair", ids):
+                return LATER
             for pair in db.scalars(
                 select(CandidatePair).where(CandidatePair.id.in_(ids)).with_for_update()
             ):
                 if pair.classification_status is ClassificationStatus.PENDING:
                     pair.classification_status = ClassificationStatus.FAILED  # gave up (G1)
-                    pair.last_error = "provider_unavailable"
+                    pair.last_error = _gave_up(exc)
             db.commit()
         except BudgetExceededError:
             db.rollback()
@@ -301,23 +330,22 @@ def classify_group_in_run_task(self: Task, run_id: str, anchor_id: str, *pair_id
 def check_requirement_in_run_task(self: Task, run_id: str, requirement_id: str) -> str:
     """Check one requirement of a run for Ambiguous / Incomplete and count it."""
     from app.classification.budget import BudgetExceededError
-    from app.classification.llm_client import LLMUnavailableError, get_llm_client
+    from app.classification.llm_client import LLMUnavailableError
     from app.classification.tasks import classify_requirement
     from app.services import analysis_orchestrator as orchestrator
 
     run_uuid, requirement_uuid = uuid.UUID(run_id), uuid.UUID(requirement_id)
-    llm = get_llm_client()
     budget = False
     with session_scope() as db:
         if not orchestrator.work_pending(db, run_uuid, "check", requirement_uuid):
             return "skipped"
+        llm = _llm_of(db, run_uuid)
         try:
             if llm is not None:
                 classify_requirement(db, requirement_uuid, llm, run_id=run_uuid)
         except LLMUnavailableError as exc:
-            if self.request.retries < (self.max_retries or 0):
-                raise self.retry(exc=exc, countdown=_backoff(self.request.retries)) from exc
-            db.rollback()
+            if _comes_back(self, db, exc, run_uuid, "check", [requirement_uuid]):
+                return LATER
         except BudgetExceededError:
             db.rollback()
             budget = True

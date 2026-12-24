@@ -25,7 +25,7 @@ import statistics
 import uuid
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, select
@@ -58,12 +58,16 @@ from app.models.suggestion import (
 )
 from app.realtime import bus
 from app.realtime.events import suggestion_ready
+from app.services import ai_keys
 from app.services.access import AccessContext
+from app.services.ai_keys import USABLE, State
 from app.services.review_state import involved_requirements
 
 logger = logging.getLogger(__name__)
 
 GENERATE = "suggestions.generate"
+KEY_ERROR = "ai_key_"  # followed by an ai_keys.State
+RETRY_AFTER = timedelta(minutes=10)
 EXAMPLES = 5
 REJECTIONS = ("rejected_meaning", "rejected_infeasible", "rejected_missing_context")
 
@@ -106,10 +110,19 @@ def request(
     change_request_id: uuid.UUID | None = None,
 ) -> tuple[Suggestion, bool]:
     """The finding's live suggestion, or a new pending one (and whether it is new; commits).
-    With an ``instruction`` the live one is superseded: that is a regeneration."""
+    With an ``instruction`` the live one is superseded: that is a regeneration.
+
+    It is written on the key of ``requested_by`` (ADR-57). When that key does not work there is
+    nothing to wait for: the new row is failed from the start, with ``ai_key_<state>`` as its
+    error, and the next person to look whose key works gets a real one."""
+    state = ai_keys.state_for(db, requested_by, finding.project_id)
     current = live(db, finding.id)
-    if current is not None and instruction is None and current.status != FAILED:
-        return current, False
+    if current is not None and instruction is None:
+        if current.status != FAILED or state is not State.READY:
+            return current, False
+        # Every try costs the reader's own quota, and an open page asks every few seconds.
+        if not _about_a_key(current) and current.updated_at > datetime.now(UTC) - RETRY_AFTER:
+            return current, False
     if current is not None:
         current.status = SUPERSEDED
         db.flush()
@@ -117,7 +130,8 @@ def request(
         finding_id=finding.id,
         project_id=finding.project_id,
         category=finding.category.value,
-        status=PENDING,
+        status=PENDING if state in USABLE else FAILED,
+        error=None if state in USABLE else KEY_ERROR + state.value,
         instruction=instruction,
         requested_by=requested_by,
         change_request_id=change_request_id,
@@ -134,7 +148,19 @@ def request(
         db.commit()
         return theirs, False
     db.commit()
-    return row, True
+    return row, row.status == PENDING
+
+
+def _about_a_key(row: Suggestion) -> bool:
+    return (row.error or "").startswith(KEY_ERROR)
+
+
+def give_up(db: Session, suggestion_id: uuid.UUID, state: State) -> None:
+    """The key stopped working before the options were written."""
+    row = db.get(Suggestion, suggestion_id, with_for_update=True, populate_existing=True)
+    if row is not None and row.status == PENDING:
+        row.status, row.error = FAILED, KEY_ERROR + state.value
+    db.commit()
 
 
 def examples(db: Session, project: Project, category: str) -> list[Example]:
@@ -195,7 +221,10 @@ def generate(db: Session, suggestion_id: uuid.UUID, llm: LLMClient) -> Suggestio
         return row
     row.llm_calls += calls
     if output is None:
-        row.status, row.error = FAILED, "no_valid_options"
+        state = ai_keys.state_for(db, row.requested_by, project.id)
+        about_key = state not in USABLE
+        row.status = FAILED
+        row.error = KEY_ERROR + state.value if about_key else "no_valid_options"
     else:
         by_label = {i.id: r.id for i, r in zip(inputs, requirements, strict=True)}
         row.options = [

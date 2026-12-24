@@ -93,11 +93,14 @@ a single-Alembic-head check, and Docker builds. Run the same locally before push
 - Default and CI runs never call a real LLM. Mock the transport.
 - New routes get a happy-path test, a 403 test and a 404-for-non-member test.
 
-## 6. AI / LLM rules (ADR-31, `docs/engineering/ai-providers.md`)
+## 6. AI / LLM rules (ADR-31, ADR-57, `docs/engineering/ai-providers.md`)
 
-- Providers: **Google Gemini** (primary) and **Groq** (backup). No Anthropic or OpenAI code or dependencies.
+- Providers: **Groq** in the app; **Google Gemini** with Groq as backup in the benchmark (`eval/`). No Anthropic or OpenAI
+  code or dependencies.
+- Every AI call of the app runs on the Groq key of the person whose action started it: `get_llm_client(user_id, project_id)`.
+  Never fall back to a shared key or to another person's. `None` means do the work without AI and say why.
 - All LLM calls go through `LLMClient` and its transports in `app/classification/`. No provider SDK calls anywhere else.
-- Fail over to Groq only when Gemini is *unavailable* (rate limit, 5xx, timeout, network). Never fail over on a
+- In the benchmark, fail over to Groq only when Gemini is *unavailable* (rate limit, 5xx, timeout, network). Never fail over on a
   refusal or on invalid output.
 - Validate every LLM reply against its Pydantic schema. Record the provider and model on every stored AI result.
 - Prompts live in `prompts/` folders as versioned files, not inline strings.

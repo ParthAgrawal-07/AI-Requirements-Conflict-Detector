@@ -159,9 +159,9 @@ def test_without_an_api_key_there_is_no_client(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setenv("GEMINI_API_KEY", "")
     monkeypatch.setenv("GROQ_API_KEY", "")
     get_settings.cache_clear()
-    llm_client.get_llm_client.cache_clear()
+    llm_client.get_benchmark_client.cache_clear()
     try:
-        assert llm_client.get_llm_client() is None
+        assert llm_client.get_benchmark_client() is None
     finally:
         get_settings.cache_clear()
-        llm_client.get_llm_client.cache_clear()
+        llm_client.get_benchmark_client.cache_clear()

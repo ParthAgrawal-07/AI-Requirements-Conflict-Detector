@@ -28,7 +28,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.classification.context_pack import ContextPackBuilder
-from app.classification.llm_client import LLMClient
+from app.classification.llm_client import LLMClient, LLMRateLimitedError
 from app.classification.srs_sections import SPECS, SectionUnavailable, write_section
 from app.core.errors import AppError, ConflictError, ForbiddenError, NotFoundError
 from app.export import open_items
@@ -46,6 +46,7 @@ from app.models.srs import SrsDocument, SrsSection
 from app.realtime import bus
 from app.realtime.events import SRS_DRAFT_READY, SRS_SECTION_READY, srs_event
 from app.services.access import AccessContext
+from app.services.ai_keys import State, reason
 from app.srs import inputs as section_inputs
 from app.srs import outline, readiness
 
@@ -238,8 +239,10 @@ def write_one(
     data: section_inputs.SectionInputs,
     *,
     pack: str,
+    patient: bool = False,
 ) -> bool:
-    """Write (or rewrite) one narrative section; template text when the model cannot."""
+    """Write (or rewrite) one narrative section; template text when the model cannot. When
+    ``patient``, a rate limit raises and leaves the section waiting: the task comes back to it."""
     db.refresh(document, attribute_names=["status"])
     if document.status not in OPEN_STATUSES:
         return False
@@ -262,6 +265,11 @@ def write_one(
                 baseline_ids=data.baseline_ids,
                 instruction=section.instruction,
             )
+        except LLMRateLimitedError:
+            if patient:
+                raise
+            body = outline.template_text(section.key, data.brief, data.values)
+            note = f"Template text: the AI could not write this section ({reason(State.LIMITED)})."
         except SectionUnavailable as error:
             calls = error.llm_calls
             body = outline.template_text(section.key, data.brief, data.values)
@@ -270,7 +278,13 @@ def write_one(
             body, source, model, calls = draft.body, "llm", draft.model, draft.llm_calls
     else:
         body = outline.template_text(section.key, data.brief, data.values)
-        note = None if spec is None else "Template text: no AI model is configured."
+        note = (
+            None
+            if spec is None
+            else (
+                "Template text: the AI needs a working Groq key on the account of whoever asks for it."
+            )
+        )
     # Serialize the write with discard only after the provider has finished.
     db.refresh(document, attribute_names=["status", "llm_calls"], with_for_update=True)
     db.refresh(section, with_for_update=True)
@@ -290,7 +304,9 @@ def write_one(
     return True
 
 
-def generate(db: Session, srs_id: uuid.UUID, llm: LLMClient | None) -> SrsDocument | None:
+def generate(
+    db: Session, srs_id: uuid.UUID, llm: LLMClient | None, *, patient: bool = False
+) -> SrsDocument | None:
     """Write every narrative section still waiting (the ``srs.generate`` task)."""
     document = db.get(SrsDocument, srs_id)
     if document is None or document.status != "generating":
@@ -307,9 +323,12 @@ def generate(db: Session, srs_id: uuid.UUID, llm: LLMClient | None) -> SrsDocume
     ).all()
     for section in waiting:
         try:
-            write_one(db, project, document, section, llm, data, pack=pack)
+            write_one(db, project, document, section, llm, data, pack=pack, patient=patient)
             if document.status != "generating":
                 return None
+        except LLMRateLimitedError:
+            db.rollback()
+            raise  # what is written stays; the rest waits
         except Exception:
             db.rollback()
             logger.exception("SRS %s section %s failed", srs_id, section.key)

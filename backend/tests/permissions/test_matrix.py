@@ -768,17 +768,17 @@ def world(
 def api(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[TestClient]:
+    from app.api.deps import get_caller_llm
     from app.classification.budget import UnlimitedBudget, get_budget_guard
-    from app.classification.llm_client import get_llm_client
     from app.main import app
 
     monkeypatch.setattr(document_service, "dispatch_processing", lambda _id: "task-1")
     app.dependency_overrides[get_storage] = lambda: LocalFileStorage(tmp_path / "uploads")
     app.dependency_overrides[get_embedder] = HashingEmbedder
-    app.dependency_overrides[get_llm_client] = lambda: None
+    app.dependency_overrides[get_caller_llm] = lambda: None
     app.dependency_overrides[get_budget_guard] = UnlimitedBudget
     yield client
-    for dependency in (get_storage, get_embedder, get_llm_client, get_budget_guard):
+    for dependency in (get_storage, get_embedder, get_caller_llm, get_budget_guard):
         app.dependency_overrides.pop(dependency, None)
 
 

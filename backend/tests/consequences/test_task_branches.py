@@ -245,18 +245,19 @@ def test_a_failing_narrative_still_publishes_the_checked_event(
 def test_queue_checks_sends_the_build_task(monkeypatch: pytest.MonkeyPatch) -> None:
     sent: list[tuple[str, list[str]]] = []
     monkeypatch.setattr(analysis_orchestrator, "send", lambda name, args: sent.append((name, args)))
-    change_request_id = uuid.uuid4()
+    change_request_id, asker = uuid.uuid4(), uuid.uuid4()
 
-    consequence_tasks.queue_checks(change_request_id)
+    consequence_tasks.queue_checks(change_request_id, asker)
 
-    assert sent == [(consequence_tasks.BUILD, [str(change_request_id)])]
+    assert sent == [(consequence_tasks.BUILD, [str(change_request_id), str(asker)])]
 
 
 @pytest.mark.parametrize("built", [True, False])
 def test_build_report_task_returns_the_report_id(
     monkeypatch: pytest.MonkeyPatch, built: bool
 ) -> None:
-    session, llm, embedder = object(), object(), object()
+    llm, embedder, asker = object(), object(), uuid.uuid4()
+    session = SimpleNamespace(get=lambda *_: SimpleNamespace(project_id="project"))
     report = SimpleNamespace(id=uuid.uuid4()) if built else None
 
     @contextmanager
@@ -270,12 +271,14 @@ def test_build_report_task_returns_the_report_id(
         return report
 
     monkeypatch.setattr(consequence_tasks, "session_scope", scope)
-    monkeypatch.setattr(consequence_tasks, "get_llm_client", lambda: llm)
+    monkeypatch.setattr(
+        consequence_tasks, "get_llm_client", lambda *who: llm if who == (asker, "project") else None
+    )
     monkeypatch.setattr(consequence_tasks, "get_embedder", lambda: embedder)
     monkeypatch.setattr(consequence_tasks, "build_report", build)
     change_request_id = uuid.uuid4()
 
-    result = consequence_tasks.build_report_task.run(str(change_request_id))
+    result = consequence_tasks.build_report_task.run(str(change_request_id), str(asker))
 
     assert result == (str(report.id) if report else None)
     assert seen == [(session, change_request_id, llm, embedder)]

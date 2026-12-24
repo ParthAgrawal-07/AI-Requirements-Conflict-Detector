@@ -165,9 +165,10 @@ def test_without_a_model_every_narrative_section_gets_template_text(
     detail = client.get(url("srs", draft["id"]), headers=headers_for(user)).json()
     scope = next(s for s in detail["sections"] if s["key"] == "1.2_scope")
     assert scope["source"] == "template" and "[To be written" in scope["body"]
-    assert scope["note"] == "Template text: no AI model is configured."
+    assert "needs a working Groq key" in scope["note"]
 
 
+@pytest.mark.usefixtures("keys_work")
 def test_sections_are_accepted_edited_or_regenerated_and_requirements_are_locked(
     client: TestClient, db_session: Session, project: Project, user: User,
     baseline: list[Requirement], followups: list[tuple[str, list[str]]],
@@ -189,7 +190,10 @@ def test_sections_are_accepted_edited_or_regenerated_and_requirements_are_locked
                          headers=headers_for(user)).json()  # fmt: skip
     purpose = next(s for s in again["sections"] if s["key"] == "1.1_purpose")
     assert (purpose["status"], purpose["regenerations"]) == ("generating", 1)
-    assert (generator.REGENERATE, [draft["id"], "1.1_purpose"]) in followups
+    assert (
+        generator.REGENERATE,
+        [draft["id"], "1.1_purpose", str(user.id)],
+    ) in followups
     viewer = headers_for(make_user(role=DefaultRole.VIEWER))
     denied = client.patch(path("1.3_definitions"), json={"action": "accept"}, headers=viewer)
     assert denied.status_code == 403  # srs.generate is needed to review

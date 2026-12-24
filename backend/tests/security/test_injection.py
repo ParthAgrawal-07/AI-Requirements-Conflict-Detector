@@ -25,13 +25,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.api.deps import get_caller_llm
 from app.classification.budget import CountingBudget, get_budget_guard
 from app.classification.classifier import Classifier
 from app.classification.llm_client import (
     FakeTransport,
     LLMClient,
     LLMOutputError,
-    get_llm_client,
 )
 from app.classification.prompting import build_pair_messages, build_single_messages
 from app.classification.schemas import RequirementInput
@@ -90,12 +90,12 @@ def ai() -> Iterator[FakeTransport]:
 
     transport = FakeTransport(["not json"] * 10)
     llm = LLMClient(transport, CountingBudget(100))
-    app.dependency_overrides[get_llm_client] = lambda: llm
+    app.dependency_overrides[get_caller_llm] = lambda: llm
     app.dependency_overrides[get_embedder] = HashingEmbedder
     app.dependency_overrides[get_budget_guard] = lambda: CountingBudget(100)
     app.dependency_overrides[get_rate_limiter] = InMemoryRateLimiter
     yield transport
-    for dependency in (get_llm_client, get_embedder, get_budget_guard, get_rate_limiter):
+    for dependency in (get_caller_llm, get_embedder, get_budget_guard, get_rate_limiter):
         app.dependency_overrides.pop(dependency, None)
 
 

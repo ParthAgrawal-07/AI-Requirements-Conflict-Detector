@@ -534,6 +534,9 @@ classDiagram
   class FallbackTransport {
     +send(system, user) str
   }
+  class OwnKeyTransport {
+    +send(system, user) str
+  }
   class ClassificationResult {
     <<DTO>>
     +FindingCategory category
@@ -556,7 +559,9 @@ classDiagram
     +analyse(requirement_id, proposed_body) ImpactReport
   }
 
-  LLMClient ..> FallbackTransport
+  LLMClient ..> OwnKeyTransport : the app, on a person's key
+  OwnKeyTransport ..> GroqTransport : one per call
+  LLMClient ..> FallbackTransport : the benchmark
   FallbackTransport ..> GeminiTransport : primary
   FallbackTransport ..> GroqTransport : backup when unavailable
   AnalysisPipeline ..> Embedder
@@ -580,7 +585,7 @@ Contract notes:
 - `CandidateFilter.generate` builds pairs with `CandidatePair.ordered()` and **does not decide protection**: it marks pairs that touch a protected requirement so the orchestrator can route them to manual review (DR-05).
 - `Classifier.classify` accepts a *pair* or a *single requirement* because Ambiguous/Incomplete concern one requirement. Its output is a **validated** `ClassificationResult`; schema failure triggers a retry, never a partial finding (FR-15).
 - `FindingService.record` stores the model's raw answer in `original_ai_output` before anything else is derived from it.
-- `LLMClient` is the Adapter boundary: Gemini and Groq have different SDKs and error types; `Classifier` sees one interface and one error vocabulary. `FallbackTransport` switches to Groq only when Gemini is unavailable (rate limit, 5xx, timeout), never on a refusal or an invalid reply (ADR-31, [`ai-providers.md`](ai-providers.md) §3).
+- `LLMClient` is the Adapter boundary: Gemini and Groq have different SDKs and error types; `Classifier` sees one interface and one error vocabulary. In the app, `OwnKeyTransport` opens the Groq key of the person who started the work for each call (ADR-57). In the benchmark, `FallbackTransport` switches to Groq only when Gemini is unavailable (rate limit, 5xx, timeout), never on a refusal or an invalid reply (ADR-31, [`ai-providers.md`](ai-providers.md) §3).
 - `ImpactAnalyzer.analyse` is **read-only**: it embeds the proposed text and reports affected requirements without saving, which is how US-11 shows impact *before* the edit is committed.
 
 ---

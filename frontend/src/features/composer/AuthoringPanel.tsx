@@ -5,6 +5,7 @@ import type { UUID } from "../../api/types";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { WordDiff } from "../../components/WordDiff";
+import { AiKeyNotice } from "../auth/AiKeyNotice";
 import { saveDraftPreview } from "../map/history";
 import {
   lint,
@@ -45,6 +46,7 @@ export function AuthoringPanel({ projectId, text, requirementId, onUseWording }:
   return (
     <section className="authoring-panel" aria-label="Quality and checks">
       <Quality text={linted} result={result} />
+      <AiKeyNotice />
       <Preflight projectId={projectId} text={text} requirementId={requirementId} />
       <Wording projectId={projectId} text={text} onUse={onUseWording} />
     </section>
@@ -128,7 +130,7 @@ function Preflight({ projectId, text, requirementId }: { projectId: string; text
               ? "No monthly limit on this project."
               : `${data.budget.remaining} of ${data.budget.monthly} analyses left this month.`}
           </p>
-          {data.status === "unavailable" && <p className="muted small">No AI model is configured: only the lint ran.</p>}
+          {data.status === "unavailable" && <p className="muted small">The AI check is not available right now: only the lint ran.</p>}
           {data.status === "budget" && <p role="alert">This month&rsquo;s AI budget is used up.</p>}
           {data.status === "partial" && <p className="muted small">Some comparisons could not be completed.</p>}
           {data.status !== "unavailable" && data.likely_findings.length === 0 && (

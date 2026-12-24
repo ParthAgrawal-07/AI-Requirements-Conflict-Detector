@@ -37,6 +37,8 @@ from app.suggestions import service, tasks
 from tests.api.conftest import headers_for
 from tests.conftest import _run_migrations
 
+pytestmark = pytest.mark.usefixtures("keys_work")
+
 TIMEOUTS = [
     "Sessions shall time out after 30 minutes, and after 5 minutes on payment screens.",
     "Sessions shall time out after 5 minutes.",

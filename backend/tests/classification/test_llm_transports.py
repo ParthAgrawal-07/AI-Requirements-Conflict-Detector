@@ -18,6 +18,7 @@ from pydantic import SecretStr
 from app.classification.llm_client import (
     DEFAULT_THINKING_HEADROOM,
     MAX_OUTPUT_TOKENS,
+    AIKeyError,
     FakeTransport,
     FallbackTransport,
     GeminiTransport,
@@ -28,7 +29,7 @@ from app.classification.llm_client import (
     LLMRateLimitedError,
     LLMRefusedError,
     LLMUnavailableError,
-    get_llm_client,
+    get_benchmark_client,
 )
 from app.core.config import get_settings
 
@@ -161,18 +162,23 @@ class TestGeminiTransport:
 @pytest.fixture
 def groq(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
     module = types.ModuleType("groq")
-    names = [
-        "AuthenticationError",
-        "PermissionDeniedError",
-        "NotFoundError",
-        "BadRequestError",
-        "RateLimitError",
-        "APIStatusError",
-        "APIConnectionError",
-        "APITimeoutError",
-    ]
-    for name in names:
+    for name in ("APIStatusError", "APIConnectionError", "APITimeoutError"):
         setattr(module, name, type(name, (Exception,), {"message": f"{name} message"}))
+    statuses = {
+        "AuthenticationError": 401,
+        "PermissionDeniedError": 403,
+        "NotFoundError": 404,
+        "BadRequestError": 400,
+        "RateLimitError": 429,
+        "InternalServerError": 500,
+    }
+    for name, status in statuses.items():
+        body = {"error": {"message": "secret detail"}}
+        setattr(
+            module,
+            name,
+            type(name, (module.APIStatusError,), {"status_code": status, "body": body}),  # type: ignore[attr-defined]
+        )
     state = SimpleNamespace(module=module, outcome=None, calls=[], clients=[])
 
     def create(**kwargs: Any) -> Any:
@@ -221,12 +227,12 @@ class TestGroqTransport:
     @pytest.mark.parametrize(
         ("name", "expected"),
         [
-            ("AuthenticationError", LLMError),
-            ("PermissionDeniedError", LLMError),
-            ("NotFoundError", LLMError),
+            ("AuthenticationError", AIKeyError),
+            ("PermissionDeniedError", AIKeyError),
+            ("NotFoundError", AIKeyError),
             ("BadRequestError", LLMError),
             ("RateLimitError", LLMRateLimitedError),
-            ("APIStatusError", LLMUnavailableError),
+            ("InternalServerError", LLMUnavailableError),
             ("APIConnectionError", LLMUnavailableError),
             ("APITimeoutError", LLMUnavailableError),
         ],
@@ -268,18 +274,18 @@ def factory(
         "llm_fallback_provider": "groq",
     }.items():
         monkeypatch.setattr(settings, name, value)
-    get_llm_client.cache_clear()
+    get_benchmark_client.cache_clear()
 
     def build(**overrides: Any) -> LLMClient | None:
         for name, value in overrides.items():
             if name.endswith("_key") and isinstance(value, str):
                 value = SecretStr(value)
             monkeypatch.setattr(settings, name, value)
-        get_llm_client.cache_clear()
-        return get_llm_client()
+        get_benchmark_client.cache_clear()
+        return get_benchmark_client()
 
     yield build
-    get_llm_client.cache_clear()
+    get_benchmark_client.cache_clear()
 
 
 def _transport(client: LLMClient | None) -> Any:

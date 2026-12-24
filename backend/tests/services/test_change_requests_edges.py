@@ -159,7 +159,7 @@ def test_opening_a_draft_without_changes(
     cr = make_cr(db_session, requirement, proposer, status=DRAFT)
     service.update_proposal(db_session, ctx, cr, open_draft=True)
     assert cr.status in (OPEN, APPROVED) and cr.proposal_revision == 1
-    assert followups[-1] == (consequence_tasks.BUILD, [str(cr.id)])
+    assert followups[-1] == (consequence_tasks.BUILD, [str(cr.id), str(ctx.user.id)])
 
 
 def test_editing_a_draft_keeps_it_a_draft(

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Decided by the team (24 Oct 2026), recorded as ADR-31. Code still to change — see §6 |
+| **Status** | Decided by the team (24 Oct 2026), recorded as ADR-31. Since 24 Dec 2026 the app itself uses each person's own Groq key (ADR-57, §1a) |
 | **Owners** | Keval (LLM client, prompts, budget) · Heet (embedding model, retrieval) · Dhavni didi (secrets in deployment) |
 | **Supersedes** | "Anthropic Claude or OpenAI" and "all-MiniLM-L6-v2" in earlier documents, including `docs/planning/v5/` (left unchanged as the approved plan) |
 
@@ -17,6 +17,33 @@
 Every LLM call still goes through the one `LLMClient` adapter (`app/classification/llm_client.py`, ADR-28 context pack,
 NFR-38 budget): classification, clarification questions, suggestions, brief drafting, SRS narrative. Nothing else in the
 code may call a provider SDK directly.
+
+## 1a. Whose key: each person's own (ADR-57)
+
+The app calls Groq only, on the key of the person whose action started the work. The Gemini-first order below, and
+the keys in the environment, are what the benchmark in `eval/` uses.
+
+| Work | Whose key |
+|---|---|
+| Analysis of an upload, also after a retry | the person who uploaded or retried it |
+| Activating the context, *Re-analyse the project* | the manager who did it |
+| A posted requirement, a merged change | the person who posted or merged it |
+| A change request's checks | the person who opened, edited or re-ran it |
+| Suggestions and clarification questions | the person who started the analysis; if their key did not work, the next person to open the finding |
+| SRS draft, or one section again | the person who asked |
+| Pre-flight check, wording, change summary, brief draft | the person who asked |
+
+* `app/services/ai_keys.py` stores and reads keys; `OwnKeyTransport` (`app/classification/own_key.py`) opens the key for
+  one call and notes on it what Groq answered. `get_llm_client(user_id, project_id)` returns `None` when that person has
+  no usable key in that project, and the caller does its work without AI.
+* **No, wrong, blocked or unreadable key:** the work without AI is done and the result says why the AI part is missing.
+  A requirement still needs the AI's check before it can be approved (FR-98), so one posted without a key waits until a
+  manager with a working key uses *Re-analyse the project*, which sends only what the AI has not checked yet.
+  A refused key is not tried again until its owner replaces or tests it.
+* **Rate limit (429):** the pause Groq asks for is kept on the key, so nothing else asks meanwhile. A run comes back to
+  the open pairs after pauses of up to 10 minutes, for 45 minutes at most, then closes and says what was not checked.
+* **Limits:** Groq counts per organization, not per key. On 24 Dec 2026 its page listed 8,000 tokens a minute and 200,000 a
+  day for `openai/gpt-oss-120b`; a 60-requirement document uses about a day of that on a free account.
 
 ## 2. LLM client design
 
@@ -67,7 +94,7 @@ Classifier / BriefDrafter / …
   `first_verdict = None` and the hint; an error of any kind leaves the pair's None verdict. It costs one call per such
   pair (22 on benchmark v2, next to ~83 group calls). `LLM_HANDOFF_VERIFIER=false` switches it off.
 
-## 3. Failover rules
+## 3. Failover rules (benchmark only since ADR-57)
 
 | Situation | Behaviour |
 |---|---|
@@ -103,12 +130,12 @@ directory in a volume in Compose). Measure similar-hint latency again with `eval
 
 | Variable | Example | Notes |
 |---|---|---|
-| `LLM_PROVIDER` | `gemini` | primary; `groq` allowed for development |
-| `LLM_FALLBACK_PROVIDER` | `groq` | empty disables failover |
-| `GEMINI_API_KEY` | — | secret; server side only (NFR-12) |
+| `LLM_PROVIDER` | `gemini` | benchmark only: primary; `groq` allowed |
+| `LLM_FALLBACK_PROVIDER` | `groq` | benchmark only: empty disables failover |
+| `GEMINI_API_KEY` | — | benchmark only; secret |
 | `GEMINI_MODEL` | *to be decided* | see §7 |
-| `GROQ_API_KEY` | — | secret |
-| `GROQ_MODEL` | *to be decided* | see §7 |
+| `GROQ_API_KEY` | — | benchmark only; secret |
+| `GROQ_MODEL` | `openai/gpt-oss-120b` | the model every call of the app uses |
 | `LLM_TIMEOUT_SECONDS`, `LLM_MAX_RETRIES` | `60`, `2` | per provider call |
 | `LLM_PAIR_GROUP_SIZE` | `10` | candidate pairs per one-vs-many call (ADR-34); `1` = one call per pair |
 | `EMBEDDING_MODEL` | — | not built: the model is fixed in `app/embeddings/model.py` (`MODEL_NAME`, ADR-33) |

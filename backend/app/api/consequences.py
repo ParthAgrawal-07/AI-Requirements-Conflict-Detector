@@ -153,5 +153,5 @@ def rerun_checks(
     project = db.get(Project, change_request.project_id)
     if project is not None:  # the ContextGate: no consequence checks while in Setup (FR-103)
         ensure_analysis_allowed(db, project)
-    consequence_tasks.queue_checks(change_request.id)
+    consequence_tasks.queue_checks(change_request.id, ctx.user.id)
     return Response(status_code=202)

@@ -22,7 +22,12 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.classification.context_pack import ContextPack
-from app.classification.llm_client import LLMClient, LLMError
+from app.classification.llm_client import (
+    AIKeyError,
+    LLMClient,
+    LLMError,
+    LLMRateLimitedError,
+)
 from app.classification.prompting import _as_data, _pack, _schema_json, load_prompt
 from app.lint.engine import lint
 
@@ -111,6 +116,8 @@ def improve(
         before = llm.calls
         try:
             output = llm.complete_json(system, user, WordingOutput, project_id=project_id)
+        except (LLMRateLimitedError, AIKeyError):
+            raise  # the writer can do something about these
         except LLMError as error:
             calls += llm.calls - before
             logger.info("No wording suggestion: %s", type(error).__name__)

@@ -66,6 +66,7 @@ def document(db_session: Session, make_stored_document: MakeDoc) -> Document:
         task=jobs.PROCESS_DOCUMENT,
         subject_id=document.id,
         project_id=document.project_id,
+        requested_by=document.uploaded_by,
     )
     db_session.commit()
     return document
@@ -109,6 +110,7 @@ class TestDelivery:
                 task=jobs.PROCESS_DOCUMENT,
                 subject_id=stored.id,
                 project_id=stored.project_id,
+                requested_by=stored.uploaded_by,
             )
         db_session.commit()
         tried: Sent = []
@@ -221,6 +223,7 @@ class TestProcessingADocument:
             task=jobs.PROCESS_DOCUMENT,
             subject_id=document.id,
             project_id=document.project_id,
+            requested_by=document.uploaded_by,
         )
         db_session.commit()
         assert tasks.process_document_task(str(document.id)) == "failed"
@@ -287,6 +290,7 @@ class TestAnalysisJob:
             task=jobs.PROCESS_DOCUMENT,
             subject_id=document.id,
             project_id=document.project_id,
+            requested_by=document.uploaded_by,
         )
         db_session.commit()
         jobs.finish(db_session, attempt)
@@ -441,6 +445,7 @@ class TestMissingModel:
             task=jobs.RUN_DOCUMENT,
             subject_id=document.id,
             project_id=document.project_id,
+            requested_by=document.uploaded_by,
         )
         db_session.commit()
         return document

@@ -12,6 +12,7 @@ from pydantic import SecretStr
 from sqlalchemy.orm import Session
 
 from app.classification.llm_client import (
+    AIKeyError,
     LLMClient,
     LLMError,
     LLMOutputError,
@@ -97,10 +98,9 @@ class TestSnapshot:
         background = set(found) - {Component.API, Component.DATABASE}
         assert {found[part] for part in background} == {State.UNAVAILABLE}
 
-    def test_no_key_is_a_choice_not_a_fault(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        for name in ("gemini_api_key", "groq_api_key", "llm_api_key"):
-            monkeypatch.setattr(get_settings(), name, SecretStr(""))
-        assert states()[Component.AI] is State.NOT_CONFIGURED
+    def test_the_app_needs_no_key_of_its_own(self) -> None:
+        """People bring theirs (ADR-57): without a call yet, nothing is known and nothing is wrong."""
+        assert states()[Component.AI] is State.UNKNOWN
 
     def test_reporting_never_fails_the_work(self, store: FakeRedis) -> None:
         store.down = True
@@ -155,7 +155,9 @@ class TestReporters:
             (None, State.OPERATIONAL),
             (LLMRefusedError("no"), State.OPERATIONAL),
             (LLMOutputError("bad"), State.OPERATIONAL),
-            (LLMRateLimitedError("429"), State.RATE_LIMITED),
+            # One person's limit or key says nothing about the provider (ADR-57).
+            (LLMRateLimitedError("429"), State.UNKNOWN),
+            (AIKeyError("rejected"), State.UNKNOWN),
             (LLMUnavailableError("503"), State.UNAVAILABLE),
             (LLMError("401 for key abc"), State.UNAVAILABLE),
         ],
@@ -163,7 +165,7 @@ class TestReporters:
     def test_how_a_call_went(self, store: FakeRedis, error: Exception | None, state: State) -> None:
         report_health("gemini/x", error)
         assert states()[Component.AI] is state
-        assert "abc" not in store.values["status:ai_classification"]
+        assert "abc" not in str(store.values)
 
     def test_the_client_reports_every_call(self) -> None:
         seen: list[tuple[str, str | None]] = []
@@ -171,7 +173,7 @@ class TestReporters:
         def health(model: str, error: Exception | None) -> None:
             seen.append((model, type(error).__name__ if error else None))
 
-        replies: list[Any] = ["fine", LLMRateLimitedError("429")]
+        replies: list[Any] = ["fine", LLMUnavailableError("503")]
 
         def send(_system: str, _user: str) -> str:
             reply = replies.pop(0)
@@ -181,9 +183,9 @@ class TestReporters:
 
         client = LLMClient(SimpleNamespace(send=send, label="fake/x"), health=health)
         client.complete_text("s", "u")
-        with pytest.raises(LLMRateLimitedError):
+        with pytest.raises(LLMUnavailableError):
             client.complete_text("s", "u")
-        assert seen == [("fake/x", None), ("fake/x", "LLMRateLimitedError")]
+        assert seen == [("fake/x", None), ("fake/x", "LLMUnavailableError")]
 
     @pytest.mark.parametrize(
         ("present", "offline", "state"),

@@ -3,6 +3,7 @@ import { ApiError } from "../../api/client";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { useToast } from "../../components/Toast";
+import { AiKeyNotice } from "../auth/AiKeyNotice";
 import { useBaselines } from "../baselines/api";
 import {
   KIND_GROUPS,
@@ -203,7 +204,10 @@ function SummaryBox({ projectId }: { projectId: string }) {
             </p>
           )}
           {narrative && result.narrative_status === "no_model" && (
-            <p className="muted small">No AI model is configured: the counts and list above are complete.</p>
+            <>
+              <p className="muted small">The AI paragraph was not written: the counts and list above are complete.</p>
+              <AiKeyNotice />
+            </>
           )}
           {narrative && result.narrative_status === "unavailable" && (
             <p className="muted small">The AI paragraph is not available right now.</p>

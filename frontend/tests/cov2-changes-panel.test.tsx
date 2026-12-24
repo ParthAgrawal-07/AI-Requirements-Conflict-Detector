@@ -162,7 +162,7 @@ describe("ChangesPanel summary", () => {
     await user.click(screen.getByRole("checkbox", { name: /add an AI/ }));
     await user.click(screen.getByRole("button", { name: "Summarise" }));
     expect(await screen.findByText(/no counted changes/)).toBeInTheDocument();
-    expect(screen.getByText(/No AI model is configured/)).toBeInTheDocument();
+    expect(screen.getByText(/The AI paragraph was not written/)).toBeInTheDocument();
     expect(JSON.parse(String(calls.find((c) => c.method === "POST")?.body))).toEqual({
       since: new Date("2026-11-10").toISOString(),
       narrative: true,

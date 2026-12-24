@@ -65,7 +65,8 @@ def approved(
 
 
 def queue(db: Session, requirement: Requirement) -> AnalysisRun:
-    run = orchestrator.queue_requirement_run(db, requirement)
+    assert requirement.owner_id is not None
+    run = orchestrator.queue_requirement_run(db, requirement, started_by=requirement.owner_id)
     db.commit()
     return run
 
@@ -166,7 +167,7 @@ def test_in_setup_the_run_stays_queued_until_activation_dispatches_it(
     recorder = Recorder()
     project.status = ProjectStatus.ACTIVE
     db_session.commit()
-    orchestrator.analyse_project(db_session, project.id, dispatch=recorder)
+    orchestrator.analyse_project(db_session, project.id, dispatch=recorder, started_by=user.id)
 
     assert recorder.of(orchestrator.RUN_REQUIREMENT) == [[str(run.id)]]
 
@@ -182,7 +183,8 @@ def test_without_an_llm_the_run_ends_and_says_so(
     )
 
     db_session.refresh(run)
-    assert run.status is AnalysisRunStatus.DONE and run.error_message == orchestrator.NO_LLM
+    assert run.status is AnalysisRunStatus.DONE and run.error_message is not None
+    assert "has no Groq key on their account" in run.error_message
 
 
 def test_an_exhausted_budget_parks_the_run_once_and_it_resumes_when_budget_returns(
@@ -353,7 +355,8 @@ def test_a_run_resumed_without_an_llm_ends_and_says_so(
     assert orchestrator.resume_run(db_session, run.id, llm_configured=False, dispatch=recorder)
 
     db_session.refresh(run)
-    assert run.status is AnalysisRunStatus.DONE and run.error_message == orchestrator.NO_LLM
+    assert run.status is AnalysisRunStatus.DONE and run.error_message is not None
+    assert "has no Groq key on their account" in run.error_message
     assert recorder.sent == []
 
 

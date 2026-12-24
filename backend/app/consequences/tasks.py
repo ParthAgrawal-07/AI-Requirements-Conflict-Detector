@@ -191,13 +191,18 @@ def build_report(
     return report
 
 
-def queue_checks(change_request_id: uuid.UUID) -> None:
-    """Best effort: a broker outage is logged and the checks can be re-run from the page."""
-    analysis_orchestrator.send(BUILD, [str(change_request_id)])
+def queue_checks(change_request_id: uuid.UUID, asked_by: uuid.UUID) -> None:
+    """On the key of ``asked_by`` (ADR-57). Best effort: a broker outage is logged and the checks can be re-run from the page."""
+    analysis_orchestrator.send(BUILD, [str(change_request_id), str(asked_by)])
 
 
 @celery_app.task(name=BUILD)
-def build_report_task(change_request_id: str) -> str | None:
+def build_report_task(change_request_id: str, asked_by: str | None = None) -> str | None:
+    subject = uuid.UUID(change_request_id)
     with session_scope() as db:
-        report = build_report(db, uuid.UUID(change_request_id), get_llm_client(), get_embedder())
+        change_request = db.get(ChangeRequest, subject)
+        llm = None
+        if change_request is not None and asked_by is not None:
+            llm = get_llm_client(uuid.UUID(asked_by), change_request.project_id)
+        report = build_report(db, subject, llm, get_embedder())
         return str(report.id) if report else None

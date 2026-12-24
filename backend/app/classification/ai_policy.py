@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from sqlalchemy.orm import Session
 
 PROVIDERS = ("gemini", "groq")
+OWN_KEY_PROVIDER = "groq"  # what people's own keys are for (ADR-57)
 
 
 @dataclass(frozen=True)
@@ -53,4 +54,4 @@ def load_policy(project_id: uuid.UUID | None) -> AIPolicy:
 
 def external_ai_allowed(db: Session, project_id: uuid.UUID) -> bool:
     policy = policy_of(db, project_id)
-    return policy.external and bool(policy.providers)
+    return policy.external and OWN_KEY_PROVIDER in policy.providers

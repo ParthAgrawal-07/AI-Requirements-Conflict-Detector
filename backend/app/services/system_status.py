@@ -188,10 +188,6 @@ def _reported(component: Component, reports: Mapping[str, dict[str, Any]]) -> Co
 
 
 def _ai(reports: Mapping[str, dict[str, Any]]) -> ComponentStatus:
-    settings = get_settings()
-    # An empty ``SecretStr`` is falsy, so this asks "is a key set?" without reading one.
-    if not any((settings.gemini_api_key, settings.groq_api_key, settings.llm_api_key)):
-        return ComponentStatus(
-            Component.AI, State.NOT_CONFIGURED, "No AI provider is set up; the rules still run."
-        )
+    # Every person brings their own key (ADR-57), so there is nothing to set up here: this says
+    # whether Groq answers. What is wrong with one key stands on its owner's account page.
     return _reported(Component.AI, reports)

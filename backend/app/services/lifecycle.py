@@ -219,7 +219,9 @@ def transition(
         state = readiness(db, requirement)
         if not state.analysis_current:
             raise ConflictError(
-                "Analysis has not finished on the current text", code="analysis_not_current"
+                "The AI has not checked the current text. Wait for its analysis to finish, or have a "
+                "manager with a working Groq key re-analyse the project.",
+                code="analysis_not_current",
             )
         if state.needs_signoff:
             raise ConflictError(

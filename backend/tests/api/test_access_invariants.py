@@ -54,6 +54,11 @@ AUTHENTICATED_ONLY = {
     ("POST", "/api/v1/join"),  # a signed-in user entering a code: not yet a member (US-25)
     # The composer's private drafts belong to their author (FR-81); the service requires that
     # they may still view the draft's project.
+    # One’s own Groq key; nobody can reach another person’s (ADR-57).
+    ("GET", "/api/v1/me/groq-key"),
+    ("PUT", "/api/v1/me/groq-key"),
+    ("DELETE", "/api/v1/me/groq-key"),
+    ("POST", "/api/v1/me/groq-key/test"),
     ("GET", "/api/v1/me/drafts"),
     ("POST", "/api/v1/me/drafts"),
     ("GET", "/api/v1/me/drafts/{draft_id}"),
