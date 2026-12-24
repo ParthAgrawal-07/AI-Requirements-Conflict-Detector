@@ -1700,3 +1700,12 @@ a.stat-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
   .review-queue { position: static; }
   .review-queue ol { max-height: 220px; }
 }
+
+/* ── Needs your attention (US-13, ADR-48) ────────────────── */
+.attention { margin-bottom: var(--space-5); }
+.attention ul { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); }
+.attention li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: 0 var(--space-4); border-bottom: 1px solid var(--line); border-left: 3px solid var(--line-strong); }
+.attention li:last-child { border-bottom: 0; }
+.attention li[data-urgent] { border-left-color: var(--conflict); }
+.attention li a { padding: var(--space-3) 0; }
+.attention-note { font-size: 14px; }

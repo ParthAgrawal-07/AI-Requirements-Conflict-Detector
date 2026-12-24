@@ -9,6 +9,7 @@ import { Button } from "../../components/Button";
 import { useToast } from "../../components/Toast";
 import { Icon } from "../../components/Icon";
 import { useArchiveDocument, useDocuments, useProject, useRetryDocument } from "./api";
+import { NeedsAttention } from "../dashboard/NeedsAttention";
 import { UsagePanel } from "../usage/UsagePanel";
 import { ProjectOverview } from "./ProjectOverview";
 import { DocumentProgressList, UploadDialog } from "./UploadDialog";
@@ -88,6 +89,7 @@ export function ProjectHomePage() {
         )}
       </div>
 
+      <NeedsAttention projectId={projectId} base={`/w/${workspaceId}/p/${projectId}`} />
       <ProjectOverview projectId={projectId} base={`/w/${workspaceId}/p/${projectId}`} />
 
       <div style={{ marginBottom: 24 }}>

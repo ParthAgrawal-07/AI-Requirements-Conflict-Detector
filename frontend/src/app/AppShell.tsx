@@ -74,7 +74,7 @@ export function AppShell() {
           title="Your account"
           aria-label={`Your account, ${user?.full_name ?? ""}`}
         >
-          {initials(user?.full_name)}
+          <span aria-hidden="true">{initials(user?.full_name)}</span>
         </NavLink>
         <button
           type="button"

@@ -9,6 +9,7 @@ Reviewing findings (confirm, dismiss, merge, reclassify) is US-10, Sprint 3.
 
 import uuid
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import ColumnElement, and_, case, exists, func, or_, select
@@ -222,6 +223,7 @@ def list_findings(
     severity: Severity | None = None,
     include_dismissed: bool = False,
     reviewer_id: uuid.UUID | None = None,
+    overdue: bool = False,
     text: str | None = None,
     about: analytics.Filters | None = None,
     sort: str = "confidence",
@@ -242,6 +244,8 @@ def list_findings(
         conditions.append(Finding.severity == severity)
     if reviewer_id is not None:
         conditions.append(Finding.reviewer_id == reviewer_id)
+    if overdue:
+        conditions.append(Finding.review_due_on < datetime.now(UTC).date())
     if text and text.strip():
         conditions.append(_mentions(project.id, text.strip()))
     if about is not None and about.any:  # a filtered dashboard card's drill-down (B16)

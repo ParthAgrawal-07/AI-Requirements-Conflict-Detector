@@ -129,6 +129,8 @@ export interface FindingFilters {
   severity?: "low" | "medium" | "high"; // US-13 drill-down
   source?: string; // "ai", "rule", "person" (comma-separated)
   reviewer?: UUID;
+  /** Past the day they should be decided by. */
+  overdue?: boolean;
   /** In a requirement's ID or text, or in the explanation. */
   q?: string;
   /** Dismissed findings too: the dashboard counts them (US-15 hides them by default). */
