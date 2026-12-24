@@ -56,7 +56,7 @@ from app.schemas.auth import (
     VerifyEmailRequest,
 )
 from app.schemas.common import ErrorResponse
-from app.services import registration, sessions, two_step
+from app.services import devices, registration, sessions, two_step
 from app.services import signup as signup_service
 from app.services.membership import list_active_memberships
 from app.services.users import authenticate_user
@@ -113,6 +113,13 @@ RefreshCookie = Annotated[str | None, Cookie(alias=REFRESH_COOKIE)]
 SessionStoreDep = Annotated[sessions.SessionStore, Depends(sessions.get_session_store)]
 
 
+def _device(request: Request) -> str:
+    return devices.device_name(request.headers.get("user-agent"))
+
+
+Device = Annotated[str, Depends(_device)]
+
+
 @router.post(
     "/login",
     response_model=TokenResponse,
@@ -133,6 +140,7 @@ def login(
     response: Response,
     db: Annotated[Session, Depends(get_db)],
     limiter: Annotated[RateLimiter, Depends(get_rate_limiter)],
+    device: Device,
     code: Annotated[
         str | None, Form(max_length=32, description="Authenticator or recovery code (ADR-55)")
     ] = None,
@@ -154,7 +162,7 @@ def login(
             raise TwoStepRequiredError()
         limit_code_guesses(limiter, user)
         two_step.check(db, user.id, code)
-    tokens = sessions.start_session(user.id)
+    tokens = sessions.start_session(db, user.id, device)
     _set_refresh_cookie(response, tokens)
     return TokenResponse(
         access_token=tokens.access_token, expires_in=_expires_in(tokens.access_expires_at)
@@ -176,10 +184,11 @@ def refresh(
     response: Response,
     db: Annotated[Session, Depends(get_db)],
     store: SessionStoreDep,
+    device: Device,
     refresh_cookie: RefreshCookie = None,
 ) -> TokenResponse:
     try:
-        tokens = sessions.refresh_session(db, store, refresh_cookie)
+        tokens = sessions.refresh_session(db, store, refresh_cookie, device)
     except SessionExpiredError:
         # Raising discards ``response``: the dead cookie is cleared on the error answer instead.
         raise SessionExpiredError(headers={"set-cookie": _clearing_cookie_header()}) from None
@@ -196,8 +205,12 @@ def refresh(
     dependencies=[PublicRoute, Depends(_require_csrf_header)],
     responses={403: {"model": ErrorResponse}},
 )
-def logout(store: SessionStoreDep, refresh_cookie: RefreshCookie = None) -> Response:
-    sessions.end_session(store, refresh_cookie)
+def logout(
+    db: Annotated[Session, Depends(get_db)],
+    store: SessionStoreDep,
+    refresh_cookie: RefreshCookie = None,
+) -> Response:
+    sessions.end_session(db, store, refresh_cookie)
     response = Response(status_code=204)
     _clear_refresh_cookie(response)
     return response
@@ -227,6 +240,7 @@ def signup(
     redeem: Annotated[
         signup_service.JoinCodeRedeemer, Depends(signup_service.get_join_code_redeemer)
     ],
+    device: Device,
 ) -> SignupResponse:
     _limit_signup_attempts(limiter, request, str(body.email))
     result = signup_service.register_with_code(
@@ -237,7 +251,7 @@ def signup(
         code=body.code.strip(),
         redeem=redeem,
     )
-    return _signed_in(response, result)
+    return _signed_in(db, response, result, device)
 
 
 @router.get(
@@ -306,6 +320,7 @@ def verify_registration(
     body: VerifyEmailRequest,
     request: Request,
     response: Response,
+    device: Device,
     db: Annotated[Session, Depends(get_db)],
     limiter: Annotated[RateLimiter, Depends(get_rate_limiter)],
 ) -> SignupResponse:
@@ -316,7 +331,7 @@ def verify_registration(
     limit = settings.login_ip_attempts_per_minute
     enforce(limiter, f"verify:ip:{client_ip(request)}", limit=limit)
     result = registration.verify_registration(db, token=body.token.strip())
-    return _signed_in(response, result)
+    return _signed_in(db, response, result, device)
 
 
 def _limit_signup_attempts(limiter: RateLimiter, request: Request, email: str) -> None:
@@ -328,8 +343,10 @@ def _limit_signup_attempts(limiter: RateLimiter, request: Request, email: str) -
     enforce(limiter, f"signup:email:{hash_key_part(email)}", limit=limit)
 
 
-def _signed_in(response: Response, result: signup_service.SignupResult) -> SignupResponse:
-    tokens = sessions.start_session(result.user.id)
+def _signed_in(
+    db: Session, response: Response, result: signup_service.SignupResult, device: str
+) -> SignupResponse:
+    tokens = sessions.start_session(db, result.user.id, device)
     _set_refresh_cookie(response, tokens)
     return SignupResponse(
         access_token=tokens.access_token,

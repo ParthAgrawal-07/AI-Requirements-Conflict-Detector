@@ -10,6 +10,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Response
 
 from app.api.deps import Authenticated, DbSession
+from app.core.auth import CurrentSessionId
 from app.core.config import get_settings
 from app.core.errors import ForbiddenError
 from app.core.rate_limit import RateLimiter, enforce, get_rate_limiter, hash_key_part
@@ -24,7 +25,7 @@ from app.schemas.auth import (
     TwoStepStatus,
 )
 from app.schemas.common import ErrorResponse
-from app.services import two_step
+from app.services import devices, two_step
 
 router = APIRouter(prefix="/auth/two-step", tags=["auth"])
 
@@ -93,11 +94,19 @@ def set_up(
     responses={**WRONG, 409: {"model": ErrorResponse, "description": "`two_step_already_on`"}},
 )
 def confirm(
-    body: TwoStepCode, user: Authenticated, db: DbSession, limiter: Limiter, response: Response
+    body: TwoStepCode,
+    user: Authenticated,
+    current: CurrentSessionId,
+    db: DbSession,
+    limiter: Limiter,
+    response: Response,
 ) -> RecoveryCodes:
     limit_code_guesses(limiter, user)
+    codes = two_step.confirm(db, user.id, body.code)
+    # Whoever got in with the password alone must not stay in (ADR-56).
+    devices.end_others(db, user.id, current)
     _never_cached(response)
-    return RecoveryCodes(recovery_codes=two_step.confirm(db, user.id, body.code))
+    return RecoveryCodes(recovery_codes=codes)
 
 
 @router.post(

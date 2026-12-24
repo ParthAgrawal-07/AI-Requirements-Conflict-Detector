@@ -139,6 +139,17 @@ routes); `503 session_store_unavailable` when Redis is down (refresh fails close
 Clients send these four routes with `credentials: "include"`; the API answers CORS with
 `Access-Control-Allow-Credentials: true` for the origins in `CORS_ALLOWED_ORIGINS`.
 
+### Signed-in devices: `/auth/sessions`  *(US-19, ADR-56)*
+
+| Route | Answer |
+|---|---|
+| `GET /auth/sessions` | `[{ "id", "device", "signed_in_at", "last_used_at", "current" }]`, the last used first |
+| `DELETE /auth/sessions/{id}` | `204`. `404` for a session that is not the caller's own |
+| `POST /auth/sessions/end-others` | `204`. `409 session_unknown` with an access token from before ADR-56: refresh it first |
+
+A session that was ended answers `401` to its next request and to its next refresh, and its WebSocket closes with
+`4401`. `POST /auth/logout` ends a session the same way.
+
 ### `GET /me/permissions`  *(US-27)*
 
 ```
@@ -485,6 +496,9 @@ in [`docs/contracts/permissions.md`](../contracts/permissions.md). The WebSocket
 | auth | `POST` | `/api/v1/auth/two-step/confirm` | Switch two-step sign-in on with a first code; returns the recovery codes once |
 | auth | `POST` | `/api/v1/auth/two-step/recovery-codes` | Replace the recovery codes |
 | auth | `POST` | `/api/v1/auth/two-step/off` | Switch two-step sign-in off |
+| auth | `GET` | `/api/v1/auth/sessions` | The devices you are signed in on |
+| auth | `DELETE` | `/api/v1/auth/sessions/{session_id}` | Sign out one of your devices |
+| auth | `POST` | `/api/v1/auth/sessions/end-others` | Sign out every device but this one |
 | auth | `GET` | `/api/v1/auth/me` | Return the authenticated user and their workspaces |
 | auth | `POST` | `/api/v1/auth/refresh` | Trade the refresh cookie for a new access token (silent re-login) |
 | auth | `POST` | `/api/v1/auth/signup` | Create an account with a join code |

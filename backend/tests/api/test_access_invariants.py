@@ -43,6 +43,10 @@ AUTHENTICATED_ONLY = {
     ("POST", "/api/v1/auth/two-step/confirm"),
     ("POST", "/api/v1/auth/two-step/recovery-codes"),
     ("POST", "/api/v1/auth/two-step/off"),
+    # Where one is signed in oneself; the service only touches the caller's own rows (ADR-56).
+    ("GET", "/api/v1/auth/sessions"),
+    ("DELETE", "/api/v1/auth/sessions/{session_id}"),
+    ("POST", "/api/v1/auth/sessions/end-others"),
     ("GET", "/api/v1/me/permissions"),
     ("GET", "/api/v1/workspaces"),
     ("POST", "/api/v1/workspaces"),

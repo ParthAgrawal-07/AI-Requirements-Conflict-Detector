@@ -56,6 +56,7 @@ from app.models.srs import SrsDocument, SrsSection
 from app.models.suggestion import Suggestion, SuggestionFeedback
 from app.models.two_step import TwoStep, TwoStepRecoveryCode
 from app.models.user import User
+from app.models.user_session import UserSession
 from app.models.webhook import Webhook, WebhookDelivery
 from app.models.workspace import Workspace
 
@@ -141,6 +142,7 @@ __all__ = [
     "TwoStep",
     "TwoStepRecoveryCode",
     "User",
+    "UserSession",
     "Vote",
     "Watch",
     "Webhook",

@@ -50,6 +50,8 @@ class TokenPayload:
     jti: str
     issued_at: datetime
     expires_at: datetime
+    # The sign-in the token came from; None for one issued before ADR-56, or outside a sign-in.
+    session_id: uuid.UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -103,6 +105,7 @@ def dummy_password_hash() -> str:
 def create_access_token(
     subject: uuid.UUID,
     *,
+    session_id: str | None = None,
     expires_delta: timedelta | None = None,
     now: datetime | None = None,
 ) -> tuple[str, datetime]:
@@ -121,6 +124,8 @@ def create_access_token(
         "jti": uuid.uuid4().hex,  # unique id — enables a revocation list later without a format change
         "typ": TOKEN_TYPE_ACCESS,
     }
+    if session_id is not None:
+        claims["sid"] = session_id
     token = jwt.encode(claims, settings.jwt_secret.get_secret_value(), algorithm=JWT_ALGORITHM)
     return token, expires_at
 
@@ -193,6 +198,7 @@ def decode_access_token(token: str) -> TokenPayload:
             jti=str(claims["jti"]),
             issued_at=datetime.fromtimestamp(claims["iat"], tz=UTC),
             expires_at=datetime.fromtimestamp(claims["exp"], tz=UTC),
+            session_id=uuid.UUID(claims["sid"]) if "sid" in claims else None,
         )
     except (jwt.PyJWTError, ValueError, KeyError) as exc:
         raise TokenError("Invalid or expired token") from exc

@@ -12,7 +12,9 @@ token and a **new** refresh token (rotation):
 * logout revokes the session, so its outstanding tokens stop working at once;
 * the user is re-read on every refresh: a deactivated account cannot refresh.
 
-State lives in Redis with TTLs (no table, no migration): ``auth:refresh:used:<jti>`` holds the
+Which sessions exist, and that one was ended, is in ``user_sessions`` (``app.services.devices``,
+ADR-56), so a sign-out also stops the access token at once. The use of single tokens lives in
+Redis with TTLs: ``auth:refresh:used:<jti>`` holds the
 time of first use, ``auth:session:revoked:<sid>`` marks a revoked session. If Redis is
 unreachable, refresh **fails closed** (503) and the SPA sends the user to sign in — exactly what
 happened before refresh existed. Tokens are signed JWTs, so Redis never holds a credential.
@@ -42,6 +44,7 @@ from app.core.security import (
     decode_refresh_token,
 )
 from app.models import User
+from app.services import devices
 from app.services.users import get_user
 
 logger = logging.getLogger(__name__)
@@ -160,18 +163,23 @@ class IssuedTokens:
     refresh_expires_at: datetime
 
 
-def start_session(user_id: uuid.UUID) -> IssuedTokens:
+def start_session(db: Session, user_id: uuid.UUID, device: str) -> IssuedTokens:
     """Tokens for a fresh sign-in (login or sign-up)."""
-    return _issue(user_id, session_id=None)
+    return _issue(db, user_id, session_id=None, device=device)
 
 
-def _issue(user_id: uuid.UUID, *, session_id: str | None) -> IssuedTokens:
-    access, access_expires_at = create_access_token(user_id)
+def _issue(db: Session, user_id: uuid.UUID, *, session_id: str | None, device: str) -> IssuedTokens:
     refresh, payload = create_refresh_token(user_id, session_id=session_id)
+    access, access_expires_at = create_access_token(user_id, session_id=payload.session_id)
+    row_id = uuid.UUID(payload.session_id)
+    if not devices.remember(db, row_id, user_id, device=device, expires_at=payload.expires_at):
+        raise SessionExpiredError()  # signed out from another device (ADR-56)
     return IssuedTokens(access, access_expires_at, refresh, payload.expires_at)
 
 
-def refresh_session(db: Session, store: SessionStore, refresh_token: str | None) -> IssuedTokens:
+def refresh_session(
+    db: Session, store: SessionStore, refresh_token: str | None, device: str
+) -> IssuedTokens:
     """Rotate ``refresh_token``. Raises :class:`SessionExpiredError` if it cannot be used."""
     if not refresh_token:
         raise SessionExpiredError()
@@ -187,6 +195,7 @@ def refresh_session(db: Session, store: SessionStore, refresh_token: str | None)
             payload.session_id,
             payload.subject,
         )
+        devices.end(db, payload.subject, uuid.UUID(payload.session_id))
     if use in (Use.REPLAYED, Use.REVOKED):
         raise SessionExpiredError()
 
@@ -194,10 +203,10 @@ def refresh_session(db: Session, store: SessionStore, refresh_token: str | None)
     if user is None or not user.is_active:
         store.revoke(payload.session_id)
         raise SessionExpiredError()
-    return _issue(user.id, session_id=payload.session_id)
+    return _issue(db, user.id, session_id=payload.session_id, device=device)
 
 
-def end_session(store: SessionStore, refresh_token: str | None) -> None:
+def end_session(db: Session, store: SessionStore, refresh_token: str | None) -> None:
     """Revoke the cookie's session. Best effort: logout always succeeds for the user."""
     if not refresh_token:
         return
@@ -205,6 +214,7 @@ def end_session(store: SessionStore, refresh_token: str | None) -> None:
         payload = decode_refresh_token(refresh_token)
     except TokenError:
         return  # expired or forged: nothing left to revoke
+    devices.end(db, payload.subject, uuid.UUID(payload.session_id))
     try:
         store.revoke(payload.session_id)
     except SessionStoreUnavailableError:

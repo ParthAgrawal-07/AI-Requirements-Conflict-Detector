@@ -79,6 +79,7 @@ celery_app.conf.update(
             "options": {"expires": 10},
         },
         "forget-old-webhook-deliveries": {"task": "webhooks.forget_old", "schedule": 60 * 60},
+        "forget-old-sessions": {"task": "sessions.forget_old", "schedule": 6 * 60 * 60},  # ADR-56
         "resume-waiting-runs": {"task": "analysis.resume_waiting", "schedule": 10 * 60},
     },
 )

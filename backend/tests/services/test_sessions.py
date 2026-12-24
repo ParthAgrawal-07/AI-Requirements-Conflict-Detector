@@ -106,4 +106,4 @@ def test_logout_survives_a_redis_outage() -> None:
     store = sessions.RedisSessionStore(MagicMock(set=MagicMock(side_effect=redis.RedisError)))
     token, _ = create_refresh_token(uuid.uuid4())
 
-    sessions.end_session(store, token)  # does not raise
+    sessions.end_session(MagicMock(), store, token)  # does not raise

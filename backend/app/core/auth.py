@@ -32,6 +32,7 @@ by ``app.services.access``: unknown or foreign resources are 404 *before* any pe
 looked at, so a non-member cannot tell "forbidden" from "does not exist" (ADR-12, NFR-27).
 """
 
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Annotated, Literal
@@ -43,8 +44,9 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.errors import ForbiddenError, NotAuthenticatedError
 from app.core.permissions import PERMISSIONS
-from app.core.security import TokenError, decode_access_token
+from app.core.security import TokenError, TokenPayload, decode_access_token
 from app.models import User
+from app.services import devices
 from app.services.access import AccessContext, build_access_context, resolve_scope
 from app.services.users import get_user
 
@@ -76,18 +78,30 @@ def access_declaration(function: object) -> AccessDeclaration | None:
 
 
 # ── authentication ──────────────────────────────────────────────────────────────────────────
-def get_current_user(
-    token: Annotated[str | None, Depends(oauth2_scheme)],
-    db: Annotated[Session, Depends(get_db)],
-) -> User:
-    """Resolve the bearer token to an active user, or raise 401."""
+def _token_payload(token: Annotated[str | None, Depends(oauth2_scheme)]) -> TokenPayload:
     if token is None:
         raise NotAuthenticatedError()
     try:
-        payload = decode_access_token(token)
+        return decode_access_token(token)
     except TokenError:
         raise NotAuthenticatedError("Invalid or expired token") from None
 
+
+def get_session_id(payload: Annotated[TokenPayload, Depends(_token_payload)]) -> uuid.UUID | None:
+    """The sign-in this request belongs to (ADR-56). ``None`` for a token that does not say."""
+    return payload.session_id
+
+
+CurrentSessionId = Annotated[uuid.UUID | None, Depends(get_session_id)]
+
+
+def get_current_user(
+    payload: Annotated[TokenPayload, Depends(_token_payload)],
+    db: Annotated[Session, Depends(get_db)],
+) -> User:
+    """Resolve the bearer token to an active user, or raise 401."""
+    if payload.session_id is not None and devices.has_ended(db, payload.session_id):
+        raise NotAuthenticatedError("Invalid or expired token")
     user = get_user(db, payload.subject)
     if user is None or not user.is_active:
         # Same message as a bad token: don't reveal whether the account exists or was disabled.

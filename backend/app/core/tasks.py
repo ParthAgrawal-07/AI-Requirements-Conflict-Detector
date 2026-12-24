@@ -326,3 +326,12 @@ def check_requirement_in_run_task(self: Task, run_id: str, requirement_id: str) 
         outcome = "budget" if budget else orchestrator.check_outcome(db, requirement_uuid)
         orchestrator.record(db, run_uuid, "check", requirement_uuid, outcome)
         return outcome
+
+
+@celery_app.task(name="sessions.forget_old", ignore_result=True)
+def forget_old_sessions_task() -> int:
+    """Rows of sign-ins that ran out (ADR-56)."""
+    from app.services import devices
+
+    with session_scope() as db:
+        return devices.forget_old(db)
