@@ -28,6 +28,8 @@ export interface GraphCanvasProps {
   onHover?: (requirementId: string | null) => void;
   /** US-50: cluster nodes into boxes by this label (stakeholder group, type, owner); null = none. */
   groupOf?: ((node: GraphNode) => string | null) | null;
+  /** What the map is about; when it changes, the view moves to what is now on it. */
+  subject?: string | null;
 }
 
 const GHOST = "ghost-";
@@ -291,6 +293,8 @@ const COSE = {
 
 // Below this zoom the IDs are too small to read.
 const READABLE_ZOOM = 0.75;
+// Two or three requirements would otherwise fill the whole frame.
+const CLOSEST_ZOOM = 1.25;
 
 /** Show the whole map if it fits at a readable size. */
 function openReadable(instance: Core): void {
@@ -349,7 +353,7 @@ function layOutFresh(instance: Core): void {
     .run();
 }
 
-export function GraphCanvas({ nodes, edges, pulsing, focusId, focusDepth, onSelect, onMoved, preview = null, onHover, groupOf = null }: GraphCanvasProps) {
+export function GraphCanvas({ nodes, edges, pulsing, focusId, focusDepth, onSelect, onMoved, preview = null, onHover, groupOf = null, subject = null }: GraphCanvasProps) {
   const container = useRef<HTMLDivElement>(null);
   const cy = useRef<Core | null>(null);
   const callbacks = useRef({ onSelect, onMoved, onHover });
@@ -480,6 +484,20 @@ export function GraphCanvas({ nodes, edges, pulsing, focusId, focusDepth, onSele
       targets.nodes().map((node) => ({ requirement_id: node.id(), ...node.position() })),
     );
   }, [nodes, edges, preview, groupOf]);
+
+  // After the nodes of a new subject are drawn (the effect above), bring them into view.
+  const framed = useRef(subject);
+  useEffect(() => {
+    if (framed.current === subject) return;
+    framed.current = subject;
+    const instance = cy.current;
+    if (!instance || instance.nodes().empty()) return;
+    openReadable(instance);
+    if (instance.zoom() > CLOSEST_ZOOM) {
+      instance.zoom(CLOSEST_ZOOM);
+      instance.center();
+    }
+  }, [subject, nodes]);
 
   // Pulses and focus are classes on what is already drawn.
   useEffect(() => {

@@ -19,6 +19,8 @@ export interface SearchPickerProps {
   loading: boolean;
   failed?: boolean;
   onMore?: () => void;
+  /** The field was entered: the first moment a list is needed. */
+  onOpen?: () => void;
   placeholder?: string;
   disabled?: boolean;
 }
@@ -37,6 +39,7 @@ export function SearchPicker({
   loading,
   failed = false,
   onMore,
+  onOpen,
   placeholder,
   disabled = false,
 }: SearchPickerProps) {
@@ -111,7 +114,10 @@ export function SearchPicker({
         disabled={disabled}
         maxLength={200}
         value={shown}
-        onFocus={() => setOpen(true)}
+        onFocus={() => {
+          setOpen(true);
+          onOpen?.();
+        }}
         onClick={() => setOpen(true)}
         onChange={(event) => {
           setOpen(true);

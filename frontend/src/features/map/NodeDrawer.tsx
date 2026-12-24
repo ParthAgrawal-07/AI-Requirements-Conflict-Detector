@@ -22,6 +22,8 @@ export interface NodeDrawerProps {
   requirementId: string | null;
   names: Map<string, string>;
   onClose: () => void;
+  /** Leaves only this requirement and what it relates to on the map. */
+  onExplore?: (requirementId: string) => void;
 }
 
 const MOVE_LABEL: Record<RequirementState, string> = {
@@ -36,13 +38,20 @@ const MOVE_LABEL: Record<RequirementState, string> = {
 /** The requirement drawer opened from the map (US-14; interface design §6): the statement, owner
  *  and group (US-36), the lifecycle moves the member may make (US-37) with what still blocks
  *  approval, and its findings with the review actions (US-10). */
-export function NodeDrawer({ projectId, requirementId, names, onClose }: NodeDrawerProps) {
+export function NodeDrawer({ projectId, requirementId, names, onClose, onExplore }: NodeDrawerProps) {
   const requirement = useRequirement(requirementId);
   const data = requirement.data;
   return (
     <Drawer open={requirementId !== null} onClose={onClose} title={data?.source_req_id ?? "Requirement"}>
       {requirement.isLoading && <p className="muted">Loading…</p>}
       {requirement.isError && <p role="alert">This requirement could not be loaded.</p>}
+      {requirementId && onExplore && (
+        <p>
+          <Button size="sm" onClick={() => onExplore(requirementId)}>
+            Show only what it relates to
+          </Button>
+        </p>
+      )}
       {data && <Detail detail={data} projectId={projectId} names={names} />}
     </Drawer>
   );

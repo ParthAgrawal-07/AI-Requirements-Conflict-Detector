@@ -17,11 +17,12 @@ export function requirementLabel(requirement: { source_req_id: string | null; bo
 /** GET /projects/{p}/requirements?sort=match, a page at a time. The key starts with
  *  ["requirements", projectId], so a finished extraction refreshes it; a search that is no longer
  *  wanted is cancelled (its signal aborts the request). */
-function useRequirementSearch(projectId: string, typed: string) {
+function useRequirementSearch(projectId: string, typed: string, enabled = true) {
   const q = useDebounced(typed.trim(), SEARCH_DEBOUNCE_MS);
   const search = useInfiniteQuery({
     queryKey: ["requirements", projectId, "search", q],
     initialPageParam: 0,
+    enabled,
     queryFn: ({ pageParam, signal }) =>
       apiFetch<Page<RequirementRead>>(`/projects/${projectId}/requirements`, {
         query: { q, sort: "match", limit: PAGE, offset: pageParam },
@@ -49,13 +50,16 @@ export interface RequirementPickerProps {
   onChange: (requirementId: string) => void;
   /** Requirements that cannot be chosen here, e.g. the other one of a pair. */
   exclude?: readonly string[];
+  /** On a page where few people use it: ask for the list only once the field is entered. */
+  lazy?: boolean;
 }
 
 /** Choose one requirement of a project, however many there are, by its ID or its words. */
-export function RequirementPicker({ projectId, label, value, onChange, exclude = [] }: RequirementPickerProps) {
+export function RequirementPicker({ projectId, label, value, onChange, exclude = [], lazy = false }: RequirementPickerProps) {
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<SearchOption | null>(null);
-  const search = useRequirementSearch(projectId, query);
+  const [entered, setEntered] = useState(!lazy);
+  const search = useRequirementSearch(projectId, query, entered);
   // Preselected by whoever opened the form: only its id is known, so its text is fetched.
   const known = picked?.id === value ? picked : search.options.find((option) => option.id === value);
   const given = useRequirement(value && !known ? value : null);
@@ -77,6 +81,7 @@ export function RequirementPicker({ projectId, label, value, onChange, exclude =
       loading={search.loading}
       failed={search.failed}
       onMore={search.more}
+      onOpen={() => setEntered(true)}
     />
   );
 }

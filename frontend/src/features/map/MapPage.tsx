@@ -1,11 +1,15 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useProjectRealtime } from "../../app/socket";
 import { usePermissions } from "../../app/usePermissions";
+import { Button } from "../../components/Button";
 import { ChangesPanel } from "../analytics/ChangesPanel";
 import { useMembers } from "../channels/api";
+import { RequirementPicker } from "../requirements/RequirementPicker";
 import { useGraph, useSavePositions, type EdgeKind, type GraphNode } from "./api";
 import { ChangesFeed } from "./ChangesFeed";
+import { neighbourhood } from "./explore";
+import { FullScreenButton } from "./FullScreenButton";
 import { GraphCanvas } from "./GraphCanvas";
 import {
   draftOverlay,
@@ -74,6 +78,8 @@ export function MapPage() {
   const [highlight, setHighlight] = useState<ReadonlySet<string>>(new Set());
   const [hovered, setHovered] = useState<string | null>(null);
   const focusId = params.get("focus");
+  const aroundId = params.get("around"); // the map shows only this requirement's relationships
+  const screen = useRef<HTMLDivElement>(null);
 
   const revisions = useRevisions(projectId);
   const historic = useHistoricMap(projectId, snapshotId);
@@ -85,6 +91,15 @@ export function MapPage() {
       const next = new URLSearchParams(current);
       if (id) next.set("focus", id);
       else next.delete("focus");
+      return next;
+    });
+
+  const explore = (id: string | null) =>
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete("focus"); // the drawer would cover the map it asks for
+      if (id) next.set("around", id);
+      else next.delete("around");
       return next;
     });
 
@@ -101,6 +116,10 @@ export function MapPage() {
         (!owner || node.owner_id === owner) &&
         (!term || (node.label ?? "").toLowerCase().includes(term)),
     );
+    if (aroundId) {
+      const kinds = data.edges.filter((edge) => !hiddenKinds.has(edge.kind));
+      return neighbourhood(shown, kinds, aroundId, depth);
+    }
     const ids = new Set(shown.map((node) => node.id));
     return {
       nodes: shown,
@@ -108,7 +127,7 @@ export function MapPage() {
         (edge) => !hiddenKinds.has(edge.kind) && ids.has(edge.source) && ids.has(edge.target),
       ),
     };
-  }, [data, hiddenKinds, showRetired, layers, group, owner, search]);
+  }, [data, hiddenKinds, showRetired, layers, group, owner, search, aroundId, depth]);
   const groups = useMemo(
     () => [...new Set((data?.nodes ?? []).map((n) => n.group).filter((g): g is string => Boolean(g)))].sort(),
     [data],
@@ -135,10 +154,11 @@ export function MapPage() {
     values.forEach((value) => (on ? next.delete(value) : next.add(value)));
     setHiddenKinds(next);
   };
+  const around = aroundId ? data?.nodes.find((node) => node.id === aroundId) : undefined;
   const point = (revisions.data ?? []).find((p) => p.id === snapshotId);
 
   return (
-    <div className="page map-page">
+    <div className="page map-page" ref={screen}>
       <header className="page-header">
         <h1>Map</h1>
         <span className="muted small">
@@ -148,6 +168,7 @@ export function MapPage() {
               : `${data.nodes.length} requirements · revision ${graph.data?.revision ?? ""}`
             : ""}
         </span>
+        <FullScreenButton target={screen} />
       </header>
 
       <div className="map-toolbar" role="toolbar" aria-label="Map filters">
@@ -220,7 +241,7 @@ export function MapPage() {
           />
         </label>
         <label className="small">
-          Focus{" "}
+          Relationships within{" "}
           <select className="select" value={depth} onChange={(e) => setDepth(Number(e.target.value) as 1 | 2)}>
             <option value={1}>1 hop</option>
             <option value={2}>2 hops</option>
@@ -230,6 +251,26 @@ export function MapPage() {
           Table view
         </button>
         <Legend />
+      </div>
+
+      <div className="map-explore">
+        <RequirementPicker
+          projectId={projectId}
+          label="Show the relationships of one requirement"
+          value={aroundId ?? ""}
+          onChange={(id) => explore(id || null)}
+          lazy
+        />
+        {aroundId && data && (
+          <p role="status">
+            {nodes.length === 0
+              ? `${around ? (around.label ?? "This requirement") : "This requirement"} is not on the map with these filters.`
+              : `Showing ${around?.label ?? "one requirement"} and ${nodes.length - 1} related within ${depth === 1 ? "1 hop" : "2 hops"}.`}{" "}
+            <Button size="sm" variant="ghost" onClick={() => explore(null)}>
+              Show the whole map
+            </Button>
+          </p>
+        )}
       </div>
 
       <TimeSlider
@@ -257,6 +298,7 @@ export function MapPage() {
                 preview={overlay}
                 onHover={setHovered}
                 groupOf={groupOf}
+                subject={aroundId ? `${aroundId} ${depth}` : null}
               />
             ))}
           {data && data.nodes.length === 0 && (
@@ -275,7 +317,7 @@ export function MapPage() {
           onSelect={(ids) => setHighlight(new Set(ids))}
         />
       </div>
-      <NodeDrawer projectId={projectId} requirementId={focusId} names={names} onClose={() => select(null)} />
+      <NodeDrawer projectId={projectId} requirementId={focusId} names={names} onClose={() => select(null)} onExplore={explore} />
     </div>
   );
 }
