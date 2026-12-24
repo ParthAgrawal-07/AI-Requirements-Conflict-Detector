@@ -13,10 +13,20 @@ import time
 from typing import Any
 
 from celery import Celery
-from celery.signals import heartbeat_sent, setup_logging, worker_ready, worker_shutdown
+from celery.signals import (
+    before_task_publish,
+    heartbeat_sent,
+    setup_logging,
+    task_postrun,
+    task_prerun,
+    worker_process_init,
+    worker_ready,
+    worker_shutdown,
+)
 
 from app.core.config import get_settings
-from app.core.logging import configure_logging
+from app.core.error_reporting import configure_error_reporting
+from app.core.logging import configure_logging, request_id_var
 
 settings = get_settings()
 
@@ -84,6 +94,36 @@ celery_app.autodiscover_tasks(
 def _configure_worker_logging(**_: object) -> None:
     # Connecting to this signal stops Celery installing its own logging config.
     configure_logging(get_settings())
+
+
+@worker_process_init.connect
+def _configure_worker_error_reporting(**_: object) -> None:
+    configure_error_reporting(get_settings(), service="worker")
+
+
+# ── One request ID from the click to the last task it caused (ADR-45) ────────
+REQUEST_ID = "request_id"
+
+
+@before_task_publish.connect
+def _send_request_id(headers: dict[str, Any] | None = None, **_: object) -> None:
+    """The ID of the API request, or of the task that starts another one, travels with it."""
+    request_id = request_id_var.get()
+    if headers is not None and request_id is not None:
+        headers[REQUEST_ID] = request_id
+
+
+@task_prerun.connect
+def _take_request_id(task: Any = None, task_id: str | None = None, **_: object) -> None:
+    """Every log line of the task carries it. A task nobody's request caused uses its own ID."""
+    sent = getattr(getattr(task, "request", None), "headers", None) or {}
+    direct = getattr(getattr(task, "request", None), REQUEST_ID, None)
+    request_id_var.set(sent.get(REQUEST_ID) or direct or task_id)
+
+
+@task_postrun.connect
+def _drop_request_id(**_: object) -> None:
+    request_id_var.set(None)
 
 
 # ── Worker status (ADR-40) ───────────────────────────────────────────────────

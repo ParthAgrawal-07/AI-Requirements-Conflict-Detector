@@ -209,6 +209,11 @@ class Settings(BaseSettings):
     # Calls made outside any project (e.g. drafting a brief before a project exists) per month.
     llm_platform_monthly_calls: int = Field(default=200, ge=0, le=100_000)
 
+    # ── Monitoring (ADR-45) ───────────────────────────────
+    metrics_enabled: bool = False  # GET /metrics, for Prometheus inside the network
+    sentry_dsn: SecretStr | None = None  # unexpected errors, without their content
+    release: str = Field(default="", max_length=64)  # the commit, set by the release script
+
     # ── Validators ────────────────────────────────────────
     @field_validator("database_url")
     @classmethod

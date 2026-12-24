@@ -39,6 +39,7 @@ from starlette.concurrency import run_in_threadpool
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.errors import AppError
+from app.core.metrics import LIVE_CONNECTIONS, LIVE_CONNECTIONS_OPENED
 from app.core.security import TokenError, decode_access_token
 from app.models import Membership, User
 from app.realtime import bus
@@ -264,6 +265,8 @@ async def websocket_endpoint(websocket: WebSocket, db: Annotated[Session, Depend
         else:
             state.listening.add(workspace_id)
     forward = asyncio.create_task(_forward(websocket, fanout, state))
+    LIVE_CONNECTIONS_OPENED.inc()
+    LIVE_CONNECTIONS.inc()
     try:
         while True:
             frame = await websocket.receive_json()
@@ -278,6 +281,7 @@ async def websocket_endpoint(websocket: WebSocket, db: Annotated[Session, Depend
     except (WebSocketDisconnect, json.JSONDecodeError, RuntimeError):
         pass
     finally:
+        LIVE_CONNECTIONS.dec()
         forward.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await forward

@@ -30,6 +30,8 @@ services:
     build:
       args:
         INSTALL_DEV: "0"
+    environment:
+      RELEASE: ${RELEASE_SHA:-}   # which commit an error report is about (ADR-45)
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
     ports: !reset []
     volumes: !override
@@ -52,6 +54,8 @@ services:
 
   # The image's healthcheck calls the API on :8000, which neither the worker nor beat serves.
   worker:
+    environment:
+      RELEASE: ${RELEASE_SHA:-}
     volumes: !override
       - uploads:/data/uploads
       - models:/home/app/.cache
