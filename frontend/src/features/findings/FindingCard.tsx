@@ -1,6 +1,7 @@
 import { Badge } from "../../components/Badge";
 import { SourceBadge } from "../../components/SourceBadge";
 import { ProtectedBadge } from "../compliance/ProtectedBadge";
+import { AiScore } from "./AiScore";
 import { CATEGORY_ICONS, STATUS_LABEL, type Finding } from "./api";
 import { SeverityBadge } from "./SeverityBadge";
 
@@ -9,8 +10,8 @@ export interface FindingCardProps {
   onOpen?: (finding: Finding) => void;
 }
 
-/** A finding in a list (US-07): category badge, severity (how bad, US-08) beside confidence 0–100%
- *  (how sure), the low-confidence marker, the explanation and the requirement IDs involved.
+/** A finding in a list (US-07): category badge, severity (how bad, US-08) beside the AI's own
+ *  score and how often such findings were right in tests (ADR-43), the low-confidence marker, the explanation and the requirement IDs involved.
  *  "AI" says who produced it (DR-04). */
 export function FindingCard({ finding, onOpen }: FindingCardProps) {
   const labels = finding.requirements.map((r) => r.label ?? "unnumbered requirement");
@@ -28,17 +29,12 @@ export function FindingCard({ finding, onOpen }: FindingCardProps) {
         {finding.requirements.some((requirement) => requirement.is_protected) && (
           <ProtectedBadge compact />
         )}
-        <span className="confidence-meter" title="How sure the analysis is that the category is right">
-          <span className="confidence-meter-track" aria-hidden="true">
-            <span style={{ width: `${finding.confidence_percent}%` }} />
-          </span>
-          <span className="confidence">{finding.confidence_percent}% confidence</span>
-        </span>
+        <AiScore finding={finding} />
         {/* Who found it (NFR-17): rule checks and people's concerns are not AI output. */}
         <SourceBadge source={finding.source} />
         {finding.status !== "flagged" && <Badge tone="neutral">{STATUS_LABEL[finding.status]}</Badge>}
       </header>
-      {finding.low_confidence && (
+      {finding.source === "AI" && finding.low_confidence && (
         <p className="low-confidence" role="note">
           <span aria-hidden="true">⚠ </span>Low confidence — recommend manual review
         </p>

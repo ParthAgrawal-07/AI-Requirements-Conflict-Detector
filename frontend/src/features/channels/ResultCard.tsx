@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { usePermissions } from "../../app/usePermissions";
 import { Badge } from "../../components/Badge";
+import { AiScore } from "../findings/AiScore";
 import { CATEGORY_ICONS } from "../findings/api";
 import { RaiseConcernDialog } from "../issues/RaiseConcernDialog";
 import type { Message } from "./api";
@@ -10,7 +11,7 @@ import { useAnalysisRun, type AnalysisRun, type RunFinding } from "./runs";
 export const CLEAN_RESULT = "No issues detected by analysis — analysis can miss conflicts.";
 
 /** The result card of a posted requirement's live analysis (US-31, interface design §10): each
- *  finding with its category, the other requirement, severity, confidence, rationale and
+ *  finding with its category, the other requirement, severity, AI score, rationale and
  *  clarification question; "waiting for budget"; or the clean result — which never says
  *  "verified" (DR-21) and lets a member raise a concern the analysis missed (US-56). Falls back
  *  to the card's plain text if the run cannot be read. */
@@ -139,7 +140,7 @@ function FindingLine({ finding, subjectId }: { finding: RunFinding; subjectId: s
         {relation}
       </Badge>{" "}
       {finding.severity && <span className="mono small">{finding.severity}</span>}{" "}
-      <span className="confidence">{finding.confidence_percent}% confidence</span>
+      <AiScore finding={finding} />
       {finding.low_confidence && (
         <span className="low-confidence"> · low confidence — recommend manual review</span>
       )}

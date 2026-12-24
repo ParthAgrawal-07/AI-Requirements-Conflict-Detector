@@ -149,7 +149,7 @@ export function ReviewActions({ finding, projectId }: ReviewActionsProps) {
                   .filter((other) => other.id !== finding.id && LIVE.has(other.status))
                   .map((other) => (
                     <option key={other.id} value={other.id}>
-                      {other.requirements.map((r) => r.label ?? "—").join(" ↔ ")} · {other.confidence_percent}%
+                      {other.requirements.map((r) => r.label ?? "—").join(" ↔ ")} · AI score {other.confidence_percent}%
                     </option>
                   ))}
               </select>

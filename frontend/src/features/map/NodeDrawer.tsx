@@ -166,7 +166,7 @@ function Detail({ detail, projectId, names }: { detail: RequirementDetail; proje
               <Badge tone="conflict" icon={CATEGORY_ICONS[finding.category]}>
                 {finding.category}
               </Badge>{" "}
-              {finding.requirements.map((r) => r.label ?? "—").join(" ↔ ")} · {finding.confidence_percent}% confidence{" "}
+              {finding.requirements.map((r) => r.label ?? "—").join(" ↔ ")} {finding.source === "AI" ? ` · AI score ${finding.confidence_percent}%` : ""}{" "}
               <Badge tone="ai">AI</Badge>
             </p>
             <p className="finding-explanation">{finding.explanation}</p>

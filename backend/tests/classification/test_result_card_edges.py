@@ -81,6 +81,7 @@ def _finding(pair_id: uuid.UUID | None = None, text: str = "They disagree.") -> 
         explanation=text,
         rationale=text,
         confidence=0.8,
+        source="ai",
         created_at=datetime.now(UTC),
     )
 
@@ -161,7 +162,7 @@ def test_questions_missing_pairs_and_shared_owners() -> None:
     body = render(db, _run(), requirement, [with_question, pair_gone])  # type: ignore[arg-type]
 
     lines = body.splitlines()
-    assert lines[1].startswith("• Conflicting with REQ-9 · medium · 80% confidence")
+    assert lines[1].startswith("• Conflicting with REQ-9 · medium · AI score 80%")
     assert lines[2] == "  Clarification: Which timeout applies?"
     assert lines[3].startswith("• Conflicting · medium")  # no pair: the bare category
     assert lines[-1] == f"Owners: <@{owner}>"

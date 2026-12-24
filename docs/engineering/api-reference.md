@@ -390,6 +390,8 @@ Response 200 (list):
       "id": "uuid", "project_id": "uuid", "source": "AI",
       "category": "Conflicting", "status": "flagged", "severity": null,
       "confidence": 0.87, "confidence_percent": 87, "low_confidence": false,
+      "reliability": {"right": 24, "findings": 32, "percent": 75, "low_percent": 58, "high_percent": 87,
+                      "dataset": "benchmark v2 (planted SRS and posts)"},
       "explanation": "REQ-014 requires a reply within 2 s; REQ-041 allows 10 s.",
       "evidence_spans": [{"requirement_id": "uuid", "label": "REQ-014", "quote": "within 2 seconds", "start": 31, "end": 47}],
       "requirements": [{"id": "uuid", "label": "REQ-014", "body": "...", "state": "approved", "is_protected": false, ...}],
@@ -400,6 +402,10 @@ Response 200 (list):
   "total": 1, "limit": 50, "offset": 0
 }
 ```
+
+`confidence` is the model's own score, not a chance of being right. `reliability` is what was measured for the same
+model, prompt version and AI category, with a 95% interval; `null` when nobody measured it and for rule and person
+findings (ADR-43).
 
 ### `PATCH /findings/{id}`
 
