@@ -208,17 +208,12 @@ sequenceDiagram
       A->>S: discard temp file
       A-->>U: 400 with specific code and message
     else valid
-      A->>D: INSERT document, status queued, flush only
+      A->>D: INSERT document (queued), its background job and the audit record, flush only
       A->>S: atomic move temp file to final key
       A->>D: COMMIT
       A->>Q: enqueue documents.process
-      alt queue unreachable
-        A->>D: delete document row
-        A->>S: delete file
-        A-->>U: 503 queue_unavailable, nothing left behind
-      else queued
-        A-->>U: 202 Accepted, document_id and status queued
-      end
+      Note over A,Q: queue unreachable: the job stays pending, Celery beat sends it later (ADR-39)
+      A-->>U: 202 Accepted, document_id and status queued
     end
   end
 
@@ -235,6 +230,10 @@ Two ordering rules carry most of the reliability:
 
 1. **The job is queued only after the commit**, so a worker can never look for a row that is not visible yet.
 2. **Stage → validate → insert → move → commit**: a failure at any step undoes everything before it, so there are no orphan files and no rows without files.
+
+3. **The job is a row, committed with the document** (`background_jobs`, ADR-39). `jobs.deliver` runs every 30 seconds and
+   sends what is pending, and again what was sent or started and never finished, so restarting Redis or a worker loses
+   nothing. Passing failures are retried with growing pauses; after 4 attempts the document is `failed` with its reason.
 
 The worker task is **idempotent** (§9.2): a duplicate delivery does nothing, and a re-run after a crash replaces partial output instead of duplicating it.
 

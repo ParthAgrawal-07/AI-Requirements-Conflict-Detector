@@ -28,6 +28,7 @@ from app.models.enums import (
     FindingCategory,
     FindingStatus,
     ImportMode,
+    JobStatus,
     JoinCodeStatus,
     JoinRequestStatus,
     MessageKind,
@@ -39,6 +40,7 @@ from app.models.enums import (
 )
 from app.models.graph import ChangeLogVisit, GraphEvent, GraphState, NodePosition
 from app.models.issue import Comment, Issue, IssueAssignee, IssueRequirement
+from app.models.job import BackgroundJob
 from app.models.join_code import JoinCode, JoinRequest
 from app.models.llm_usage import LLMUsage
 from app.models.membership import MemberPermissionOverride, Membership, ProjectMember
@@ -56,6 +58,8 @@ from app.models.user import User
 from app.models.workspace import Workspace
 
 __all__ = [
+    "BackgroundJob",
+    "JobStatus",
     "ChangeLogVisit",
     "GraphEvent",
     "GraphState",

@@ -202,6 +202,24 @@ No context is backfilled: projects that `0004` created as `active` keep `context
 | nli_contradiction, nli_entailment | float, nullable | ADR-38 ranking scores from the NLI cross-encoder: mean P(contradiction) over both directions; mutual entailment (the smaller direction). A ranking signal, never a verdict (DR-10). NULL when no model is configured (0015) |
 | nli_model | varchar(128), nullable | The cross-encoder that produced the scores (0015) |
 
+### background_jobs
+
+Work that must not get lost, stored in the transaction it belongs to (ADR-39, 0017).
+
+| Column | Type | Notes |
+|---|---|---|
+| id | UUID (PK) | |
+| key | varchar(200), unique | The idempotency key `<task>:<subject id>`: asking twice for the same work is one row |
+| task, args | varchar, JSONB | The Celery task and its arguments (ids only) |
+| project_id | UUID (FK, cascade) | |
+| subject_id | UUID | e.g. the document |
+| status | enum | pending / sent / running / done / failed |
+| request_no | integer | Raised each time the work is asked for again, so an older run cannot close a newer request |
+| attempts, max_attempts | integer | Starts by a worker; waiting in the queue costs none |
+| next_attempt_at | timestamp with time zone | When to send it (pending) or when to assume it was lost (sent, running) |
+| last_error | text, nullable | Plain words, never exception text |
+| requested_at, finished_at | timestamp with time zone | |
+
 ### analysis_work_items
 
 | Column | Type | Notes |

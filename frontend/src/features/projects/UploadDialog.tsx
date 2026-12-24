@@ -157,10 +157,13 @@ const STATUS_LABEL: Record<DocumentRead["status"], string> = {
 export function DocumentProgressList({
   documents,
   onRemove,
+  onRetry,
 }: {
   documents: DocumentRead[];
   /** Given to people who may remove an SRS; offered once it has finished processing. */
   onRemove?: (document: DocumentRead) => void;
+  /** Given to people who may upload; offered once processing has failed. */
+  onRetry?: (document: DocumentRead) => void;
 }) {
   if (documents.length === 0) return null;
   return (
@@ -191,6 +194,14 @@ export function DocumentProgressList({
           <span className="doc-status">
             {STATUS_LABEL[doc.status]}
             {doc.status === "done" ? `, ${doc.requirement_count} requirements` : ""}
+            {onRetry && doc.status === "failed" && (
+              <>
+                {" "}
+                <Button size="sm" aria-label={`Try ${doc.filename} again`} onClick={() => onRetry(doc)}>
+                  Try again
+                </Button>
+              </>
+            )}
             {onRemove && (doc.status === "done" || doc.status === "failed") && (
               <>
                 {" "}

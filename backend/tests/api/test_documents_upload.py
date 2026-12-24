@@ -2,6 +2,7 @@
 
 import uuid
 from collections.abc import Callable, Iterator
+from datetime import UTC, datetime
 from io import BytesIO
 
 import pytest
@@ -14,16 +15,19 @@ from app.core.permissions import DefaultRole, holders_of
 from app.models import (
     AuditAction,
     AuditLog,
+    BackgroundJob,
     Document,
     DocumentFormat,
     DocumentStatus,
     ImportMode,
+    JobStatus,
     Project,
     ProjectStatus,
     User,
     Workspace,
 )
 from app.services import documents as document_service
+from app.services import jobs
 from app.services.storage import LocalFileStorage
 from tests.api.conftest import documents_url, headers_for, stored_files
 from tests.factories import OLE_HEADER, make_docx, make_pdf, pad_pdf, unique_docx
@@ -60,6 +64,23 @@ def upload(
 
 def document_count(db: Session) -> int:
     return db.scalar(select(func.count(Document.id))) or 0
+
+
+def _accept(db: Session, user: User, project: Project, storage: LocalFileStorage) -> Document:
+    document, _ = document_service.create_document_from_upload(
+        db,
+        user=user,
+        project=project,
+        filename="a.pdf",
+        source=BytesIO(make_pdf()),
+        storage=storage,
+        max_upload_size_mb=25,
+    )
+    return document
+
+
+def _job(db: Session, document_id: uuid.UUID) -> BackgroundJob:
+    return db.scalars(select(BackgroundJob).where(BackgroundJob.subject_id == document_id)).one()
 
 
 class TestAccepted:
@@ -333,8 +354,7 @@ class TestSizeLimit:
 
 
 class TestAtomicity:
-    @pytest.mark.parametrize("after_dispatch", [False, True])
-    def test_database_failure_cleans_staging_but_preserves_dispatched_work(
+    def test_a_database_failure_before_acceptance_leaves_nothing(
         self,
         user: User,
         project: Project,
@@ -342,40 +362,43 @@ class TestAtomicity:
         storage: LocalFileStorage,
         monkeypatch: pytest.MonkeyPatch,
         dispatched: list[uuid.UUID],
-        after_dispatch: bool,
     ) -> None:
         def fail(*args: object) -> None:
             raise RuntimeError("database unavailable")
 
-        if after_dispatch:
-            commit = db_session.commit
-
-            def commit_before_dispatch() -> None:
-                if dispatched:
-                    monkeypatch.setattr(db_session, "commit", commit)
-                    fail()
-                commit()
-
-            monkeypatch.setattr(db_session, "commit", commit_before_dispatch)
-        else:
-            monkeypatch.setattr(document_service, "find_duplicate", fail)
-
+        monkeypatch.setattr(document_service, "find_duplicate", fail)
         with pytest.raises(RuntimeError, match="database unavailable"):
-            document_service.create_document_from_upload(
-                db_session,
-                user=user,
-                project=project,
-                filename="a.pdf",
-                source=BytesIO(make_pdf()),
-                storage=storage,
-                max_upload_size_mb=25,
-            )
+            _accept(db_session, user, project, storage)
+        assert dispatched == [] and document_count(db_session) == 0
+        assert stored_files(storage) == []
 
-        assert len(dispatched) == int(after_dispatch)
-        assert document_count(db_session) == int(after_dispatch)
-        assert len(stored_files(storage)) == int(after_dispatch)
+    def test_a_database_failure_after_the_hand_over_keeps_the_accepted_upload(
+        self,
+        user: User,
+        project: Project,
+        db_session: Session,
+        storage: LocalFileStorage,
+        monkeypatch: pytest.MonkeyPatch,
+        dispatched: list[uuid.UUID],
+    ) -> None:
+        """The worker may already be reading the file: nothing may delete it, and the client gets
+        its answer. The job row is still pending, so the hand-over is repeated if need be."""
+        commit = db_session.commit
 
-    def test_queue_outage_returns_503_and_leaves_no_orphan(
+        def fail_after_dispatch() -> None:
+            if dispatched:
+                monkeypatch.setattr(db_session, "commit", commit)
+                raise RuntimeError("database unavailable")
+            commit()
+
+        monkeypatch.setattr(db_session, "commit", fail_after_dispatch)
+        document = _accept(db_session, user, project, storage)
+
+        assert dispatched == [document.id]
+        assert document_count(db_session) == 1 and len(stored_files(storage)) == 1
+        assert _job(db_session, document.id).status is JobStatus.PENDING
+
+    def test_a_queue_outage_accepts_the_upload_and_sends_it_once_the_queue_is_back(
         self,
         api: TestClient,
         auth_headers: dict[str, str],
@@ -390,11 +413,17 @@ class TestAtomicity:
 
         response = upload(api, make_pdf(), "a.pdf", auth_headers)
 
-        assert response.status_code == 503
-        assert response.json()["error"]["code"] == "queue_unavailable"
-        assert "try again" in response.json()["error"]["message"]
-        assert document_count(db_session) == 0
-        assert stored_files(storage) == []
+        assert response.status_code == 202 and response.json()["status"] == "queued"
+        document_id = uuid.UUID(response.json()["document_id"])
+        assert len(stored_files(storage)) == 1
+        job = _job(db_session, document_id)
+        assert job.status is JobStatus.PENDING and job.attempts == 0
+
+        job.next_attempt_at = datetime.now(UTC)
+        db_session.commit()
+        sent: list[tuple[str, list[str]]] = []
+        assert jobs.deliver_due(db_session, dispatch=lambda *task: sent.append(task)) == 1
+        assert sent == [("documents.process", [str(document_id)])]
 
     def test_a_failing_disk_write_leaves_nothing_behind(
         self,
