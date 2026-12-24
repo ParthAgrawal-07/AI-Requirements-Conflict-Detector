@@ -14,6 +14,7 @@ from app.models import (
     AuditAction,
     AuditLog,
     FindingCategory,
+    GraphState,
     Project,
     Requirement,
     RequirementState,
@@ -185,6 +186,23 @@ def test_what_is_refused_as_a_whole(
     assert batch(analyst, three * 67, stakeholder_group="x").status_code == 422
     db_session.expire_all()
     assert {r.stakeholder_group for r in three} == {None}
+
+
+def test_approving_several_is_one_stop_on_the_time_slider(
+    db_session: Session, batch: Any, three: list[Requirement], analyst: User, project: Project
+) -> None:
+    for row in three:
+        row.state = S.UNDER_REVIEW
+    db_session.commit()
+    before = project.baseline_revision
+
+    assert len(batch(analyst, three, state="Approved").json()["changed"]) == 3
+
+    db_session.refresh(project)
+    assert project.baseline_revision == before + 3
+    frozen = db_session.scalars(select(GraphState)).one()
+    assert frozen.baseline_revision == project.baseline_revision
+    assert {node["state"] for node in frozen.nodes or []} == {"Approved"}
 
 
 def test_naming_one_twice_changes_it_once(

@@ -15,6 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ForbiddenError, NotFoundError
+from app.graph import deltas
 from app.intake import ownership
 from app.models import Requirement, RequirementState
 from app.services import lifecycle
@@ -72,16 +73,17 @@ def update_many(
         )
     )
     outcome = Outcome()
-    for item in {item.requirement_id: item for item in items}.values():
-        try:
-            if item.requirement_id not in here:
-                raise NotFoundError("It is not in this project")
-            _update(db, ctx, item, changes, reassign=reassign)
-        except AppError as error:
-            db.rollback()  # a refused move takes its new owner with it
-            outcome.skipped.append(Skipped(item.requirement_id, error.code, error.message))
-        else:
-            outcome.changed.append(item.requirement_id)
+    with deltas.one_snapshot(db):
+        for item in {item.requirement_id: item for item in items}.values():
+            try:
+                if item.requirement_id not in here:
+                    raise NotFoundError("It is not in this project")
+                _update(db, ctx, item, changes, reassign=reassign)
+            except AppError as error:
+                db.rollback()  # a refused move takes its new owner with it
+                outcome.skipped.append(Skipped(item.requirement_id, error.code, error.message))
+            else:
+                outcome.changed.append(item.requirement_id)
     if not outcome.changed and {s.code for s in outcome.skipped} == {ForbiddenError.code}:
         raise ForbiddenError(outcome.skipped[0].message)  # none of it was theirs to do
     return outcome
