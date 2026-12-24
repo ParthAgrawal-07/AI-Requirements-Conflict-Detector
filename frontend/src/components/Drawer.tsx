@@ -9,6 +9,9 @@ export interface DrawerProps {
   footer?: ReactNode;
 }
 
+// Drawers can open another dialog. Only the top one owns Escape and Tab.
+const openPanels: HTMLElement[] = [];
+
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -23,12 +26,16 @@ export function Drawer({ open, title, onClose, children, footer }: DrawerProps) 
   onCloseRef.current = onClose;
 
   useEffect(() => {
-    if (!open) return;
+    const current = panel.current;
+    if (!open || !current) return;
+    openPanels.push(current);
     const opener = document.activeElement as HTMLElement | null;
-    panel.current?.focus();
+    current.focus();
 
     const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || openPanels[openPanels.length - 1] !== current) return;
       if (event.key === "Escape") {
+        event.preventDefault();
         onCloseRef.current();
         return;
       }
@@ -45,6 +52,7 @@ export function Drawer({ open, title, onClose, children, footer }: DrawerProps) 
         const last = focusable[focusable.length - 1];
         if (event.shiftKey) {
           if (
+            document.activeElement === current ||
             document.activeElement === first ||
             !panel.current.contains(document.activeElement)
           ) {
@@ -52,7 +60,7 @@ export function Drawer({ open, title, onClose, children, footer }: DrawerProps) 
             last.focus();
           }
         } else {
-          if (document.activeElement === last) {
+          if (document.activeElement === last || !current.contains(document.activeElement)) {
             event.preventDefault();
             first.focus();
           }
@@ -63,7 +71,9 @@ export function Drawer({ open, title, onClose, children, footer }: DrawerProps) 
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
-      opener?.focus();
+      const wasTop = openPanels[openPanels.length - 1] === current;
+      openPanels.splice(openPanels.indexOf(current), 1);
+      if (wasTop) opener?.focus();
     };
   }, [open]);
 

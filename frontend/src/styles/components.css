@@ -673,13 +673,70 @@
     padding: 0 var(--space-3) var(--space-2);
     overflow-x: auto;
   }
-  .sidebar > .btn-accent { display: none; }
+  .sidebar > .btn-accent { width: auto; flex: none; margin: 0; min-height: 34px; padding: 0 10px; }
   .nav-group { display: flex; gap: 2px; margin: 0; }
   .nav-group .eyebrow, .nav-soon { display: none; }
   .nav-link { white-space: nowrap; }
   .main { margin: 0; border-radius: 0; border-width: 1px 0 0; }
   .page { padding: var(--space-5) var(--space-4) var(--space-6); }
   .setup-banner { padding: var(--space-3) var(--space-4); border-radius: 0; }
+}
+
+/* Give the project switcher its own line before the account actions crowd it out. */
+@media (max-width: 1000px) {
+  .topbar { gap: var(--space-2); }
+  .topbar-user { display: none; }
+  .switcher .select { min-width: 0; }
+}
+@media (max-width: 700px) {
+  .shell { grid-template-rows: auto auto minmax(0, 1fr); }
+  .topbar { flex-wrap: wrap; padding: 8px 12px; gap: 4px; }
+  .topbar .switcher { order: 1; flex: 1 0 100%; }
+  .topbar .switcher .select { flex: 1 1 0; max-width: none; background-color: var(--paper-raised); }
+  .topbar .usage-chip { margin: 0; padding-inline: 6px; }
+  .topbar .topbar-help, .topbar .btn { padding-inline: 5px; }
+  .topbar .logo { margin: 0; padding: 4px; }
+}
+
+.requirements-board { container-type: inline-size; }
+.requirements-board .mobile-label { display: none; }
+@container (max-width: 680px) {
+  .requirements-board .toolbar-end { width: 100%; }
+  .requirements-board .toolbar-end .select { flex: 1 0 120px; min-width: 0; }
+  .requirements-board .search { flex: 2 1 200px; min-width: 0; }
+  .requirements-board .search .input { width: 100%; }
+  .requirements-board thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .requirements-board .table, .requirements-board tbody { display: block; }
+  .requirements-board tbody tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: var(--space-4);
+    gap: var(--space-2);
+  }
+  .requirements-board tr + tr { border-top: 1px solid var(--line); }
+  .requirements-board .table td {
+    padding: 0;
+    border: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .requirements-board td:nth-child(-n+4) { grid-column: 1 / -1; }
+  .requirements-board td.mono { font-weight: 600; }
+  .requirements-board td:nth-child(3), .requirements-board td:nth-child(4) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  .requirements-board .owner-chip { white-space: normal; }
+  .requirements-board .mobile-label { display: block; color: var(--ink-soft); font-size: 12px; }
 }
 
 /* ── Channels (US-28, US-29) ─────────────────────────────── */
@@ -776,6 +833,37 @@
 .filters { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: center; margin-bottom: var(--space-4); }
 .filters label { display: inline-flex; align-items: center; gap: var(--space-2); font-size: 14px; font-weight: 500; }
 .checkbox { display: inline-flex; align-items: center; gap: var(--space-2); }
+.filters.finding-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.finding-filters > label {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+.finding-filters .select { width: 100%; color: var(--ink); }
+.finding-options {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+.finding-options .btn { margin-left: auto; }
+@media (max-width: 960px) {
+  .filters.finding-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .finding-filters > label, .finding-filters .select { min-width: 0; }
+}
+@media (max-width: 360px) {
+  .filters.finding-filters { grid-template-columns: 1fr; }
+}
 .finding-list { display: grid; gap: var(--space-3); }
 /* The category edge: conflicts burn vermilion, duplicates teal, the rest stay quiet. */
 .finding-card {
@@ -838,7 +926,7 @@
   padding: 0 1px;
 }
 .finding-provenance { color: var(--ai); }
-.pager { display: flex; gap: var(--space-3); align-items: center; margin-top: var(--space-4); font-size: 14px; }
+.pager { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; margin-top: var(--space-4); font-size: 14px; }
 @media (max-width: 720px) {
   .finding-sides.two { grid-template-columns: minmax(0, 1fr); }
   .finding-link { display: none; }

@@ -1,22 +1,25 @@
-import { useState } from "react";
+import { useEffect } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../app/auth";
 import { useProjectRealtime } from "../../app/socket";
 import { Button } from "../../components/Button";
 import {
+  SEVERITY_WORD,
   STATUS_LABEL,
   useFindings,
   type FindingCategory,
-  type FindingFilters,
+  type Severity,
   type FindingStatus,
 } from "./api";
 import { FindingCard } from "./FindingCard";
 import { FindingDrawer } from "./FindingDrawer";
-import { scopeFromParams } from "../dashboard/drilldown";
+import { hasScope, scopeFromParams } from "../dashboard/drilldown";
 import { ScopeNote } from "../dashboard/ScopeNote";
 
 const CATEGORIES: FindingCategory[] = ["Conflicting", "Duplicate", "Dependent", "Ambiguous", "Incomplete"];
 const STATUSES = Object.keys(STATUS_LABEL) as FindingStatus[];
+const SEVERITIES = Object.keys(SEVERITY_WORD) as Severity[];
+const SOURCES = { ai: "AI", rule: "Rule", person: "Person" };
 const PAGE = 20;
 
 /** The project's findings (US-05, US-07, US-10): most confident first, filter by category, review
@@ -26,31 +29,45 @@ export function FindingsPage() {
   const { user } = useAuth();
   useProjectRealtime(projectId);
   // A dashboard tile or a notification opens this page already filtered (FR-28, US-38).
-  const [params] = useSearchParams();
-  const [category, setCategory] = useState<FindingCategory | undefined>(
-    (params.get("category") as FindingCategory | null) ?? undefined,
-  );
-  const [status, setStatus] = useState<FindingStatus | undefined>(
-    (params.get("status") as FindingStatus | null) ?? undefined,
-  );
-  const severity = (params.get("severity") as FindingFilters["severity"] | null) ?? undefined;
-  const source = params.get("source") ?? undefined;
+  const [params, setParams] = useSearchParams();
+  const category = CATEGORIES.find((item) => item === params.get("category"));
+  const status = STATUSES.find((item) => item === params.get("status"));
+  const severity = SEVERITIES.find((item) => item === params.get("severity"));
+  const source = params.get("source") || undefined;
   const scope = scopeFromParams(params);
-  const includeDismissed = params.get("include_dismissed") === "true" || undefined;
-  const [lowOnly, setLowOnly] = useState(false);
-  const [offset, setOffset] = useState(0);
-  const [open, setOpen] = useState<string | null>(params.get("finding"));
+  const includeDismissed = params.get("include_dismissed") === "true";
+  const lowOnly = params.get("low_confidence") === "true";
+  const filtered = Boolean(category || status || severity || source || lowOnly || includeDismissed || hasScope(scope));
+  const pageNumber = Number(params.get("page"));
+  const offset = Number.isSafeInteger(pageNumber) && pageNumber > 1 ? (pageNumber - 1) * PAGE : 0;
+
+  function update(key: string, value: string) {
+    const next = new URLSearchParams(params);
+    if (key !== "finding") next.delete("page");
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next, { replace: true });
+  }
+
   const findings = useFindings(projectId, {
     category,
     status,
     low_confidence: lowOnly ? true : undefined,
     severity,
     source,
-    include_dismissed: includeDismissed,
+    include_dismissed: includeDismissed || undefined,
     limit: PAGE,
     offset,
   }, scope);
   const page = findings.data;
+  // Reviewing the final item on a filtered page can remove that entire page.
+  const outOfRange = !findings.isPlaceholderData && page && offset > 0 && offset >= page.total;
+  useEffect(() => {
+    if (!outOfRange) return;
+    const next = new URLSearchParams(params);
+    next.delete("page");
+    setParams(next, { replace: true });
+  }, [outOfRange, params, setParams]);
 
   return (
     <div className="page">
@@ -67,15 +84,13 @@ export function FindingsPage() {
         ownerIsMe={scope.owner === user?.id}
         clearTo={`/w/${workspaceId}/p/${projectId}/findings`}
       />
-      <div className="filters" role="group" aria-label="Filter findings">
+      <div className="filters finding-filters" role="group" aria-label="Filter findings">
         <label>
           Category{" "}
           <select
             value={category ?? ""}
-            onChange={(event) => {
-              setCategory((event.target.value || undefined) as FindingCategory | undefined);
-              setOffset(0);
-            }}
+            className="select"
+            onChange={(event) => update("category", event.target.value)}
           >
             <option value="">All</option>
             {CATEGORIES.map((item) => (
@@ -87,10 +102,8 @@ export function FindingsPage() {
           Review{" "}
           <select
             value={status ?? ""}
-            onChange={(event) => {
-              setStatus((event.target.value || undefined) as FindingStatus | undefined);
-              setOffset(0);
-            }}
+            className="select"
+            onChange={(event) => update("status", event.target.value)}
           >
             <option value="">All</option>
             {STATUSES.map((item) => (
@@ -100,45 +113,71 @@ export function FindingsPage() {
             ))}
           </select>
         </label>
-        <label className="checkbox">
-          <input
-            type="checkbox"
-            checked={lowOnly}
-            onChange={(event) => {
-              setLowOnly(event.target.checked);
-              setOffset(0);
-            }}
-          />{" "}
-          Only low confidence
+        <label>
+          Severity
+          <select className="select" value={severity ?? ""} onChange={(e) => update("severity", e.target.value)}>
+            <option value="">All</option>
+            {SEVERITIES.map((key) => <option key={key} value={key}>{SEVERITY_WORD[key]}</option>)}
+          </select>
         </label>
+        <label>
+          Found by
+          <select className="select" value={source ?? ""} onChange={(e) => update("source", e.target.value)}>
+            <option value="">All</option>
+            {Object.entries(SOURCES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            {source && !Object.keys(SOURCES).includes(source) && <option value={source}>{source}</option>}
+          </select>
+        </label>
+        <div className="finding-options">
+          <label className="checkbox">
+            <input type="checkbox" checked={lowOnly}
+              onChange={(e) => update("low_confidence", e.target.checked ? "true" : "")} />
+            Only low confidence
+          </label>
+          {!status && (
+            <label className="checkbox">
+              <input type="checkbox" checked={includeDismissed}
+                onChange={(e) => update("include_dismissed", e.target.checked ? "true" : "")} />
+              Include dismissed
+            </label>
+          )}
+          {filtered && <Button size="sm" variant="ghost" onClick={() => setParams({}, { replace: true })}>Clear filters</Button>}
+        </div>
       </div>
       {findings.isLoading && <p className="page-state">Loading findings…</p>}
-      {findings.isError && <p role="alert">The findings could not be loaded.</p>}
-      {page && page.items.length === 0 && (
-        <div className="placeholder">
-          <p className="placeholder-title">No findings yet</p>
-          <p className="muted">They appear here when an analysis finishes.</p>
+      {findings.isError && (
+        <div role="alert" className="page-state">
+          The findings could not be loaded.{" "}
+          <Button size="sm" onClick={() => void findings.refetch()}>Try again</Button>
         </div>
       )}
-      <div className="finding-list">
+      {page && !outOfRange && !findings.isPlaceholderData && page.items.length === 0 && (
+        <div className="placeholder" aria-live="polite">
+          <p className="placeholder-title">{filtered ? "No findings match these filters" : "No findings yet"}</p>
+          <p className="muted">
+            {filtered ? "Change or clear the filters to see more results." : "They appear here when an analysis finishes."}
+          </p>
+        </div>
+      )}
+      <div className="finding-list" aria-busy={findings.isFetching}>
         {page?.items.map((finding) => (
-          <FindingCard key={finding.id} finding={finding} onOpen={(f) => setOpen(f.id)} />
+          <FindingCard key={finding.id} finding={finding} onOpen={(f) => update("finding", f.id)} />
         ))}
       </div>
-      {page && page.total > PAGE && (
+      {page && !outOfRange && page.total > PAGE && (
         <nav className="pager" aria-label="Pages">
-          <Button size="sm" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>
+          <Button size="sm" disabled={offset === 0} onClick={() => update("page", offset === PAGE ? "" : String(offset / PAGE))}>
             Previous
           </Button>
           <span className="muted">
             {offset + 1}–{Math.min(offset + PAGE, page.total)} of {page.total}
           </span>
-          <Button size="sm" disabled={offset + PAGE >= page.total} onClick={() => setOffset(offset + PAGE)}>
+          <Button size="sm" disabled={offset + PAGE >= page.total} onClick={() => update("page", String(offset / PAGE + 2))}>
             Next
           </Button>
         </nav>
       )}
-      <FindingDrawer projectId={projectId} findingId={open} onClose={() => setOpen(null)} />
+      <FindingDrawer projectId={projectId} key={params.get("finding")} findingId={params.get("finding")} onClose={() => update("finding", "")} />
     </div>
   );
 }

@@ -68,14 +68,14 @@ describe("RequirementsTable", () => {
       restoreSession: true,
     });
     expect(await screen.findByText("Approved v3")).toBeInTheDocument();
-    // Let the search debounce of the first render settle, or it resets the page under the clicks.
-    act(() => {
-      vi.advanceTimersByTime(300);
-    });
     expect(screen.getByRole("button", { name: "Approved" })).toHaveAttribute("aria-pressed", "true");
     expect(calls.some((c) => c.path.includes("state=Approved"))).toBe(true);
 
     await user.click(screen.getByRole("button", { name: "Next" }));
+    // An empty initial search must not reset a quick page change after the debounce.
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
     expect(await screen.findByText("Showing 51–100 of 120")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Previous" }));
     expect(await screen.findByText("Showing 1–50 of 120")).toBeInTheDocument();
@@ -91,6 +91,21 @@ describe("RequirementsTable", () => {
 
     await user.type(screen.getByLabelText("Search requirements"), "  login ");
     await waitFor(() => expect(calls.some((c) => c.path.includes("q=login"))).toBe(true));
+  });
+
+  it("clears the dashboard state as well as the banner when Show all is clicked", async () => {
+    const { calls } = mockApi({
+      "GET /api/v1/projects/p1/requirements": page([]),
+      "GET /api/v1/me/permissions": myPermissions([]),
+    });
+    const { user } = renderWithProviders(<RequirementsTable projectId="p1" />, {
+      ...at, route: at.route + "?state=Approved&priority=must",
+    });
+    await user.click(await screen.findByRole("link", { name: "Show all" }));
+    expect(await screen.findByText(/No requirements yet/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+    const urls = calls.filter((c) => c.path.includes("/requirements?"));
+    expect(urls[urls.length - 1].path).not.toMatch(/state=|priority=/);
   });
 
   it("opens the list filtered to proposed from a dashboard link", async () => {
@@ -206,6 +221,23 @@ describe("RequirementsPage", () => {
     stakeholder_group: null,
     uploaded_by: "u1",
     uploaded_at: "2026-11-01T00:00:00Z",
+  });
+
+  it("refreshes requirements when a poll sees completion without a socket event", async () => {
+    const routes = {
+      "GET /api/v1/projects/p1": { id: "p1", name: "RCD" },
+      "GET /api/v1/projects/p1/documents": page([doc("d1", "processing")]),
+      "GET /api/v1/projects/p1/requirements": page<RequirementRead>([]),
+      "GET /api/v1/me/permissions": myPermissions([]),
+    };
+    mockApi(routes);
+    const { queryClient } = renderWithProviders(<RequirementsPage />, at);
+    await screen.findByRole("progressbar");
+    await screen.findByText(/No requirements yet/);
+    routes["GET /api/v1/projects/p1/documents"] = page([doc("d1", "done")]);
+    routes["GET /api/v1/projects/p1/requirements"] = page([req("7")]);
+    await act(() => queryClient.refetchQueries({ queryKey: ["documents", "p1"] }));
+    expect(await screen.findByText("REQ-7")).toBeInTheDocument();
   });
 
   it("lists failed uploads and lets a manager upload", async () => {

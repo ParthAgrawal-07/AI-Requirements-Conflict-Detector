@@ -32,11 +32,13 @@ from app.models import (
     ChangeRequest,
     ConsequenceReport,
     Finding,
+    FindingStatus,
     Issue,
     IssueRequirement,
     Project,
     Requirement,
     RequirementState,
+    Severity,
 )
 from app.models.change_request import APPROVED, NEEDS_UPDATE, OPEN
 from app.models.issue import CLOSED
@@ -106,6 +108,11 @@ def issues_about(requirement_ids: Select[Any]) -> ColumnElement[bool]:
 def open_change_requests(project_id: uuid.UUID) -> tuple[Select[Any], ColumnElement[str]]:
     """Open change requests (open, needs update, approved) joined to the risk of their latest
     consequence report, and that risk (``unknown`` before the checks ran)."""
+    return _open_requests([project_id])
+
+
+def _open_requests(project_ids: list[uuid.UUID]) -> tuple[Select[Any], ColumnElement[str]]:
+    scope = (ChangeRequest.project_id.in_(project_ids), ChangeRequest.status.in_(OPEN_REQUESTS))
     latest = (
         select(
             ConsequenceReport.change_request_id,
@@ -117,12 +124,14 @@ def open_change_requests(project_id: uuid.UUID) -> tuple[Select[Any], ColumnElem
             )
             .label("n"),
         )
+        .join(ChangeRequest, ChangeRequest.id == ConsequenceReport.change_request_id)
+        .where(*scope)
     ).subquery()
     risk = func.coalesce(latest.c.risk_level, "unknown")
     requests = (
         select(ChangeRequest)
         .outerjoin(latest, (latest.c.change_request_id == ChangeRequest.id) & (latest.c.n == 1))
-        .where(ChangeRequest.project_id == project_id, ChangeRequest.status.in_(OPEN_REQUESTS))
+        .where(*scope)
     )
     return requests, risk
 
@@ -130,7 +139,7 @@ def open_change_requests(project_id: uuid.UUID) -> tuple[Select[Any], ColumnElem
 def _grouped(db: Session, column: Any, query: Select[Any]) -> dict[str, int]:
     rows = db.execute(
         query.with_only_columns(column, func.count()).group_by(column).order_by(column)
-    ).tuples()
+    )
     return {str(getattr(key, "value", key) if key is not None else "unset"): n for key, n in rows}
 
 
@@ -193,22 +202,63 @@ def project_dashboard(
 
 
 def workspace_dashboard(db: Session, projects: list[Project]) -> dict[str, Any]:
-    """Each project's headline numbers, and their sum."""
+    """US-13. Fetch only headline counts in four queries regardless of project count."""
+    if not projects:
+        return {"projects": [], "totals": {}}
+
+    ids = [project.id for project in projects]
+    requirements = dict(
+        db.execute(
+            select(Requirement.project_id, func.count())
+            .where(Requirement.project_id.in_(ids))
+            .group_by(Requirement.project_id)
+        ).all()
+    )
+    issues = dict(
+        db.execute(
+            select(Issue.project_id, func.count())
+            .where(Issue.project_id.in_(ids), Issue.status == ISSUE_OPEN)
+            .group_by(Issue.project_id)
+        ).all()
+    )
+    findings = {
+        pid: (flagged, high)
+        for pid, flagged, high in db.execute(
+            select(
+                Finding.project_id,
+                func.count().filter(Finding.status == FindingStatus.FLAGGED),
+                func.count().filter(Finding.severity == Severity.HIGH),
+            )
+            .where(Finding.project_id.in_(ids), ~Finding.is_stale)
+            .group_by(Finding.project_id)
+        )
+    }
+    requests, risk = _open_requests(ids)
+    changes = {
+        pid: (opened, high)
+        for pid, opened, high in db.execute(
+            requests.with_only_columns(
+                ChangeRequest.project_id, func.count(), func.count().filter(risk == "high")
+            ).group_by(ChangeRequest.project_id)
+        )
+    }
+
     rows = []
     for project in projects:
-        board = project_dashboard(db, project)
+        flagged, high_findings = findings.get(project.id, (0, 0))
+        opened, high_risk = changes.get(project.id, (0, 0))
         rows.append(
             {
                 "project_id": str(project.id),
                 "name": project.name,
                 "status": project.status.value,
-                "requirements": board["requirements"]["total"],
-                "open_findings": board["findings"]["by_status"].get("flagged", 0),
-                "high_findings": board["findings"]["by_severity"].get("high", 0),
-                "open_change_requests": board["change_requests"]["open"],
-                "high_risk_change_requests": board["change_requests"]["by_risk"]["high"],
-                "open_issues": board["issues"]["open"],
+                "requirements": requirements.get(project.id, 0),
+                "open_findings": flagged,
+                "high_findings": high_findings,
+                "open_change_requests": opened,
+                "high_risk_change_requests": high_risk,
+                "open_issues": issues.get(project.id, 0),
             }
         )
-    keys = [k for k in (rows[0] if rows else {}) if k not in ("project_id", "name", "status")]
+    keys = [k for k in rows[0] if k not in ("project_id", "name", "status")]
     return {"projects": rows, "totals": {k: sum(r[k] for r in rows) for k in keys}}

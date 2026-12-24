@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import text
+from sqlalchemy import event, text
 from sqlalchemy.orm import Session
 
 from app.core.permissions import DefaultRole
@@ -25,6 +25,7 @@ from app.models import (
     User,
     Workspace,
 )
+from app.services.analytics import workspace_dashboard
 from tests.api.conftest import headers_for
 
 
@@ -195,3 +196,39 @@ def test_another_workspace_is_404(
     assert (
         client.get(f"/api/v1/projects/{project.id}/analytics", headers=outsider).status_code == 404
     )
+
+
+def test_workspace_headlines_batch_projects(
+    db_session: Session,
+    project: Project,
+    demo: dict[str, Any],
+    make_project: Callable[..., Project],
+) -> None:
+    projects = [make_project(name="Empty"), project, make_project(name="Another")]
+    assert workspace_dashboard(db_session, []) == {"projects": [], "totals": {}}
+    for item in projects:
+        db_session.refresh(item)
+    connection = db_session.connection()
+    queries = []
+
+    def count_query(*args: object) -> None:
+        queries.append(args[2])
+
+    event.listen(connection, "before_cursor_execute", count_query)
+    try:
+        board = workspace_dashboard(db_session, projects)
+    finally:
+        event.remove(connection, "before_cursor_execute", count_query)
+
+    assert [row["project_id"] for row in board["projects"]] == [str(p.id) for p in projects]
+    assert board["totals"] == {
+        "requirements": 4,
+        "open_findings": 2,
+        "high_findings": 1,
+        "open_change_requests": 1,
+        "high_risk_change_requests": 1,
+        "open_issues": 1,
+    }
+    for key, total in board["totals"].items():
+        assert [row[key] for row in board["projects"]] == [0, total, 0]
+    assert len(queries) <= 4
