@@ -4,21 +4,19 @@
 # the Vite dev server with hot-reload via the bind mount. `prod` is the built SPA served by Caddy,
 # which also proxies the API; docker-compose.prod.yml selects it with `target: prod`.
 
-FROM node:20-slim AS build
+FROM node:22-slim AS build
 
 WORKDIR /app
 
-COPY package.json ./
-
-# Same Windows lockfile problem as the dev stage below (npm/cli#4828).
-RUN rm -f package-lock.json && npm install
+# npm ci installs exactly the lockfile, so every image of a commit has the same dependencies.
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
 
 COPY . .
 
-# Vite bakes this into the bundle; the HTTP client and the /ws socket both derive from it, so it
-# must be the full public origin (an empty value would break the WebSocket URL).
-ARG VITE_API_BASE_URL
-RUN test -n "$VITE_API_BASE_URL" || { echo "VITE_API_BASE_URL is required" >&2; exit 1; }
+# Optional: the public origin of an API on another host. Left empty, the SPA calls the origin it was
+# served from (Caddy proxies /api and /ws), so one image works on staging and production alike.
+ARG VITE_API_BASE_URL=""
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 
 RUN npm run build
@@ -30,20 +28,16 @@ COPY --from=build /app/dist /srv
 # The Caddyfile is mounted by docker-compose.prod.yml.
 
 
-FROM node:20-slim AS dev
+FROM node:22-slim AS dev
 
 WORKDIR /app
 
-COPY package.json ./
-
-# The committed package-lock.json was generated on Windows; even `npm install` tries to
-# satisfy it with minimal changes rather than re-resolving, which poisons the install on
-# Linux (npm/cli#4828 — same issue frontend-ci.yml works around). Force a fresh resolution.
-RUN rm -f package-lock.json && npm install
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
 
 COPY . .
 
-# node:20-slim already ships a "node" user at UID 1000 — reuse it instead of creating one.
+# node:22-slim already ships a "node" user at UID 1000 — reuse it instead of creating one.
 RUN chown -R node:node /app
 USER node
 

@@ -42,7 +42,8 @@ services:
     build: ./backend
     env_file: .env
     environment:
-      RUN_MIGRATIONS: "1"
+      # scripts/deploy/release.sh sets 0 for a rollback: older code cannot migrate a newer database.
+      RUN_MIGRATIONS: "${RUN_MIGRATIONS_ON_DEPLOY:-1}"
     command: ["true"]  # entrypoint.sh migrates, then execs this no-op and exits 0
     depends_on:
       db:

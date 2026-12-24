@@ -83,3 +83,19 @@ Apply the migration before starting workers built from this revision. Verify tha
 The recovery task reconstructs outstanding work for older runs from the current candidate
 and check state. Extraction attempts from before the migration have no lease and are eligible
 for recovery. The migration retains historical pairs and marks obsolete AI findings and consequence reports stale.
+
+### Background jobs (0017)
+
+Adds `background_jobs` and a job for every document that is `queued` or `processing`. After the deploy those documents are
+processed within a minute: that includes uploads stranded long ago, so expect a short burst of work. Celery beat must be
+running (`jobs.deliver`). Older code ignores the table, so a rollback needs nothing.
+
+## 7. Expand, then contract
+
+A rollback keeps the database where it is and starts the **previous** code on it (`scripts/deploy/release.sh`, migrations
+off). So every migration has to leave the release before it working:
+
+* **Fine in one release:** a new table, a new nullable column, a new column with a server default, a new index.
+* **Two releases:** dropping or renaming a column, adding `NOT NULL` without a default, narrowing a type. First ship code
+  that no longer needs the old shape, then drop it in the next release.
+* If a change cannot be split, say so in the PR: a rollback of that release then means restoring a backup.

@@ -1,0 +1,24 @@
+# Return a host to the release before the current one, without migrating (deploy-host.yml).
+name: Roll back (Azure VM)
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Which host"
+        required: true
+        default: production
+        type: choice
+        options: [production, staging]
+
+permissions:
+  contents: read
+
+jobs:
+  rollback:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/deploy-host.yml
+    with:
+      environment: ${{ inputs.environment }}
+      rollback: true
+    secrets: inherit

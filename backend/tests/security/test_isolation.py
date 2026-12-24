@@ -28,6 +28,7 @@ from app.models import (
     AnalysisRun,
     AnalysisRunStatus,
     AnalysisScope,
+    BackgroundJob,
     Baseline,
     ChangeRequest,
     Channel,
@@ -36,6 +37,7 @@ from app.models import (
     Finding,
     FindingCategory,
     Issue,
+    JobStatus,
     JoinCode,
     JoinRequest,
     JoinRequestStatus,
@@ -101,7 +103,9 @@ def victim(
     code = JoinCode(workspace_id=workspace.id, code_hash=hashlib.sha256(b"x").hexdigest(),
                     code_hint="ABCD", role_id=role.id, created_by=owner.id,
                     expires_at=now + timedelta(days=1))  # fmt: skip
-    db_session.add_all([finding, run, change, issue, *baselines, *srs, channel, rule, code])
+    job = BackgroundJob(key="documents.process:x", task="documents.process", args=[],
+                        project_id=project.id, subject_id=first.id, status=JobStatus.FAILED)  # fmt: skip
+    db_session.add_all([job, finding, run, change, issue, *baselines, *srs, channel, rule, code])
     db_session.flush()
     message = Message(channel_id=channel.id, kind=MessageKind.CHAT, body="hello",
                       author_id=owner.id)  # fmt: skip
@@ -127,6 +131,7 @@ def victim(
         "requirement_id": first.id,
         "finding_id": finding.id,
         "analysis_run_id": run.id,
+        "job_id": job.id,
         "change_request_id": change.id,
         "issue_id": issue.id,
         "baseline_id": baselines[0].id,

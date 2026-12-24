@@ -52,6 +52,27 @@ describe("FindingsPage", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("exposes dashboard filters, distinguishes no matches, and clears the whole scope", async () => {
+    const { calls } = mockApi({ "GET /api/v1/projects/p1/findings": page([]) });
+    const { user } = renderWithProviders(<FindingsPage />, {
+      route: ROUTE + "?severity=high&source=rule&state=Approved&include_dismissed=true", path: PATH,
+    });
+    expect(await screen.findByText("No findings match these filters")).toBeInTheDocument();
+    expect(screen.getByLabelText("Severity")).toHaveValue("high");
+    expect(screen.getByLabelText("Found by")).toHaveValue("rule");
+    expect(screen.getByLabelText("Include dismissed")).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(await screen.findByText("No findings yet")).toBeInTheDocument();
+    expect(calls[calls.length - 1].path).not.toMatch(/state=|severity=|source=|include_dismissed=/);
+  });
+
+  it("recovers when a filtered page no longer exists", async () => {
+    const { calls } = mockApi({ "GET /api/v1/projects/p1/findings": page([finding()]) });
+    renderWithProviders(<FindingsPage />, { route: ROUTE + "?page=2&status=flagged", path: PATH });
+    await waitFor(() => expect(calls.some((c) => c.path.includes("offset=0") && c.path.includes("status=flagged"))).toBe(true));
+    expect(calls.some((c) => c.path.includes("offset=20"))).toBe(true);
+  });
+
   it("says when the findings could not be loaded", async () => {
     mockApi({ "GET /api/v1/projects/p1/findings": [500, { error: { code: "boom", message: "x" } }] });
     renderWithProviders(<FindingsPage />, { route: ROUTE, path: PATH });

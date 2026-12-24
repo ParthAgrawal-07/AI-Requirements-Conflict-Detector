@@ -24,14 +24,18 @@ export function UploadDialog({ projectId, open, onClose }: UploadDialogProps) {
   const upload = useUploadDocument(projectId);
   const notify = useToast();
   const [file, setFile] = useState<File | null>(null);
-  const [importMode, setImportMode] = useState<ImportMode>("proposals");
+  const canPropose = can("doc.upload");
+  const canBaseline = can("baseline.manage");
+  const [choice, setChoice] = useState<ImportMode | null>(null);
+  const importMode = choice ?? (canPropose ? "proposals" : "baseline");
+  const allowed = importMode === "baseline" ? canBaseline : canPropose;
   const [group, setGroup] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const close = () => {
     setFile(null);
     setError(null);
-    setImportMode("proposals");
+    setChoice(null);
     setGroup("");
     onClose();
   };
@@ -40,6 +44,11 @@ export function UploadDialog({ projectId, open, onClose }: UploadDialogProps) {
     event.preventDefault();
     if (!file) {
       setError("Choose a PDF or Word file first.");
+      return;
+    }
+    if (!allowed || upload.isPending) return;
+    if (file.size === 0) {
+      setError("This file is empty. Choose a PDF or Word file with content.");
       return;
     }
     setError(null);
@@ -65,7 +74,7 @@ export function UploadDialog({ projectId, open, onClose }: UploadDialogProps) {
       footer={
         <>
           <Button onClick={close}>Cancel</Button>
-          <Button variant="primary" type="submit" form="upload-form" loading={upload.isPending}>
+          <Button variant="primary" type="submit" form="upload-form" disabled={!allowed} loading={upload.isPending}>
             Upload
           </Button>
         </>
@@ -83,31 +92,38 @@ export function UploadDialog({ projectId, open, onClose }: UploadDialogProps) {
             id="upload-file"
             type="file"
             accept={ACCEPT}
-            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+            aria-describedby="upload-hint"
+            disabled={upload.isPending}
+            onChange={(event) => {
+              setFile(event.target.files?.[0] ?? null);
+              setError(null);
+            }}
           />
-          <span className="field-hint">PDF or Word (.docx), up to 25 MB.</span>
+          <span id="upload-hint" className="field-hint">PDF or Word (.docx), up to 25 MB.</span>
         </div>
-        <fieldset className="field plain-fieldset">
+        <fieldset className="field plain-fieldset" disabled={upload.isPending}>
           <legend>Import as</legend>
           <div className="choice-group">
-            <label className="choice">
-              <input
-                type="radio"
-                name="import-mode"
-                value="proposals"
-                checked={importMode === "proposals"}
-                onChange={() => setImportMode("proposals")}
-              />
-              <span>Proposals — requirements start as Proposed and are reviewed</span>
-            </label>
-            {can("baseline.manage") && (
+            {canPropose && (
+              <label className="choice">
+                <input
+                  type="radio"
+                  name="import-mode"
+                  value="proposals"
+                  checked={importMode === "proposals"}
+                  onChange={() => setChoice("proposals")}
+                />
+                <span>Proposals — requirements start as Proposed and are reviewed</span>
+              </label>
+            )}
+            {canBaseline && (
               <label className="choice">
                 <input
                   type="radio"
                   name="import-mode"
                   value="baseline"
                   checked={importMode === "baseline"}
-                  onChange={() => setImportMode("baseline")}
+                  onChange={() => setChoice("baseline")}
                 />
                 <span>Baseline — requirements are already agreed (Approved)</span>
               </label>
@@ -120,6 +136,7 @@ export function UploadDialog({ projectId, open, onClose }: UploadDialogProps) {
             id="upload-group"
             className="input"
             maxLength={120}
+            disabled={upload.isPending}
             value={group}
             onChange={(event) => setGroup(event.target.value)}
           />
@@ -140,10 +157,13 @@ const STATUS_LABEL: Record<DocumentRead["status"], string> = {
 export function DocumentProgressList({
   documents,
   onRemove,
+  onRetry,
 }: {
   documents: DocumentRead[];
   /** Given to people who may remove an SRS; offered once it has finished processing. */
   onRemove?: (document: DocumentRead) => void;
+  /** Given to people who may upload; offered once processing has failed. */
+  onRetry?: (document: DocumentRead) => void;
 }) {
   if (documents.length === 0) return null;
   return (
@@ -174,6 +194,14 @@ export function DocumentProgressList({
           <span className="doc-status">
             {STATUS_LABEL[doc.status]}
             {doc.status === "done" ? `, ${doc.requirement_count} requirements` : ""}
+            {onRetry && doc.status === "failed" && (
+              <>
+                {" "}
+                <Button size="sm" aria-label={`Try ${doc.filename} again`} onClick={() => onRetry(doc)}>
+                  Try again
+                </Button>
+              </>
+            )}
             {onRemove && (doc.status === "done" || doc.status === "failed") && (
               <>
                 {" "}

@@ -8,7 +8,7 @@ httpx>=0.27,<1                     # FastAPI TestClient transport
 
 # Static analysis
 ruff>=0.6
-mypy>=1.11
+mypy>=1.11,<2.5                    # 2.5.0 reports a false call-arg error on Row unpacking (app/graph/service.py)
 
 # Supply-chain scanning (run in CI)
 pip-audit>=2.7

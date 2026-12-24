@@ -99,7 +99,7 @@ NFR-23 requires the system to run identically in local development and productio
 
 All backend services build `backend/Dockerfile`. Two things differ by service:
 
-- **Dev tools.** The compose `backend` service builds with `INSTALL_DEV=1`, which adds `requirements-dev.txt`
+- **Dev tools.** The compose `backend` service builds with `INSTALL_DEV=1`, which adds `requirements-dev.lock`
   (pytest, ruff, mypy), so `make test`, `make lint`, `make typecheck` and `make fmt` work inside it. The default (`0`)
   keeps them out of production images. After pulling this change, run `docker compose build backend` once.
 - **Healthchecks.** The image's check calls the API on `:8000`. `worker` overrides it with
@@ -125,7 +125,7 @@ the refresh cookie stays `SameSite=lax`. All services share one disk, so the `up
 1. Create an Ubuntu VM (`Standard_B2ms`, 8 GB, which leaves room for PyTorch, the embedding model and Postgres) with a
    public DNS label, and open ports 80 and 443. Install Docker (Compose >= 2.24.4).
 2. Clone the repo and write `.env` with `ENVIRONMENT=production`, a fresh `JWT_SECRET` and `JOIN_CODE_PEPPER`, a strong
-   `POSTGRES_PASSWORD` (also in `DATABASE_URL`), `SITE_ADDRESS=<host>`, `VITE_API_BASE_URL=https://<host>`,
+   `POSTGRES_PASSWORD` (also in `DATABASE_URL`), `SITE_ADDRESS=<host>`,
    `CORS_ALLOWED_ORIGINS=https://<host>`, `TRUSTED_PROXY_HOPS=1` (Caddy) and the Gemini/Groq keys.
 3. `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build`. The `migrate` service applies
    migrations first, as in development.
@@ -136,10 +136,11 @@ the refresh cookie stays `SameSite=lax`. All services share one disk, so the `up
 and manual runs on `main`, also run backend and frontend CI. Deployment requires all three suites to pass on the
 same commit. The E2E job checks the public documentation routes through the production Caddy configuration.
 After CI passes, the deploy job connects to the VM over SSH, resets `~/rcd` (a clone of this repo) to the pushed commit, and runs the
-same `up -d --build`. It then waits for `/health/ready`. It needs the repository secrets `VM_HOST`, `VM_USER`,
+same `up -d --build` (see *Releases and rollback*). It then waits for `/health/ready`. It needs the repository secrets `VM_HOST`, `VM_USER`,
 `VM_SSH_KEY` and `VM_KNOWN_HOSTS` (see the workflow header). `.env` and the Docker volumes live only on the VM.
 
-`VITE_API_BASE_URL` is compiled into the bundle, so changing the host means rebuilding `frontend`. Back up with
+The SPA calls the origin that serves it, so the same `frontend` image works on any host. Set `VITE_API_BASE_URL` (compiled
+into the bundle) only when the API lives on another host. Back up with
 `pg_dump` or a disk snapshot. Postgres lives on the VM's disk, so nothing else backs it up.
 
 ## 4. CI/CD Pipeline (GitHub Actions)
@@ -147,12 +148,50 @@ same `up -d --build`. It then waits for `/health/ready`. It needs the repository
 - **Implemented (`backend-ci.yml`)**, on every push/PR touching `backend/`: ruff (lint +
   format check), mypy, pytest against real Postgres+pgvector and Redis service containers
   (not mocks — see `tests/conftest.py`), a check that Alembic has exactly one migration head,
-  a `pip-audit` dependency scan (report-only for now), and a Docker build check.
-- `frontend-ci.yml` runs ESLint, TypeScript, frontend tests and a Docker build.
+  a `pip-audit` scan of the lockfile, and a Docker build check.
+- `frontend-ci.yml` runs ESLint, TypeScript, frontend tests, `npm audit` of the runtime packages and a Docker build.
+- **Dependency audits block a release, not a branch.** On `main` an advisory stops the deploy unless
+  `backend/audit-exceptions.txt` names it with a reason and a review date that has not passed. On other branches
+  the same job only reports, so a new CVE in a transitive package cannot stop everyone's work.
 - Alembic migrations run automatically as a deploy step (the `migrate` service / container
   entrypoint), never applied by hand against a shared environment.
 - Integration-checkpoint builds (Week 7, Week 11) are tagged releases so the team can point
   graders/reviewers at a known-good deployed state.
+
+### Locked dependencies
+
+CI, the Docker images and production install the same exact versions:
+
+| Files | What they pin | Change them with |
+|---|---|---|
+| `backend/requirements.lock`, `requirements-dev.lock` | Every Python package, with hashes | Edit `requirements*.txt`, then `backend/scripts/lock_requirements.sh` |
+| `backend/requirements-torch.txt` | The CPU-only PyTorch build (PyPI's Linux wheel is the ~3 GB CUDA build) | Edit the version, then run the same script |
+| `frontend/package-lock.json`, `e2e/package-lock.json` | Every npm package; installed with `npm ci` | `npm install <package>`, commit the lockfile with `package.json` |
+| `frontend/.nvmrc` | Node 22, for CI and the images (`node:22-slim`) | Both together |
+
+`tests/core/test_dependency_locks.py` fails when a `requirements*.txt` range and its lockfile disagree, and `npm ci`
+fails when `package.json` and `package-lock.json` do.
+
+### Releases and rollback
+
+`deploy-azure.yml` → `deploy-host.yml` → `scripts/deploy/release.sh`, piped to the host over SSH. The script starts the
+revision, waits for `/health/ready`, and **returns to the previous release by itself** when the new one is not ready
+(the workflow still goes red). It keeps the list of releases in `~/.rcd/releases` on the host.
+
+* **Disk space.** A release first removes images that this deployment no longer runs, and the build cache too when less
+  than 15 GB is free (`WANTED_GB`). Volumes and other projects' images are never touched. The API, the worker, beat and
+  the migration run one image, built once. If the build still fails, nothing that runs is changed, and the log says how
+  much space was free. Then look at `docker system df` on the host, or give the VM a larger disk.
+* **Going back by hand:** *Actions → Roll back (Azure VM) → Run workflow*, or `release.sh --rollback` on the host.
+* **The database does not go back.** Older code cannot migrate a newer database, so a rollback starts with
+  migrations off. A migration therefore has to keep the release before it working
+  ([`migration-runbook.md`](migration-runbook.md#7-expand-then-contract)).
+* **Build once** (off by default): set the repository variable `DEPLOY_FROM_REGISTRY=true`. CI then builds the two images
+  once per commit, pushes them to `ghcr.io/<owner>/<repo>/{backend,frontend}:<sha>` and the host only pulls them
+  (`docker-compose.registry.yml`). The packages of a public repository still start private: make them public, or run
+  `docker login ghcr.io` once on the host with a token that has `read:packages`.
+* **Staging first** (off by default): create a GitHub environment named `staging` with its own `VM_*` secrets for a second
+  host, then set `STAGING_ENABLED=true`. Production waits for it and is not touched when staging fails.
 
 ## 5. Production Considerations (NFR-08, NFR-09, NFR-23)
 

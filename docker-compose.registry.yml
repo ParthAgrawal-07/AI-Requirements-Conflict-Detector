@@ -1,0 +1,27 @@
+# Third layer for a host that runs the images CI built instead of building its own:
+#
+#   BACKEND_IMAGE=ghcr.io/<owner>/<repo>/backend:<sha> FRONTEND_IMAGE=ghcr.io/<owner>/<repo>/frontend:<sha> \
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.registry.yml up -d
+#
+# scripts/deploy/release.sh sets both variables when IMAGE_PREFIX is given. An image is tagged with
+# its full commit and never rebuilt, so staging, production and a rollback run the same bytes.
+
+services:
+  migrate:
+    image: ${BACKEND_IMAGE:?set BACKEND_IMAGE to the image CI pushed for this commit}
+    pull_policy: missing
+    build: !reset null
+  backend:
+    image: ${BACKEND_IMAGE}
+    build: !reset null
+  worker:
+    image: ${BACKEND_IMAGE}
+    pull_policy: missing
+    build: !reset null
+  beat:
+    image: ${BACKEND_IMAGE}
+    pull_policy: missing
+    build: !reset null
+  frontend:
+    image: ${FRONTEND_IMAGE:?set FRONTEND_IMAGE to the image CI pushed for this commit}
+    build: !reset null

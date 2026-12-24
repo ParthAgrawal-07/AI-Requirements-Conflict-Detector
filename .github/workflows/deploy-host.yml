@@ -1,0 +1,73 @@
+# Release one revision to one host (Parth, Dhvani). Called by deploy-azure.yml for staging and for
+# production, so both get exactly the same steps. scripts/deploy/release.sh does the work on the
+# host and returns to the previous release when the new one does not become ready.
+#
+# Needs these secrets, on the repository or (staging) on the GitHub environment:
+#   VM_HOST, VM_USER, VM_SSH_KEY, VM_KNOWN_HOSTS (see deploy-azure.yml)
+
+name: Release to a host
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: "GitHub environment (staging or production)"
+        required: true
+        type: string
+      image-prefix:
+        description: "Registry prefix of the images CI pushed; empty builds on the host"
+        required: false
+        type: string
+        default: ""
+      rollback:
+        description: "Return to the previous release instead of deploying"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: ${{ inputs.environment }}
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure SSH
+        env:
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$VM_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Release on the host
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ secrets.VM_USER }}
+          IMAGE_PREFIX: ${{ inputs.image-prefix }}
+          TARGET: ${{ inputs.rollback && '--rollback' || github.sha }}
+        run: |
+          ssh -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 "$VM_USER@$VM_HOST" \
+            "IMAGE_PREFIX='$IMAGE_PREFIX' bash -s -- '$TARGET'" < scripts/deploy/release.sh
+
+      - name: Check the public address
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+        run: |
+          for i in $(seq 1 12); do
+            if curl -fsS --max-time 10 "https://$VM_HOST/health/ready" >/dev/null; then
+              echo "ready"; exit 0
+            fi
+            sleep 10
+          done
+          echo "https://$VM_HOST/health/ready did not answer within 2 minutes" >&2
+          exit 1

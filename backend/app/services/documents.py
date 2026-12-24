@@ -5,15 +5,15 @@ project (ADR-14); every query filters by ``project_id`` as well as being reached
 ``require_permission`` (FR-38): a document in another project or workspace is indistinguishable
 from one that doesn't exist. Requirement listing (US-04) lives here too.
 
-Upload ordering, chosen so a failure at any step leaves nothing behind:
+Upload ordering, with cleanup until the upload is accepted:
 
 1. stage the stream to a temp file (size-limited, hashed)      → discard on failure
 2. validate the content                                         → discard on failure
-3. insert the ``documents`` row (flush, no commit)
+3. insert the ``documents`` row, its processing job and the audit record (flush, no commit)
 4. move the temp file to its final key
-5. commit                                                       → delete file on failure
-6. enqueue the processing task *after* the commit, so the worker can never look for a row
-   that isn't visible yet                                       → delete row + file on failure
+5. commit: the upload is accepted                                → delete file on failure
+6. hand the job to the worker. If the queue is down the job stays pending and is sent as soon as
+   it is back (``app.services.jobs``, ADR-39): an accepted upload is never lost or refused twice
 """
 
 import logging
@@ -24,10 +24,11 @@ from typing import Any, BinaryIO
 from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
 
-from app.core.errors import ConflictError, PayloadTooLargeError, ServiceUnavailableError
+from app.core.errors import ConflictError, PayloadTooLargeError
 from app.models import (
     AuditAction,
     AuditLog,
+    BackgroundJob,
     Document,
     DocumentStatus,
     ImportMode,
@@ -35,6 +36,7 @@ from app.models import (
     Requirement,
     User,
 )
+from app.services import jobs
 from app.services.storage import LocalFileStorage, StagedFile, UploadTooLargeError
 from app.services.upload_validation import sanitize_filename, validate_upload
 
@@ -78,19 +80,20 @@ def create_document_from_upload(
     baseline import, ``doc.upload`` for proposals). Extraction is allowed while the project is in
     Setup — the initial SRS is uploaded then; only *analysis* is gated (ContextGate).
 
-    Raises ``BadRequestError`` (400), ``PayloadTooLargeError`` (413) or
-    ``ServiceUnavailableError`` (503); on any error nothing is stored.
+    Raises ``BadRequestError`` (400), ``PayloadTooLargeError`` (413), or
+    a storage or database error; on any error nothing is stored. Once the upload is committed it
+    stands, even if the queue or the database fails right after.
     """
     safe_name = sanitize_filename(filename)
 
     staged = _stage(storage, source, max_upload_size_mb)
     try:
         detected_format = validate_upload(staged.path, safe_name)
+        duplicate_of = find_duplicate(db, project.workspace_id, project.id, staged.sha256)
     except BaseException:
         storage.discard(staged)
         raise
 
-    duplicate_of = find_duplicate(db, project.workspace_id, project.id, staged.sha256)
     document = Document(
         workspace_id=project.workspace_id,
         project_id=project.id,
@@ -110,6 +113,10 @@ def create_document_from_upload(
         db.flush()  # assigns document.id without ending the transaction
         key = storage_key(document, f".{detected_format.value}")
         document.storage_path = key
+        job = jobs.enqueue(
+            db, task=jobs.PROCESS_DOCUMENT, subject_id=document.id, project_id=project.id
+        )
+        _audit(db, AuditAction.DOCUMENT_UPLOADED, user, document, import_mode=import_mode.value)
         storage.commit(staged, key)
         db.commit()
     except BaseException:
@@ -119,37 +126,84 @@ def create_document_from_upload(
             storage.delete(key)
         raise
 
-    try:
-        document.task_id = dispatch_processing(document.id)
-        # Audited only once the upload is certain to stand; identifiers only (CR-04).
-        db.add(
-            AuditLog(
-                workspace_id=document.workspace_id,
-                actor_id=user.id,
-                action=AuditAction.DOCUMENT_UPLOADED,
-                details={
-                    "document_id": str(document.id),
-                    "project_id": str(project.id),
-                    "import_mode": import_mode.value,
-                },
-            )
-        )
-        db.commit()
-    except Exception as exc:
-        # The queue (Redis) is unreachable. Uploading is all-or-nothing: remove what we just
-        # committed so the client can simply retry, rather than leaving an orphan that
-        # nothing will ever process.
-        logger.exception("Could not queue document %s for processing", document.id)
-        db.rollback()
-        db.delete(document)
-        db.commit()
-        storage.delete(key)
-        raise ServiceUnavailableError(
-            "The processing queue is temporarily unavailable. Please try again in a moment.",
-            code="queue_unavailable",
-        ) from exc
-
+    _hand_over(db, document, job)
     return document, duplicate_of
+
+
+def _hand_over(db: Session, document: Document, job: BackgroundJob) -> None:
+    """Send an accepted document to the worker now; a failure here only delays it."""
+
+    def dispatch(_task: str, _args: list[str]) -> bool:
+        try:
+            document.task_id = dispatch_processing(document.id)
+        except Exception:
+            logger.warning("Queue unavailable: document %s waits", document.id, exc_info=True)
+            return False
+        return True
+
+    try:
+        jobs.deliver(db, job, dispatch=dispatch)
+    except Exception:
+        db.rollback()
+        logger.exception("Could not record the delivery of document %s", document.id)
+
+
+def retry_document(
+    db: Session, *, user: User, project: Project, document: Document, storage: LocalFileStorage
+) -> None:
+    """Process a failed document again, from the file already stored. Audited."""
+    if document.status is not DocumentStatus.FAILED:
+        raise ConflictError("Only a failed SRS can be processed again", code="document_not_failed")
+    if not storage.exists(document.storage_path):
+        raise ConflictError(
+            "The stored file is no longer available. Please upload the SRS again.",
+            code="stored_file_missing",
+        )
+    requeue_document(db, document.id)
+    job = jobs.enqueue(
+        db, task=jobs.PROCESS_DOCUMENT, subject_id=document.id, project_id=project.id
+    )
+    _audit(db, AuditAction.DOCUMENT_RETRIED, user, document)
+    db.commit()
+    _hand_over(db, document, job)
+
+
+def requeue_document(db: Session, document_id: uuid.UUID) -> None:
+    """Put a failed document back in the queue, in the caller's transaction."""
+    document = db.get(Document, document_id, with_for_update=True, populate_existing=True)
+    if document is not None and document.status is DocumentStatus.FAILED:
+        document.status = DocumentStatus.QUEUED
+        document.progress_percent = 0
+        document.error_message = None
+
+
+def abandon_document(db: Session, document_id: uuid.UUID, reason: str) -> None:
+    """Its job gave up: the document has failed, whatever a worker left it as. No commit."""
+    document = db.get(Document, document_id, with_for_update=True, populate_existing=True)
+    if document is None or document.status in (DocumentStatus.DONE, DocumentStatus.FAILED):
+        return
+    document.status = DocumentStatus.FAILED
+    document.processing_token = document.processing_lease_until = None
+    document.progress_percent = 0
+    document.error_message = f"[processing] {reason} You can try again."
+
+
+def _audit(
+    db: Session, action: AuditAction, user: User, document: Document, **details: str
+) -> None:
+    """Identifiers only, never a file name or requirement text (CR-04)."""
+    db.add(
+        AuditLog(
+            workspace_id=document.workspace_id,
+            actor_id=user.id,
+            action=action,
+            details={
+                "document_id": str(document.id),
+                "project_id": str(document.project_id),
+                **details,
+            },
+        )
+    )
 
 
 def _stage(storage: LocalFileStorage, source: BinaryIO, max_upload_size_mb: int) -> StagedFile:
@@ -240,13 +294,6 @@ def archive_document(
         raise ConflictError("Wait until the SRS has finished processing", code="still_processing")
     document.archived_at = datetime.now(UTC)
     document.archived_by = user.id
-    db.add(
-        AuditLog(
-            workspace_id=project.workspace_id,
-            actor_id=user.id,
-            action=AuditAction.DOCUMENT_ARCHIVED,
-            details={"document_id": str(document.id), "project_id": str(project.id)},
-        )
-    )
+    _audit(db, AuditAction.DOCUMENT_ARCHIVED, user, document)
     db.commit()
     storage.delete(document.storage_path)

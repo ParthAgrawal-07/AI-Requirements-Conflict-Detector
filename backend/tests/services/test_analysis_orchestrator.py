@@ -272,17 +272,9 @@ def test_activating_a_project_analyses_its_documents(
     assert recorder.sent == [(orchestrator.RUN_DOCUMENT, [str(document.id)])]
 
 
-def test_the_document_task_queues_the_analysis(monkeypatch: pytest.MonkeyPatch) -> None:
-    from app.core import tasks
+def test_classification_runs_on_the_analysis_queue() -> None:
     from app.core.celery_app import celery_app
 
-    sent: list[tuple[str, list[str]]] = []
-    monkeypatch.setattr(celery_app, "send_task", lambda name, args, **_: sent.append((name, args)))
-    document_id = str(uuid.uuid4())
-
-    tasks.dispatch_analysis(document_id)
-
-    assert sent == [("analysis.run_document", [document_id])]
     route = celery_app.amqp.router.route({}, "analysis.classify_pair")
     assert route["queue"].name == "analysis"
 
