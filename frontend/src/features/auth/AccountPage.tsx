@@ -58,26 +58,28 @@ export function AccountPage() {
             You are not in a workspace yet. <Link to="/join">I have a join code</Link>
           </p>
         ) : (
-          <table className="table">
-            <thead>
-              <tr>
-                <th scope="col">Workspace</th>
-                <th scope="col">Your role</th>
-                <th scope="col">Joined</th>
-              </tr>
-            </thead>
-            <tbody>
-              {memberships.map((membership) => (
-                <tr key={membership.workspace_id}>
-                  <td>
-                    <Link to={`/w/${membership.workspace_id}`}>{membership.workspace_name}</Link>
-                  </td>
-                  <td>{membership.role.name}</td>
-                  <td>{new Date(membership.joined_at).toLocaleDateString()}</td>
+          <div className="table-wrap" tabIndex={0} role="region" aria-label="Workspaces you are in">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th scope="col">Workspace</th>
+                  <th scope="col">Your role</th>
+                  <th scope="col">Joined</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {memberships.map((membership) => (
+                  <tr key={membership.workspace_id}>
+                    <td>
+                      <Link to={`/w/${membership.workspace_id}`}>{membership.workspace_name}</Link>
+                    </td>
+                    <td>{membership.role.name}</td>
+                    <td>{new Date(membership.joined_at).toLocaleDateString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
         {memberships.length > 0 && (
           <p>
