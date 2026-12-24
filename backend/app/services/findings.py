@@ -189,6 +189,27 @@ _ORDER = {
 }
 
 
+def _mentions(project_id: uuid.UUID, text: str) -> ColumnElement[bool]:
+    """The explanation, or the ID or text of a requirement involved, contains the words."""
+
+    # Not correlated with the finding, so the database reads the requirements once, not per row.
+    hits = select(Requirement.id).where(
+        Requirement.project_id == project_id,
+        or_(
+            Requirement.source_req_id.icontains(text, autoescape=True),
+            Requirement.body.icontains(text, autoescape=True),
+        ),
+    )
+    pairs = select(CandidatePair.id).where(
+        or_(CandidatePair.requirement_a_id.in_(hits), CandidatePair.requirement_b_id.in_(hits))
+    )
+    return or_(
+        Finding.explanation.icontains(text, autoescape=True),
+        Finding.requirement_id.in_(hits),
+        Finding.candidate_pair_id.in_(pairs),
+    )
+
+
 def list_findings(
     db: Session,
     project: Project,
@@ -200,6 +221,8 @@ def list_findings(
     sources: list[str] | None = None,
     severity: Severity | None = None,
     include_dismissed: bool = False,
+    reviewer_id: uuid.UUID | None = None,
+    text: str | None = None,
     about: analytics.Filters | None = None,
     sort: str = "confidence",
     limit: int = 50,
@@ -217,6 +240,10 @@ def list_findings(
         conditions.append(Finding.status != FindingStatus.DISMISSED)
     if severity is not None:  # US-13 drill-down
         conditions.append(Finding.severity == severity)
+    if reviewer_id is not None:
+        conditions.append(Finding.reviewer_id == reviewer_id)
+    if text and text.strip():
+        conditions.append(_mentions(project.id, text.strip()))
     if about is not None and about.any:  # a filtered dashboard card's drill-down (B16)
         conditions.append(
             analytics.findings_about(analytics.matching_requirements(project.id, about))

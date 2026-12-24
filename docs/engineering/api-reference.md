@@ -564,6 +564,9 @@ in [`docs/contracts/permissions.md`](../contracts/permissions.md). The WebSocket
 | findings | `GET` | `/api/v1/findings/{finding_id}` | One finding |
 | findings | `POST` | `/api/v1/findings/{finding_id}/review` | Confirm, dismiss, merge, reclassify, reopen or escalate a finding (US-10) |
 | findings | `GET` | `/api/v1/findings/{finding_id}/reviews` | Every human decision on a finding, oldest first |
+| findings | `PUT` | `/api/v1/findings/{finding_id}/assignment` | Name who reviews a finding, and by when |
+| findings | `GET` | `/api/v1/projects/{project_id}/findings/review-progress` | How many findings wait for a decision, for me, or past their day |
+| findings | `POST` | `/api/v1/projects/{project_id}/findings/dismiss` | Dismiss several open findings with one reason; what you may not dismiss is skipped |
 | findings | `PATCH` | `/api/v1/findings/{finding_id}/severity` | Override a finding's severity with a reason (the proposal is kept) |
 | findings | `POST` | `/api/v1/projects/{project_id}/concerns` | Raise a concern: a finding by a person, with an issue to discuss it |
 | findings | `GET` | `/api/v1/projects/{project_id}/findings` | The project's findings with confidence, explanation and the requirements involved |

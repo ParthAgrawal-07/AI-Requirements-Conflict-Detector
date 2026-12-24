@@ -17,7 +17,16 @@ import {
   type ReviewAction,
 } from "../findings/api";
 
-export interface ReviewActionsProps {
+export type ReviewMode = "confirm" | "dismiss" | "reclassify" | "merge" | null;
+
+/** Lets a page open a form with a shortcut and move on after a decision (the Review Center). */
+export interface ReviewControl {
+  mode?: ReviewMode;
+  onMode?: (mode: ReviewMode) => void;
+  onDone?: (finding: Finding, action: ReviewAction) => void;
+}
+
+export interface ReviewActionsProps extends ReviewControl {
   finding: Finding;
   projectId: string;
 }
@@ -37,11 +46,13 @@ const DONE: Record<ReviewAction, string> = {
  *  visible after a reclassification (FR-20). A finding about a protected requirement can only be
  *  acted on by a compliance reviewer (CR-19): the server enforces it, and the panel says so
  *  instead of offering buttons that would be refused. */
-export function ReviewActions({ finding, projectId }: ReviewActionsProps) {
+export function ReviewActions({ finding, projectId, mode: givenMode, onMode, onDone }: ReviewActionsProps) {
   const { can } = usePermissions({ projectId });
   const notify = useToast();
   const review = useReviewFinding(projectId);
-  const [mode, setMode] = useState<"dismiss" | "reclassify" | "merge" | null>(null);
+  const [ownMode, setOwnMode] = useState<ReviewMode>(null);
+  const mode = givenMode === undefined ? ownMode : givenMode;
+  const setMode = onMode ?? setOwnMode;
   const [reason, setReason] = useState("");
   const [category, setCategory] = useState<FindingCategory | "">("");
   const [target, setTarget] = useState("");
@@ -66,6 +77,7 @@ export function ReviewActions({ finding, projectId }: ReviewActionsProps) {
           setMode(null);
           setReason("");
           notify(DONE[action], "success");
+          onDone?.(finding, action);
         },
         onError: (error) => notify(error instanceof ApiError ? error.message : "Review failed", "error"),
       },
@@ -120,6 +132,7 @@ export function ReviewActions({ finding, projectId }: ReviewActionsProps) {
           className="form-stack"
           onSubmit={(event) => {
             event.preventDefault();
+            if (mode === "confirm") act("confirm", { reason: reason.trim() || undefined });
             if (mode === "dismiss") act("dismiss", { reason: reason.trim() });
             if (mode === "reclassify" && category) act("reclassify", { category, reason: reason || undefined });
             if (mode === "merge" && target) act("merge", { merge_into: target, reason: reason || undefined });
@@ -162,13 +175,14 @@ export function ReviewActions({ finding, projectId }: ReviewActionsProps) {
               maxLength={2000}
               value={reason}
               required={mode === "dismiss"}
+              autoFocus={mode === "confirm" || mode === "dismiss"}
               minLength={mode === "dismiss" ? 3 : undefined}
               onChange={(e) => setReason(e.target.value)}
             />
           </label>
           <div className="row-actions">
             <Button type="submit" size="sm" variant="primary" loading={review.isPending}>
-              {mode === "dismiss" ? "Dismiss" : mode === "merge" ? "Merge" : "Reclassify"}
+              {mode === "confirm" ? "Confirm finding" : mode === "dismiss" ? "Dismiss" : mode === "merge" ? "Merge" : "Reclassify"}
             </Button>
             <Button
               size="sm"

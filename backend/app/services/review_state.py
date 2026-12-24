@@ -111,6 +111,7 @@ def review(
     reason: str | None = None,
     category: FindingCategory | None = None,
     merge_into: uuid.UUID | None = None,
+    only_undecided: bool = False,
 ) -> FindingReview:
     # A merge locks its target too, in id order with the source, so two opposite merges (A into
     # B, B into A) neither deadlock nor both pass: the second sees the first's result.
@@ -133,6 +134,8 @@ def review(
         raise ConflictError(
             "This finding is out of date: its requirement changed since", code="finding_stale"
         )
+    if only_undecided and finding.status is not F.FLAGGED:
+        raise ConflictError("Somebody decided it already", code="already_decided")
     if finding.status not in _FROM[action]:
         raise ConflictError(
             f"'{action}' is not possible on a {finding.status.value} finding",

@@ -81,6 +81,9 @@ export interface Finding {
   merged_into_id?: UUID | null;
   reviewed_by?: UUID | null;
   reviewed_at?: string | null;
+  /** Who should decide it, and by when (ADR-46). */
+  reviewer_id?: UUID | null;
+  review_due_on?: string | null;
   /** US-09: the question, once generated; "resolved" = accepted and its question answered. */
   clarification?: Clarification | null;
   resolved?: boolean;
@@ -125,6 +128,9 @@ export interface FindingFilters {
   low_confidence?: boolean;
   severity?: "low" | "medium" | "high"; // US-13 drill-down
   source?: string; // "ai", "rule", "person" (comma-separated)
+  reviewer?: UUID;
+  /** In a requirement's ID or text, or in the explanation. */
+  q?: string;
   /** Dismissed findings too: the dashboard counts them (US-15 hides them by default). */
   include_dismissed?: boolean;
   /** "evidence": most often right in the measured runs first (ADR-44). */

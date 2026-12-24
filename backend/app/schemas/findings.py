@@ -3,7 +3,7 @@
 (FR-20)."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -152,6 +152,8 @@ class FindingRead(BaseModel):
     merged_into_id: uuid.UUID | None = None
     reviewed_by: uuid.UUID | None = None
     reviewed_at: datetime | None = None
+    reviewer_id: uuid.UUID | None = None  # who should decide it, and by when (ADR-46)
+    review_due_on: date | None = None
     # US-09: the question, once generated. US-10: "resolved" = accepted and its question answered.
     clarification: ClarificationRead | None = None
     resolved: bool = False
@@ -212,6 +214,8 @@ class FindingRead(BaseModel):
             merged_into_id=finding.merged_into_id,
             reviewed_by=finding.reviewed_by,
             reviewed_at=finding.reviewed_at,
+            reviewer_id=finding.reviewer_id,
+            review_due_on=finding.review_due_on,
             clarification=(
                 ClarificationRead.from_model(finding.clarification)
                 if finding.clarification is not None
