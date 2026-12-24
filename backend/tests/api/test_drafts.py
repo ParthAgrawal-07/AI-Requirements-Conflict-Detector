@@ -52,7 +52,7 @@ STATEMENT = "When the user is inactive for 5 minutes, the mobile app shall log t
 def limiter(client: TestClient) -> Iterator[InMemoryRateLimiter]:
     from app.main import app
 
-    in_memory = InMemoryRateLimiter()
+    in_memory = InMemoryRateLimiter(clock=lambda: 30.0)
     app.dependency_overrides[get_rate_limiter] = lambda: in_memory
     yield in_memory
     app.dependency_overrides.pop(get_rate_limiter, None)
