@@ -9,6 +9,7 @@
   Bansil). Different changes need different permissions (``baseline.manage``, ``req.implement``,
   or ``req.propose`` for the author's withdrawal), so the route admits any of them and
   ``app.services.lifecycle`` / ``app.intake.ownership`` check the one the change needs.
+* ``POST /projects/{p}/requirements/batch`` — the same changes for up to 200 at once (ADR-54).
 * ``POST /requirements/{id}/signoff`` (``protected.signoff``) — sign off a protected requirement's
   current text (FR-21).
 * ``POST /requirements/{id}/ownership-requests`` (``req.propose``), ``GET`` the same (``view``) and
@@ -41,14 +42,17 @@ from app.models import (
 from app.schemas.common import ErrorResponse, Page
 from app.schemas.documents import RequirementRead
 from app.schemas.requirements import (
+    BatchSkipped,
     OwnershipDecision,
     OwnershipRequestCreate,
     OwnershipRequestRead,
+    RequirementBatch,
+    RequirementBatchResult,
     RequirementDetail,
     RequirementUpdate,
     SignOffRequest,
 )
-from app.services import change_requests, compliance, lifecycle
+from app.services import change_requests, compliance, lifecycle, requirement_batch
 from app.services import requirements as requirement_service
 from app.services.access import AccessContext
 
@@ -185,6 +189,41 @@ def update_requirement(
         raise
     ownership.announce(db, ctx, requirement_id, staged)  # the transition's commit carried it
     return _detail(db, ctx, requirement_id)
+
+
+@router.post(
+    "/projects/{project_id}/requirements/batch",
+    response_model=RequirementBatchResult,
+    summary="Change the owner, group or state of several requirements; what cannot be is skipped",
+    responses={
+        400: {"model": ErrorResponse, "description": "The new owner is not a member"},
+        403: {"model": ErrorResponse},
+        404: {"model": ErrorResponse},
+    },
+)
+def update_several(
+    project_id: uuid.UUID,
+    body: RequirementBatch,
+    ctx: Annotated[AccessContext, requires_any("baseline.manage", "req.implement", "req.propose")],
+    db: DbSession,
+) -> RequirementBatchResult:
+    outcome = requirement_batch.update_many(
+        db,
+        ctx,
+        project_id,
+        [requirement_batch.Item(i.requirement_id, i.version) for i in body.items],
+        requirement_batch.Changes(
+            fields=frozenset(body.model_fields_set),
+            owner_id=body.owner_id,
+            stakeholder_group=body.stakeholder_group,
+            state=body.state,
+            reason=body.reason,
+        ),
+    )
+    return RequirementBatchResult(
+        changed=outcome.changed,
+        skipped=[BatchSkipped.model_validate(s) for s in outcome.skipped],
+    )
 
 
 @router.post(

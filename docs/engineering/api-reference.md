@@ -522,6 +522,7 @@ in [`docs/contracts/permissions.md`](../contracts/permissions.md). The WebSocket
 | composer | `POST` | `/api/v1/projects/{project_id}/lint` | Lint a draft on the server (no AI, nothing stored) |
 | composer | `POST` | `/api/v1/projects/{project_id}/preflight` | Dry-run analysis of a draft: likely findings, nothing stored |
 | composer | `POST` | `/api/v1/projects/{project_id}/requirements` | Propose a requirement from the composer (posted as a card, analysed live) |
+| requirements | `POST` | `/api/v1/projects/{project_id}/requirements/batch` | Change the owner, group or state of several requirements; what cannot be is skipped |
 | composer | `POST` | `/api/v1/projects/{project_id}/similar` | Requirements similar to a draft (embedding only, nothing stored) |
 | decision rules | `GET` | `/api/v1/change-requests/{change_request_id}/decision` | Who decides this change request |
 | decision rules | `DELETE` | `/api/v1/decision-rules/{decision_rule_id}` | Remove a decision rule (not the default) |

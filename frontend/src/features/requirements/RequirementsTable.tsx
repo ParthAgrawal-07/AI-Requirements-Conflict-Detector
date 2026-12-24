@@ -11,6 +11,7 @@ import { Drawer } from "../../components/Drawer";
 import { useMembers } from "../channels/api";
 import { hasScope, scopeFromParams, type DrillScope } from "../dashboard/drilldown";
 import { ScopeNote } from "../dashboard/ScopeNote";
+import { BatchBar, mayBatch } from "./BatchBar";
 import { useRequirements, type RequirementFilters } from "./api";
 import { OwnerChip } from "./OwnerChip";
 import { OwnershipRequestDialog } from "./OwnershipRequestDialog";
@@ -162,6 +163,20 @@ function RequirementList({ projectId, extractionFailed }: { projectId: string; e
     ? (data?.items.find((item) => item.requirement_id === ownership.requirement_id) ?? ownership)
     : null;
   const { can } = usePermissions({ projectId });
+  // Only rows on this page can be selected: nobody changes what they do not see.
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [batched, setBatched] = useState(false); // keeps the reasons of the last batch on the screen
+  const rows = data?.items ?? [];
+  const chosen = rows.filter((row) => picked.has(row.requirement_id));
+  const selecting = mayBatch(can);
+  const pick = (id: string, on: boolean) => {
+    setBatched(true);
+    setPicked(new Set(on ? [...picked, id] : [...picked].filter((other) => other !== id)));
+  };
+  const pickPage = (on: boolean) => {
+    setBatched(true);
+    setPicked(new Set(on ? rows.map((row) => row.requirement_id) : []));
+  };
   const { workspaceId } = useParams();
   const members = useMembers(workspaceId);
   const names = new Map((members.data ?? []).map((m) => [m.user.id, m.user.full_name]));
@@ -244,6 +259,17 @@ function RequirementList({ projectId, extractionFailed }: { projectId: string; e
         </div>
       </div>
 
+      {selecting && batched && (
+        <BatchBar
+          projectId={projectId}
+          selected={chosen}
+          people={(members.data ?? []).map((m) => ({ id: m.user.id, name: m.user.full_name }))}
+          groups={[...new Set(rows.flatMap((row) => row.stakeholder_group ?? []))].sort()}
+          can={can}
+          onSelectPage={chosen.length < rows.length ? () => pickPage(true) : undefined}
+          onDone={(left) => setPicked(new Set(left))}
+        />
+      )}
       <div className="card table-wrap" aria-busy={isFetching}>
         {isError ? (
           <div className="empty-state error-state" role="alert">
@@ -259,7 +285,20 @@ function RequirementList({ projectId, extractionFailed }: { projectId: string; e
           <table className="table">
             <thead>
               <tr>
-                <th scope="col">ID</th>
+                <th scope="col">
+                  {selecting && (
+                    <input
+                      type="checkbox"
+                      aria-label="Select the whole page"
+                      checked={chosen.length === rows.length}
+                      ref={(box) => {
+                        if (box) box.indeterminate = chosen.length > 0 && chosen.length < rows.length;
+                      }}
+                      onChange={(event) => pickPage(event.target.checked)}
+                    />
+                  )}
+                  ID
+                </th>
                 <th scope="col">Statement</th>
                 {COLUMNS.filter((column) => shown(column.id)).map((column) => (
                   <th key={column.id} scope="col">{column.label}</th>
@@ -270,6 +309,14 @@ function RequirementList({ projectId, extractionFailed }: { projectId: string; e
               {data?.items.map((item) => (
                 <tr key={item.requirement_id}>
                   <td className="mono">
+                    {selecting && (
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${item.source_req_id ?? item.body.slice(0, 60)}`}
+                        checked={picked.has(item.requirement_id)}
+                        onChange={(event) => pick(item.requirement_id, event.target.checked)}
+                      />
+                    )}
                     {item.source_req_id ?? <span className="muted">—</span>}
                     {item.is_protected && (
                       <span className="protected-flag" title="Protected" aria-label="Protected">

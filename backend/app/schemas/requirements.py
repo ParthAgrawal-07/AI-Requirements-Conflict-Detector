@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.models import Requirement, RequirementState, RequirementTransition
 from app.schemas.documents import RequirementRead
 from app.services.lifecycle import Readiness
+from app.services.requirement_batch import MAX_BATCH
 
 
 class ReadinessRead(BaseModel):
@@ -115,6 +116,44 @@ class RequirementUpdate(BaseModel):
         if self.state is not None and self.version is None:
             raise ValueError("Give the version you reviewed with a state change")
         return self
+
+
+class BatchItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    requirement_id: uuid.UUID
+    version: int = Field(ge=1)  # the version the caller read, as for a single move (FR-98)
+
+
+class RequirementBatch(BaseModel):
+    """``POST /projects/{p}/requirements/batch``: one change for several requirements (ADR-54)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[BatchItem] = Field(min_length=1, max_length=MAX_BATCH)
+    owner_id: uuid.UUID | None = None
+    stakeholder_group: str | None = Field(default=None, max_length=120)
+    state: RequirementState | None = None
+    reason: str | None = Field(default=None, max_length=2000)
+
+    @model_validator(mode="after")
+    def _something_to_change(self) -> "RequirementBatch":
+        if not self.model_fields_set & {"owner_id", "stakeholder_group", "state"}:
+            raise ValueError("Say what to change")
+        return self
+
+
+class BatchSkipped(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    requirement_id: uuid.UUID
+    code: str
+    message: str
+
+
+class RequirementBatchResult(BaseModel):
+    changed: list[uuid.UUID]
+    skipped: list[BatchSkipped]
 
 
 class SignOffRequest(BaseModel):
