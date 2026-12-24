@@ -52,6 +52,7 @@ from app.api import (
     system_status,
     timeline,
     traceability,
+    two_step,
     workspaces,
 )
 from app.core.auth import get_current_user
@@ -67,6 +68,7 @@ from app.webhooks import api as webhooks_api
 api_router = APIRouter(prefix="/api/v1")
 
 api_router.include_router(auth.router)  # /auth/login and /auth/signup must stay public
+api_router.include_router(two_step.router)
 
 _authenticated = [Depends(get_current_user)]
 _unauthorized: dict[int | str, dict[str, Any]] = {401: {"model": ErrorResponse}}

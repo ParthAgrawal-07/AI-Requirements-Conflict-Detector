@@ -3,6 +3,7 @@
 Run inside the backend container (or a local venv)::
 
     python -m app.cli create-admin --email ana@example.com --name "Ana Shah"
+    python -m app.cli reset-two-step --email ana@example.com  # lost phone and codes (ADR-55)
     python -m app.cli copy-uploads  # existing uploads -> Azure Blob storage (ADR-41)
     python -m app.cli seed-demo     # dev only: "Demo Workspace" with one member per default role
 
@@ -27,6 +28,7 @@ from app.core.errors import ConflictError
 from app.core.permissions import DefaultRole
 from app.core.security import WeakPasswordError
 from app.models import Document, PlatformRole, Project, ProjectStatus, Workspace
+from app.services import two_step
 from app.services.membership import active_membership, add_member, get_default_role
 from app.services.projects import create_project
 from app.services.storage import AzureBlobStorage, LocalFileStorage, get_storage
@@ -36,6 +38,18 @@ from app.services.workspaces import create_workspace
 DEMO_WORKSPACE = "Demo Workspace"
 DEMO_PROJECT = "Demo Project"
 DEMO_PASSWORD = "demo-password-123"  # noqa: S105 — dev-only seed data, refused outside development/test
+
+
+def _cmd_reset_two_step(args: argparse.Namespace) -> int:
+    with session_scope() as db:
+        user = get_user_by_email(db, args.email)
+        if user is None:
+            raise ConflictError(f"No account with e-mail {args.email}")
+        if two_step.switch_off(db, user.id):
+            print(f"{user.email} signs in with a password only, until they set it up again")
+        else:
+            print(f"{user.email} does not use two-step sign-in")
+    return 0
 
 
 def _cmd_create_admin(args: argparse.Namespace) -> int:
@@ -174,6 +188,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="If the e-mail already has an account, make that account a platform administrator",
     )
     admin.set_defaults(handler=_cmd_create_admin)
+
+    reset = sub.add_parser(
+        "reset-two-step",
+        help="Switch two-step sign-in off for somebody who lost their phone and recovery codes. "
+        "Make sure it is really them (ADR-55)",
+    )
+    reset.add_argument("--email", required=True)
+    reset.set_defaults(handler=_cmd_reset_two_step)
 
     seed = sub.add_parser(
         "seed-demo",

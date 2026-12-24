@@ -10,34 +10,22 @@ import hashlib
 import hmac
 import uuid
 
-from cryptography.fernet import Fernet, InvalidToken
-
-from app.core.config import get_settings
-
-
-def _key(purpose: str) -> bytes:
-    pepper = get_settings().join_code_pepper.get_secret_value().encode()
-    return hmac.new(pepper, f"webhooks:{purpose}".encode(), hashlib.sha256).digest()
-
-
-def _fernet() -> Fernet:
-    return Fernet(base64.urlsafe_b64encode(_key("address")))
+from app.core import sealing
 
 
 def seal(url: str) -> str:
-    return _fernet().encrypt(url.encode()).decode()
+    return sealing.seal("webhooks:address", url)
 
 
 def unseal(sealed: str) -> str | None:
     """The address, or ``None`` when it was stored under another key."""
-    try:
-        return _fernet().decrypt(sealed.encode()).decode()
-    except InvalidToken:
-        return None
+    return sealing.unseal("webhooks:address", sealed)
 
 
 def _signing_key(webhook_id: uuid.UUID, version: int) -> bytes:
-    return hmac.new(_key("signing"), f"{webhook_id}:{version}".encode(), hashlib.sha256).digest()
+    return hmac.new(
+        sealing.derive_key("webhooks:signing"), f"{webhook_id}:{version}".encode(), hashlib.sha256
+    ).digest()
 
 
 def signing_secret(webhook_id: uuid.UUID, version: int) -> str:

@@ -23,6 +23,8 @@ export function LoginPage() {
   const returnTo = inAppPath((location.state as { from?: unknown } | null)?.from);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [step, setStep] = useState<"password" | "app" | "recovery">("password");
+  const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -31,14 +33,67 @@ export function LoginPage() {
     setError(null);
     setBusy(true);
     try {
-      await login(email.trim(), password);
+      await login(email.trim(), password, step === "password" ? undefined : code);
       navigate(returnTo, { replace: true });
     } catch (caught) {
+      setCode("");
+      if (caught instanceof ApiError && caught.code === "two_step_required") {
+        setStep((current) => (current === "password" ? "app" : current));
+        return; // `finally` still runs
+      }
       setError(caught instanceof ApiError ? caught.message : "Sign-in failed. Try again.");
     } finally {
       setBusy(false);
     }
   };
+
+  if (step !== "password") {
+    const other = step === "app" ? "recovery" : "app";
+    return (
+      <AuthLayout>
+        <h1>Two-step sign-in</h1>
+        <p className="muted">
+          {step === "app"
+            ? "Enter the 6 digits your authenticator app shows for CohereSpace."
+            : "Enter one of the recovery codes you saved. Each works once."}
+        </p>
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+        <form onSubmit={submit}>
+          <div className="field">
+            <label htmlFor="login-code">{step === "app" ? "Code from the app" : "Recovery code"}</label>
+            <input
+              key={step}
+              id="login-code"
+              className="input"
+              autoFocus
+              required
+              autoComplete="one-time-code"
+              inputMode={step === "app" ? "numeric" : "text"}
+              spellCheck={false}
+              maxLength={32}
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+            />
+          </div>
+          <Button type="submit" variant="primary" className="btn-block" loading={busy}>
+            Sign in
+          </Button>
+        </form>
+        <div className="button-row auth-footnote">
+          <Button size="sm" variant="ghost" onClick={() => { setStep(other); setCode(""); setError(null); }}>
+            {other === "recovery" ? "Use a recovery code" : "Use the app"}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => { setStep("password"); setPassword(""); setCode(""); setError(null); }}>
+            Back
+          </Button>
+        </div>
+      </AuthLayout>
+    );
+  }
 
   return (
     <AuthLayout>

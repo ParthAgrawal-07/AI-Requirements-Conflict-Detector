@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../app/auth";
 import { Button } from "../../components/Button";
+import { TwoStepCard } from "./TwoStepCard";
 import { lastProject } from "../projects/api";
 import { useNotificationCounts } from "../notifications/api";
 
@@ -84,6 +85,8 @@ export function AccountPage() {
           </p>
         )}
       </section>
+
+      <TwoStepCard />
     </div>
   );
 }

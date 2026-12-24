@@ -63,6 +63,32 @@ class MeRead(UserRead):
     memberships: list[MembershipRead]
 
 
+class PasswordConfirmation(BaseModel):
+    password: str = Field(min_length=1, max_length=256)
+
+
+class TwoStepCode(BaseModel):
+    code: str = Field(min_length=6, max_length=32, description="6 digits, or a recovery code")
+
+
+class TwoStepChange(PasswordConfirmation, TwoStepCode):
+    pass
+
+
+class TwoStepStatus(BaseModel):
+    enabled_at: datetime | None  # null: a password is enough to sign in
+    recovery_codes_left: int
+
+
+class TwoStepSetup(BaseModel):
+    secret: str
+    uri: str  # otpauth://, what the QR code holds
+
+
+class RecoveryCodes(BaseModel):
+    recovery_codes: list[str]  # shown once; the server keeps hashes
+
+
 class SignupRequest(BaseModel):
     """There is no open sign-up: a valid join code is part of the request (SX-02, US-19)."""
 

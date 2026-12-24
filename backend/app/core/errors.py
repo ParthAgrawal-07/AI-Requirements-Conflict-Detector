@@ -118,6 +118,26 @@ class InvalidCredentialsError(AppError):
         super().__init__("Incorrect email or password", headers={"WWW-Authenticate": "Bearer"})
 
 
+class TwoStepRequiredError(AppError):
+    """The password is right and the account asks for a second step (ADR-55)."""
+
+    status_code = 401
+    code = "two_step_required"
+
+    def __init__(self) -> None:
+        super().__init__("Enter the code from your authenticator app")
+
+
+class TwoStepInvalidError(AppError):
+    # 403 and not 401: in the settings the session is fine, and the client must not renew it and
+    # send the code a second time.
+    status_code = 403
+    code = "two_step_invalid"
+
+    def __init__(self) -> None:
+        super().__init__("That code is wrong or was already used. Enter the current one.")
+
+
 class ForbiddenError(AppError):
     status_code = 403
     code = "forbidden"
