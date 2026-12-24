@@ -190,6 +190,10 @@ class AuditAction(StrEnum):
     CHANNEL_ARCHIVED = "channel_archived"
     CHANNEL_MEMBER_ADDED = "channel_member_added"
     CHANNEL_MEMBER_REMOVED = "channel_member_removed"
+    # Alerts to other apps (ADR-53). Webhook id, kind and host only, never the address.
+    WEBHOOK_CREATED = "webhook_created"
+    WEBHOOK_UPDATED = "webhook_updated"
+    WEBHOOK_DELETED = "webhook_deleted"
     # The updated SRS (US-61). Document ids, section keys, actions and version labels only.
     SRS_DRAFT_CREATED = "srs_draft_created"
     SRS_SECTION_REVIEWED = "srs_section_reviewed"

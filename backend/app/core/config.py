@@ -115,6 +115,9 @@ class Settings(BaseSettings):
     realtime_bus: Literal["redis", "memory"] = "redis"
     # US-29: chat messages (posts, replies, edits) per user per minute.
     messages_per_minute: int = Field(default=30, ge=1, le=1000)
+    # ADR-53: alerts to other apps go to public https addresses only, except to these host names,
+    # e.g. a chat server in the same network. Whoever manages a project can reach what is named here.
+    webhook_internal_hosts: Annotated[list[str], NoDecode] = []
 
     # ── HTTP ──────────────────────────────────────────────
     cors_allowed_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
@@ -229,12 +232,17 @@ class Settings(BaseSettings):
             raise ValueError("DATABASE_URL must be a PostgreSQL URL (postgresql://...)")
         return value
 
-    @field_validator("cors_allowed_origins", mode="before")
+    @field_validator("cors_allowed_origins", "webhook_internal_hosts", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
         if isinstance(value, str):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
         return value
+
+    @field_validator("webhook_internal_hosts")
+    @classmethod
+    def _lower_hosts(cls, value: list[str]) -> list[str]:
+        return [host.lower() for host in value]
 
     @model_validator(mode="after")
     def _enforce_production_safety(self) -> Self:

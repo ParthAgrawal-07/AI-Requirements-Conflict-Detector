@@ -68,6 +68,7 @@ from app.realtime.events import (
 )
 from app.services import analytics
 from app.services.access import AccessContext
+from app.webhooks import events as outside
 
 AUTO_CATEGORIES = (FindingCategory.CONFLICTING, FindingCategory.DUPLICATE)
 AUTO_SEVERITIES = (Severity.MEDIUM, Severity.HIGH)
@@ -352,6 +353,7 @@ def open_issue(
         requirement_ids=[str(r.id) for r in linked],
         assignee_ids=[str(u) for u in people],
     )
+    outside.issue(db, issue, outside.ISSUE_OPENED, author)
     db.commit()
     if auto:
         names = [u.full_name for u in db.scalars(select(User).where(User.id.in_(people)))]
@@ -444,6 +446,7 @@ def close(db: Session, issue: Issue, reason: str, *, actor: User | None) -> None
     workspace_id = db.scalar(select(Project.workspace_id).where(Project.id == issue.project_id))
     if workspace_id is not None:
         _audit(db, workspace_id, actor, issue, AuditAction.ISSUE_CLOSED, reason=reason)
+    outside.issue(db, issue, outside.ISSUE_CLOSED, actor)
     db.commit()
     sentence = narrator.issue_closed(actor.full_name if actor else None, issue.number, reason)
     _announce(db, issue, ISSUE_CLOSED, actor=actor, sentence=sentence, close_reason=reason)
@@ -456,6 +459,7 @@ def reopen(db: Session, issue: Issue, *, actor: User | None, reflagged: bool = F
     workspace_id = db.scalar(select(Project.workspace_id).where(Project.id == issue.project_id))
     if workspace_id is not None:
         _audit(db, workspace_id, actor, issue, AuditAction.ISSUE_REOPENED)
+    outside.issue(db, issue, outside.ISSUE_REOPENED, actor)
     db.commit()
     sentence = narrator.issue_reopened(
         actor.full_name if actor else None, issue.number, reflagged=reflagged

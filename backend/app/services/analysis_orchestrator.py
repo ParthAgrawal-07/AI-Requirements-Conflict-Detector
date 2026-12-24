@@ -654,6 +654,14 @@ def after_run(db: Session, run_id: uuid.UUID, transition: str = CLOSED) -> None:
         except Exception:
             db.rollback()
             logger.exception("Suggestions or notifications for run %s failed", run_id)
+        try:
+            from app.webhooks import events as outside
+
+            outside.analysis_finished(db, run)
+            db.commit()
+        except Exception:
+            db.rollback()
+            logger.exception("The alert for run %s was not recorded", run_id)
     if run.status in (AnalysisRunStatus.DONE, AnalysisRunStatus.WAITING_BUDGET):
         try:
             publish_card(db, run)

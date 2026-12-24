@@ -61,6 +61,8 @@ from app.models import (
     SrsSection,
     Suggestion,
     User,
+    Webhook,
+    WebhookDelivery,
     Workspace,
 )
 from app.services import documents as document_service
@@ -117,6 +119,7 @@ class World:
     link: RequirementLink  # the finding's requirement depends on `other_requirement`
     srs: tuple[SrsDocument, SrsDocument]
     job: BackgroundJob  # the analysis of `document` gave up
+    delivery: WebhookDelivery  # a message to another app that did not arrive
     db: Session
 
 
@@ -162,6 +165,26 @@ CASES = [
     Case("GET", "/api/v1/projects/{project_id}/jobs", ok=200),
     Case("GET", "/api/v1/projects/{project_id}/system-status", ok=200),
     Case("POST", "/api/v1/projects/{project_id}/jobs/{job_id}/retry", ok=202),
+    # ADR-53 — alerts to other apps
+    Case("GET", "/api/v1/projects/{project_id}/webhooks", ok=200),
+    Case(
+        "POST",
+        "/api/v1/projects/{project_id}/webhooks",
+        lambda _: {
+            "name": "Chat",
+            "kind": "slack",
+            "url": "https://hooks.example.com/x",
+            "events": ["issue.opened"],
+        },
+        ok=201,
+    ),
+    Case("PATCH", "/api/v1/webhooks/{webhook_id}", lambda _: {"name": "Renamed"}, ok=200),
+    Case("POST", "/api/v1/webhooks/{webhook_id}/secret", ok=200),
+    # Its stored address cannot be read, so nothing is called: the test says it failed.
+    Case("POST", "/api/v1/webhooks/{webhook_id}/test", ok=200),
+    Case("GET", "/api/v1/webhooks/{webhook_id}/deliveries", ok=200),
+    Case("POST", "/api/v1/webhooks/{webhook_id}/deliveries/{delivery_id}/resend", ok=202),
+    Case("DELETE", "/api/v1/webhooks/{webhook_id}", ok=204),
     Case("GET", "/api/v1/projects/{project_id}/requirements"),
     Case(
         "POST",
@@ -692,6 +715,13 @@ def world(
                         args=[str(document.id)], project_id=project.id, subject_id=document.id,
                         status=JobStatus.FAILED)  # fmt: skip
     db_session.add(job)
+    webhook = Webhook(project_id=project.id, name="Chat", kind="json", sealed_url="not sealed",
+                      host="hooks.example.com", events=["issue.opened"])  # fmt: skip
+    db_session.add(webhook)
+    db_session.flush()
+    delivery = WebhookDelivery(webhook_id=webhook.id, event_id=uuid.uuid4(), event="issue.opened",
+                               body={"title": "An issue"}, status="failed")  # fmt: skip
+    db_session.add(delivery)
     db_session.commit()
     return World(
         workspace=workspace,
@@ -718,6 +748,7 @@ def world(
         link=link,
         srs=(srs[0], srs[1]),
         job=job,
+        delivery=delivery,
         db=db_session,
     )
 
@@ -780,6 +811,8 @@ def _call(api: TestClient, case: Case, world: World, user: User) -> int:
         change_request_id=change_request_id,
         suggestion_id=world.suggestion.id,
         job_id=world.job.id,
+        webhook_id=world.delivery.webhook_id,
+        delivery_id=world.delivery.id,
         decision_rule_id=world.decision_rule_id,
         baseline_id=world.baselines[0].id,
         other_baseline_id=world.baselines[1].id,

@@ -641,6 +641,14 @@ in [`docs/contracts/permissions.md`](../contracts/permissions.md). The WebSocket
 | suggestions | `POST` | `/api/v1/suggestions/{suggestion_id}/rating` | Rate an option's correctness (analysts, the CP2 study) |
 | timeline | `GET` | `/api/v1/requirements/{requirement_id}/timeline` | Everything that happened to a requirement |
 | traceability | `GET` | `/api/v1/projects/{project_id}/traceability` | Traceability matrix: source, relations, findings, changes and baseline (or CSV) |
+| webhooks | `GET` | `/api/v1/projects/{project_id}/webhooks` | The apps this project alerts |
+| webhooks | `POST` | `/api/v1/projects/{project_id}/webhooks` | Alert another app about chosen events |
+| webhooks | `PATCH` | `/api/v1/webhooks/{webhook_id}` | Change an alert, or switch it on or off |
+| webhooks | `DELETE` | `/api/v1/webhooks/{webhook_id}` | Stop alerting this app |
+| webhooks | `POST` | `/api/v1/webhooks/{webhook_id}/secret` | Replace the signing secret |
+| webhooks | `POST` | `/api/v1/webhooks/{webhook_id}/test` | Send a test message now |
+| webhooks | `GET` | `/api/v1/webhooks/{webhook_id}/deliveries` | The latest messages to this app |
+| webhooks | `POST` | `/api/v1/webhooks/{webhook_id}/deliveries/{delivery_id}/resend` | Send a message again |
 | workspaces | `GET` | `/api/v1/workspaces` | The workspaces the caller belongs to, with their role in each |
 | workspaces | `POST` | `/api/v1/workspaces` | Create a workspace (you become its Owner) |
 | workspaces | `GET` | `/api/v1/workspaces/{workspace_id}` | Get a workspace |

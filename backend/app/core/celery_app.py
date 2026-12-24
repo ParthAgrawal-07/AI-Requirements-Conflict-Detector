@@ -72,6 +72,13 @@ celery_app.conf.update(
         # ADR-42: files past their project's retention period. Hourly, in batches.
         "expire-files": {"task": "documents.expire_files", "schedule": 60 * 60},
         "recover-analysis-work": {"task": "analysis.recover", "schedule": 60},
+        # ADR-53: alerts to other apps. A round nobody started within its interval is not needed.
+        "deliver-webhooks": {
+            "task": "webhooks.deliver",
+            "schedule": 10,
+            "options": {"expires": 10},
+        },
+        "forget-old-webhook-deliveries": {"task": "webhooks.forget_old", "schedule": 60 * 60},
         "resume-waiting-runs": {"task": "analysis.resume_waiting", "schedule": 10 * 60},
     },
 )
@@ -85,6 +92,7 @@ celery_app.autodiscover_tasks(
         "app.clarification",
         "app.consequences",
         "app.suggestions",
+        "app.webhooks",
         "app.srs",  # US-61: suggestions.srs_* tasks, on the suggestions queue
     ]
 )

@@ -50,6 +50,8 @@ from app.models import (
     SrsDocument,
     Suggestion,
     User,
+    Webhook,
+    WebhookDelivery,
     Workspace,
 )
 from app.models.graph import GraphState
@@ -105,7 +107,14 @@ def victim(
                     expires_at=now + timedelta(days=1))  # fmt: skip
     job = BackgroundJob(key="documents.process:x", task="documents.process", args=[],
                         project_id=project.id, subject_id=first.id, status=JobStatus.FAILED)  # fmt: skip
+    webhook = Webhook(project_id=project.id, name="Chat", kind="json", sealed_url="not sealed",
+                      host="hooks.example.com", events=["issue.opened"])  # fmt: skip
     db_session.add_all([job, finding, run, change, issue, *baselines, *srs, channel, rule, code])
+    db_session.add(webhook)
+    db_session.flush()
+    delivery = WebhookDelivery(webhook_id=webhook.id, event_id=uuid.uuid4(), event="issue.opened",
+                               body={"title": "An issue"}, status="failed")  # fmt: skip
+    db_session.add(delivery)
     db_session.flush()
     message = Message(channel_id=channel.id, kind=MessageKind.CHAT, body="hello",
                       author_id=owner.id)  # fmt: skip
@@ -132,6 +141,8 @@ def victim(
         "finding_id": finding.id,
         "analysis_run_id": run.id,
         "job_id": job.id,
+        "webhook_id": webhook.id,
+        "delivery_id": delivery.id,
         "change_request_id": change.id,
         "issue_id": issue.id,
         "baseline_id": baselines[0].id,

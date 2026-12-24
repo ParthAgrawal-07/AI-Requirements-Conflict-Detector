@@ -54,6 +54,7 @@ from app.realtime.events import CHANGE_REQUEST_OPENED, change_request_event
 from app.services import analytics
 from app.services.access import AccessContext
 from app.services.reviews import ReviewPolicy
+from app.webhooks import events as outside
 
 logger = logging.getLogger(__name__)
 
@@ -382,6 +383,8 @@ def _store(
             },
         )
     )
+    if not draft:
+        outside.change_request(db, change_request, outside.CHANGE_REQUEST_OPENED, ctx.user)
     db.commit()
     return change_request
 

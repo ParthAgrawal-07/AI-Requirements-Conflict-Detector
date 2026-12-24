@@ -26,6 +26,7 @@ from app.core.errors import ConflictError
 from app.graph import revisions
 from app.models import AuditAction, AuditLog, Project, Requirement, RequirementState, User
 from app.models.baseline import Baseline, BaselineItem
+from app.webhooks import events as outside
 
 IN_BASELINE = (RequirementState.APPROVED, RequirementState.IMPLEMENTED)
 
@@ -141,6 +142,7 @@ def snapshot(
         )
     )
     revisions.capture_baseline(db, project, baseline)
+    outside.baseline_frozen(db, baseline, actor, len(requirements))
     db.commit()
     return baseline
 

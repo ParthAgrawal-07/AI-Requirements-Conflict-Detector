@@ -46,6 +46,7 @@ from app.models.change_review import APPROVE, COMMENT, REQUEST_CHANGES
 from app.search.relations import RelationKind
 from app.services import decision_rules
 from app.services.access import AccessContext, Scope, build_access_context
+from app.webhooks import events as outside
 
 
 @dataclass(frozen=True)
@@ -312,6 +313,9 @@ def review(
                 "proposal_revision": change_request.proposal_revision,
             },
         )
+    )
+    outside.change_request(
+        db, change_request, outside.CHANGE_REQUEST_REVIEWED, ctx.user, decision=decision
     )
     db.commit()
     return record
