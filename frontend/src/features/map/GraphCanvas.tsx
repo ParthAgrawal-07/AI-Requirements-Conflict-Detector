@@ -209,7 +209,7 @@ const graphStyle = (t: GraphTokens): StylesheetStyle[] => [
     selector: "node",
     style: {
       label: "data(label)",
-      "font-family": "JetBrains Mono, monospace",
+      "font-family": "Instrument Sans, system-ui, sans-serif",
       color: t.ink,
       "font-size": 11,
       "text-valign": "center",
@@ -457,7 +457,12 @@ export function GraphCanvas({ nodes, edges, pulsing, focusId, focusDepth, onSele
     }
     if (unplaced.length === 0) {
       // A saved map opens framed the same way a new one does, not at the library's default view.
-      if (firstPaint && nodes.length > 0) openReadable(instance);
+      if (firstPaint && nodes.length > 0) {
+        openReadable(instance);
+        // Framing measures the lines before they are laid out, and an empty line is never drawn.
+        // Setting the saved places again has them measured afresh.
+        instance.nodes().positions((node) => ({ ...node.position() }));
+      }
       return;
     }
     // Lay out only what nobody has placed: everything when the map is new, else just the newcomers
