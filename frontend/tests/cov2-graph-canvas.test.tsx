@@ -193,6 +193,15 @@ describe("GraphCanvas", () => {
     expect(cy().getElementById("e1").nonempty()).toBe(false);
   });
 
+  it("opens a saved map framed on all of it when a requirement arrived since", () => {
+    const saved = [node("a", { x: 0, y: 0 }), node("b", { x: 100, y: 0 })];
+    render(<GraphCanvas {...props({ nodes: saved, onMoved: vi.fn() })} />);
+    const framed = cy().zoom();
+    render(<GraphCanvas {...props({ nodes: [...saved, node("c", { x: null, y: null })], onMoved: vi.fn() })} />);
+    expect(cy().zoom()).toBe(framed);
+    expect(cy().zoom()).not.toBe(1); // the library's own default
+  });
+
   it("moves nodes between clusters and draws ghosts that are never laid out", () => {
     const onMoved = vi.fn();
     const a = node("a", { group: "Ops" });

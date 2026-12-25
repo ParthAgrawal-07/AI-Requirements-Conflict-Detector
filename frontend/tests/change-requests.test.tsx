@@ -199,8 +199,11 @@ describe("ChangeRequestPage", () => {
     expect(await screen.findByText("Risk Medium")).toBeInTheDocument();
 
     const reviewers = screen.getByRole("region", { name: "Reviewers" });
-    expect(await within(reviewers).findByText(/approved · owner, required/)).toBeInTheDocument();
-    expect(within(reviewers).getByText(/requested · owner of a conflicting requirement, required/)).toBeInTheDocument();
+    const riya = (await within(reviewers).findByText("Owns this requirement")).closest("li") as HTMLElement;
+    expect(riya).toHaveTextContent(/Riya.*Approved/);
+    const meera = within(reviewers).getByText("Owns a conflicting requirement").closest("li") as HTMLElement;
+    expect(meera).toHaveTextContent(/Meera.*Waiting/);
+    expect(within(reviewers).getByRole("heading", { name: "Must approve" })).toBeInTheDocument();
 
     const conversation = screen.getByRole("region", { name: "Reviews" });
     const dismissed = within(conversation).getByText(/dismissed: the proposal or its base changed since/).closest("li") as HTMLElement;
@@ -209,22 +212,33 @@ describe("ChangeRequestPage", () => {
     expect(screen.getByRole("form", { name: "Your review" })).toBeInTheDocument();
   });
 
-  it("sends a review with an inline comment picked in Files changed", async () => {
+  it("sends a review with an comment picked on the proposed text", async () => {
     const { calls } = pageApi(["view", "rcr.review"], { "POST /api/v1/change-requests/cr1/reviews": [201, change()] });
     const { user } = renderWithProviders(<ChangeRequestPage />, { route: PAGE, path: PAGE_PATH });
 
-    await user.click(await screen.findByRole("tab", { name: "Files changed" }));
-    const proposal = document.querySelector(".proposal-text") as HTMLElement;
-    const textNode = proposal.firstChild as Text;
-    const start = textNode.data.indexOf("10 minutes");
+    await screen.findByRole("form", { name: "Your review" });
+    // The words that changed stand in elements of their own, so a selection can cross them.
+    const proposal = document.querySelector(".ba-new .ba-text") as HTMLElement;
+    const text = change().proposed_body as string;
+    expect(proposal.textContent).toBe(text);
+    const start = text.indexOf("10 minutes");
     const range = document.createRange();
-    range.setStart(textNode, start);
-    range.setEnd(textNode, start + "10 minutes".length);
+    const place = (offset: number): [Node, number] => {
+      const walker = document.createTreeWalker(proposal, NodeFilter.SHOW_TEXT);
+      let left = offset;
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const length = (node as Text).data.length;
+        if (left <= length) return [node, left];
+        left -= length;
+      }
+      throw new Error("offset outside the text");
+    };
+    range.setStart(...place(start));
+    range.setEnd(...place(start + "10 minutes".length));
     window.getSelection()?.removeAllRanges();
     window.getSelection()?.addRange(range);
     await user.click(screen.getByRole("button", { name: "Comment on the selected words" }));
 
-    await user.click(screen.getByRole("tab", { name: "Conversation (1 pending)" }));
     await user.type(screen.getByRole("textbox", { name: /On 10 minutes/ }), "Why 10 and not 15?");
     await user.click(screen.getByRole("radio", { name: "Request changes" }));
     await user.type(screen.getByLabelText("What should change?"), "Cite the audit clause");
@@ -258,12 +272,11 @@ describe("ChangeRequestPage", () => {
     // Permissions are loaded once Re-run (needs rcr.review) shows; even then, never your own review.
     await user.click(screen.getByRole("tab", { name: /^Checks/ }));
     expect(await screen.findByRole("button", { name: "Re-run checks" })).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: /^Conversation/ }));
+    await user.click(screen.getByRole("tab", { name: "Review" }));
     expect(screen.queryByRole("form", { name: "Your review" })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("tab", { name: "Files changed" }));
     expect(screen.getByText("Changed underneath: v2 → v3")).toBeInTheDocument();
-    expect(screen.getByText("Current v3 → proposed")).toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: "Proposed changes" })).getByText("Now · v3")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Update request" }));
     await user.click(within(screen.getByRole("form", { name: "Edit the proposal" })).getByRole("button", { name: "Update request" }));
@@ -284,7 +297,7 @@ describe("MergeBox", () => {
 
     const conditions = await screen.findByRole("list", { name: "Agreement conditions" });
     expect(await within(conditions).findByText(/1 required reviewer .* still to approve/)).toBeInTheDocument();
-    expect(within(conditions).getByText("Written against the current version")).toBeInTheDocument();
+    expect(within(conditions).getByText("Based on the latest version")).toBeInTheDocument();
     expect(within(conditions).getAllByText("Not met:")).toHaveLength(1);
     expect(within(conditions).queryByText(/compliance/)).not.toBeInTheDocument(); // not protected
     expect(screen.getByRole("button", { name: "Merge into baseline" })).toBeDisabled();

@@ -81,7 +81,7 @@ describe("ChangesPanel", () => {
     );
     await screen.findByRole("button", { name: /Riya posted/ });
     await user.selectOptions(screen.getByLabelText("Person"), "u1");
-    await user.selectOptions(screen.getByLabelText("Kind"), "Merged");
+    await user.selectOptions(screen.getByLabelText("Kind of change"), "Merged");
 
     await waitFor(() => {
       const reads = calls.filter((c) => c.path.startsWith("/api/v1/projects/p1/changes?"));
@@ -99,7 +99,7 @@ describe("ChangesPanel", () => {
     const { user } = renderWithProviders(
       <ChangesPanel projectId="p1" names={names} untilRevision={null} hoveredNode={null} onSelect={vi.fn()} />,
     );
-    await user.click(screen.getByRole("checkbox", { name: /add an AI/ }));
+    await user.click(screen.getByRole("checkbox", { name: /written by AI/ }));
     await user.click(screen.getByRole("button", { name: "Summarise" }));
 
     expect(await screen.findByText(/1 requirement added · 1 conflict found/)).toBeInTheDocument();

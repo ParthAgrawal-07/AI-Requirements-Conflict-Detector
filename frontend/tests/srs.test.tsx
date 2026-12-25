@@ -179,7 +179,7 @@ describe("SrsPage", () => {
       expect(within(versions).getByRole("button", { name: format })).toBeInTheDocument();
     }
     expect(
-      await within(versions).findByText(/Not included: 3 proposed requirements, 1 open finding/),
+      await within(versions).findByText(/not in the specification: 3 proposed requirements, 1 open finding/),
     ).toBeInTheDocument();
     // A viewer without srs.generate cannot start a draft.
     expect(await screen.findByRole("button", { name: "Generate draft" })).toBeDisabled();
@@ -210,7 +210,7 @@ describe("BaselineList exports", () => {
 
     expect(screen.getByRole("link", { name: "Updated SRS" })).toHaveAttribute("href", "/w/w1/p/p1/baselines/srs");
     expect(await screen.findByRole("button", { name: "Export v1.0 as PDF" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Template DOCX" })).toBeInTheDocument();
-    expect(await screen.findByText(/Not included: 3 proposed requirements/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Download the approved specification as Word" })).toBeInTheDocument();
+    expect(await screen.findByText(/not in the specification: 3 proposed requirements/)).toBeInTheDocument();
   });
 });

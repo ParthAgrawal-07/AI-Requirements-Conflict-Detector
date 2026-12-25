@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../app/auth";
@@ -58,7 +58,8 @@ function Detail({ change, workspaceId, projectId }: { change: ChangeRequest; wor
   const reviews = useReviews(change.id);
   const checks = useChecks(change.id);
   const openDraft = useUpdateChangeRequest(change.id);
-  const [tab, setTab] = useState("conversation");
+  const [tab, setTab] = useState("review");
+  const reviewForm = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState(false);
   const [pending, setPending] = useState<PendingComment[]>([]);
   const base = `/w/${workspaceId}/p/${projectId}`;
@@ -90,7 +91,7 @@ function Detail({ change, workspaceId, projectId }: { change: ChangeRequest; wor
       </header>
       <p className="status-row">
         <Badge tone={STATUS_TONE[change.status]}>{STATUS_TEXT[change.status]}</Badge>{" "}
-        <ReviewTag status={change.status} mine={mustReview} />{" "}
+        <ReviewTag status={change.status} />{" "}
         {risk && (
           <Badge tone={risk === "high" ? "conflict" : "neutral"}>
             Risk {risk[0].toUpperCase() + risk.slice(1)}
@@ -99,8 +100,7 @@ function Detail({ change, workspaceId, projectId }: { change: ChangeRequest; wor
         )}{" "}
         {change.requirement.is_protected && <ProtectedBadge compact />}{" "}
         <span className="muted small">
-          Proposed by {change.proposer?.full_name ?? "a former member"} · base v{change.base_version} · revision{" "}
-          {change.proposal_revision}
+          Proposed by {change.proposer?.full_name ?? "a former member"} · revision {change.proposal_revision}
           {change.resolves.length > 0 && " · Resolves "}
         </span>
         {change.resolves.map((issue, index) => (
@@ -115,9 +115,18 @@ function Detail({ change, workspaceId, projectId }: { change: ChangeRequest; wor
       {mustReview && (
         <div className="banner banner-you" role="status">
           <p>
-            <strong>Your review is required.</strong> {change.proposer?.full_name ?? "The proposer"} asked you to review{" "}
-            {label}. Approve it, request changes, or comment under Conversation.
+            <strong>Your review is required.</strong> Compare the two texts below, then say whether the new one can go in.
           </p>
+          <Button
+            size="sm"
+            onClick={() => {
+              setTab("review");
+              // After the tab is drawn, when it was not the open one.
+              requestAnimationFrame(() => reviewForm.current?.querySelector<HTMLElement>("input")?.focus());
+            }}
+          >
+            Go to your review
+          </Button>
         </div>
       )}
 
@@ -125,7 +134,7 @@ function Detail({ change, workspaceId, projectId }: { change: ChangeRequest; wor
         <div className="banner banner-warning" role="status">
           <p>
             <strong>Needs update:</strong> {label} changed to v{change.requirement.current_version} after this request
-            was written against v{change.base_version}. See the three-way view in Files changed.
+            was written against v{change.base_version}. Both changes are shown below.
           </p>
           {isProposer && !editing && (
             <Button size="sm" variant="primary" onClick={() => setEditing(true)}>
@@ -166,33 +175,37 @@ function Detail({ change, workspaceId, projectId }: { change: ChangeRequest; wor
             selected={tab}
             onSelect={setTab}
             tabs={[
-              { id: "conversation", label: pending.length ? `Conversation (${pending.length} pending)` : "Conversation" },
-              { id: "diff", label: "Files changed" },
+              { id: "review", label: "Review" },
               {
                 id: "checks",
                 label: stale ? "Checks (out of date)" : failing ? `Checks (${failing} to look at)` : "Checks",
               },
             ]}
           >
-            {tab === "conversation" && (
+            {tab === "review" && (
               <>
-                <ReviewsTab change={change} reviews={reviews.data} canReview={canReview} pending={pending} onPendingChange={setPending} />
-                <MergeBox change={change} canMerge={can("rcr.merge")} isProposer={isProposer} />
+                <DiffView
+                  change={change}
+                  reviews={reviews.data?.reviews}
+                  onQuote={canReview ? (quote) => setPending([...pending, { ...quote, body: "" }]) : undefined}
+                />
+                <div ref={reviewForm}>
+                  <ReviewsTab
+                    change={change}
+                    reviews={reviews.data}
+                    canReview={canReview}
+                    userId={user?.id}
+                    pending={pending}
+                    onPendingChange={setPending}
+                  />
+                </div>
+                <MergeBox
+                  change={change}
+                  canMerge={can("rcr.merge")}
+                  isProposer={isProposer}
+                  onOpenChecks={() => setTab("checks")}
+                />
               </>
-            )}
-            {tab === "diff" && (
-              <DiffView
-                change={change}
-                reviews={reviews.data?.reviews}
-                onQuote={
-                  canReview
-                    ? (quote) => {
-                        setPending([...pending, { ...quote, body: "" }]);
-                        notify("Added to your review: write it under Conversation", "info");
-                      }
-                    : undefined
-                }
-              />
             )}
             {tab === "checks" && <ChecksTab changeRequestId={change.id} canRerun={can("rcr.review") && active} />}
           </Tabs>

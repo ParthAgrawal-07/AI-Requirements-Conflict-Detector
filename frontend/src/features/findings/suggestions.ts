@@ -58,9 +58,9 @@ export interface FeedbackResponse {
 }
 
 export const REJECTIONS: { action: FeedbackAction; label: string }[] = [
-  { action: "rejected_meaning", label: "changes the intended meaning" },
-  { action: "rejected_infeasible", label: "infeasible" },
-  { action: "rejected_missing_context", label: "AI missed context" },
+  { action: "rejected_meaning", label: "It changes the meaning" },
+  { action: "rejected_infeasible", label: "It cannot be done" },
+  { action: "rejected_missing_context", label: "It misses context" },
 ];
 
 export function useSuggestion(findingId: UUID | null) {

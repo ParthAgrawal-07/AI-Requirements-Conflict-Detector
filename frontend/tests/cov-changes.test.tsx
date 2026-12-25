@@ -259,10 +259,10 @@ describe("ChangeRequestPage", () => {
     expect(screen.queryByRole("button", { name: "Update request" })).not.toBeInTheDocument();
   });
 
-  it("offers no quoting in Files changed to someone who cannot review", async () => {
+  it("offers no quoting to someone who cannot review", async () => {
     pageApi(["view"]);
-    const { user } = renderWithProviders(<ChangeRequestPage />, PAGE);
-    await user.click(await screen.findByRole("tab", { name: "Files changed" }));
+    renderWithProviders(<ChangeRequestPage />, PAGE);
+    await screen.findByRole("group", { name: "Proposed changes" });
     expect(screen.queryByRole("button", { name: "Comment on the selected words" })).not.toBeInTheDocument();
   });
 });
@@ -292,8 +292,8 @@ describe("ReviewsTab (US-35)", () => {
     );
     expect(screen.getAllByText("A former member")).toHaveLength(2);
     expect(screen.getByText("Looks right")).toBeInTheDocument();
-    expect(screen.getByText("1 inline comment (Files changed)")).toBeInTheDocument();
-    expect(screen.getByText("2 inline comments (Files changed)")).toBeInTheDocument();
+    expect(screen.getByText("1 comment on the wording")).toBeInTheDocument();
+    expect(screen.getByText("2 comments on the wording")).toBeInTheDocument();
     expect(screen.getByText(/Merged as v3/)).toBeInTheDocument();
 
     rerender(
@@ -353,8 +353,9 @@ describe("ReviewsTab (US-35)", () => {
     const { user } = renderWithProviders(
       <ReviewsTab change={change()} reviews={REVIEWS} canReview pending={[]} onPendingChange={vi.fn()} />,
     );
-    expect(screen.getByText("Select words in Files changed to comment on them.")).toBeInTheDocument();
+    expect(screen.getByText("To comment on a phrase, select it in the proposed text above.")).toBeInTheDocument();
     const note = screen.getByLabelText("Note (optional)");
+    await user.click(screen.getByRole("radio", { name: "Approve" }));
     fireEvent.change(note, { target: { value: "first" } });
     fireEvent.submit(screen.getByRole("form", { name: "Your review" }));
     fireEvent.change(note, { target: { value: "second" } });
@@ -365,6 +366,7 @@ describe("ReviewsTab (US-35)", () => {
     fetchMock.mockImplementationOnce(async () =>
       new Response(JSON.stringify({ error: { code: "x", message: "Not a reviewer" } }), { status: 403 }),
     );
+    await user.click(screen.getByRole("radio", { name: "Approve" })); // sent: the next review starts undecided
     await user.click(screen.getByRole("button", { name: "Send review" }));
     expect(await screen.findByText("Not a reviewer")).toBeInTheDocument();
     fetchMock.mockImplementationOnce(notJson);
@@ -374,14 +376,36 @@ describe("ReviewsTab (US-35)", () => {
 });
 
 describe("ReviewsTab approve", () => {
-  it("sends an approval without a note", async () => {
+  it("sends an approval without a note, and nothing before a decision is chosen", async () => {
     const { calls } = mockApi({ "POST /api/v1/change-requests/cr1/reviews": [201, change()] });
     const { user } = renderWithProviders(
       <ReviewsTab change={change()} reviews={REVIEWS} canReview pending={[]} onPendingChange={vi.fn()} />,
     );
     await user.click(screen.getByRole("button", { name: "Send review" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Choose one of the three first.");
+    expect(calls).toHaveLength(0);
+    await user.click(screen.getByRole("radio", { name: "Approve" }));
+    await user.click(screen.getByRole("button", { name: "Send review" }));
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(JSON.parse(String(calls[0].body))).toMatchObject({ decision: "approve", comments: [] });
+  });
+});
+
+describe("ReviewsTab for someone who already reviewed", () => {
+  it("says what they decided on this revision", () => {
+    mockApi({});
+    const reviewer = { id: "u-me", full_name: "Me" };
+    renderWithProviders(
+      <ReviewsTab
+        change={change()}
+        reviews={{ requests: [], reviews: [review({ reviewer, decision: "approve", proposal_revision: change().proposal_revision })] }}
+        canReview
+        userId="u-me"
+        pending={[]}
+        onPendingChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/You approved this revision/)).toBeInTheDocument();
   });
 });
 
@@ -406,8 +430,9 @@ describe("ReviewerList", () => {
         canAdd
       />,
     );
-    expect(screen.getByText(/requested · custom_rule, optional/)).toBeInTheDocument();
-    expect(screen.getByText(/approved · compliance, required/)).toBeInTheDocument();
+    expect(screen.getByText("custom_rule").closest("li")).toHaveTextContent(/A former member.*Waiting/);
+    expect(screen.getByText("Compliance reviewer").closest("li")).toHaveTextContent(/Riya.*Approved/);
+    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Must approve", "Can also review"]);
     const select = screen.getByRole("combobox", { name: "Ask someone to review" });
     await screen.findByRole("option", { name: "Neha" });
     expect(within(select).queryByRole("option", { name: "Riya" })).not.toBeInTheDocument();
@@ -531,7 +556,7 @@ describe("DiffView", () => {
     expect(screen.getByLabelText("Select the words to quote")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
-    select(document.querySelector(".proposal-text")!.firstChild!, 1, 4);
+    select(document.querySelector(".ba-new ins")!.firstChild!, 1, 4);
     await user.click(screen.getByRole("button", { name: "Comment on the selected words" }));
     expect(onQuote).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Select the words to quote")).toBeInTheDocument();

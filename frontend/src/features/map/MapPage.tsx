@@ -329,7 +329,7 @@ export function MapPage() {
         <ChangesPanel
           projectId={projectId}
           names={names}
-          untilRevision={point ? point.graph_revision : null}
+          untilRevision={readOnly && point ? point.graph_revision : null}
           hoveredNode={hovered}
           onSelect={(ids) => setHighlight(new Set(ids))}
         />

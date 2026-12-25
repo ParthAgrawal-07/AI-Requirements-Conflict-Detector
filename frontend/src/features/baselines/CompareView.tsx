@@ -1,4 +1,6 @@
-import { WordDiff } from "../../components/WordDiff";
+import type { ReactNode } from "react";
+import { BeforeAfter, withoutLabel } from "../../components/BeforeAfter";
+import { Icon, type IconName } from "../../components/Icon";
 import { useComparison } from "./api";
 
 export interface CompareViewProps {
@@ -6,7 +8,26 @@ export interface CompareViewProps {
   target: string | null;
 }
 
-/** What changed from one snapshot to another (US-40): added, changed with a word diff, removed. */
+/** One kind of difference: its count, then its requirements. A long one folds away. */
+function Group({ icon, kind, count, title, children }: {
+  icon: IconName; kind: string; count: number; title: string; children: ReactNode;
+}) {
+  if (count === 0) return null;
+  return (
+    <details className={`compare-group compare-${kind}`} open>
+      <summary>
+        <span className="compare-icon">
+          <Icon name={icon} size={14} />
+        </span>
+        <h3>{title}</h3>
+        <span className="count">{count}</span>
+      </summary>
+      <ul className="compare-list">{children}</ul>
+    </details>
+  );
+}
+
+/** What changed from one snapshot to another (US-40): changed with both texts, added, removed. */
 export function CompareView({ base, target }: CompareViewProps) {
   const comparison = useComparison(base, target);
   if (!base || !target) return <p className="muted">Choose two baselines to compare.</p>;
@@ -14,54 +35,53 @@ export function CompareView({ base, target }: CompareViewProps) {
   if (comparison.isLoading) return <p className="muted">Comparing…</p>;
   if (comparison.isError || !comparison.data) return <p role="alert">The comparison could not be loaded.</p>;
   const { added, changed, removed, unchanged } = comparison.data;
+  const from = comparison.data.base.label;
+  const to = comparison.data.target.label;
   return (
-    <section aria-label={`${comparison.data.base.label} compared with ${comparison.data.target.label}`}>
+    <section aria-label={`${from} compared with ${to}`} className="compare-result">
       <p className="compare-counts">
         <strong>{added.length}</strong> added · <strong>{changed.length}</strong> changed ·{" "}
         <strong>{removed.length}</strong> removed · {unchanged} unchanged
       </p>
-
-      <h3>Added</h3>
-      {added.length === 0 ? (
-        <p className="muted small">None</p>
-      ) : (
-        <ul className="compare-list">
-          {added.map((entry) => (
-            <li key={entry.requirement_id}>
-              <span className="row-key">+ {entry.label ?? "Unnumbered"}</span> v{entry.version} — {entry.body}
-            </li>
-          ))}
-        </ul>
+      {added.length + changed.length + removed.length === 0 && (
+        <p className="muted">
+          {from} and {to} hold the same requirements.
+        </p>
       )}
 
-      <h3>Changed</h3>
-      {changed.length === 0 ? (
-        <p className="muted small">None</p>
-      ) : (
-        <ul className="compare-list">
-          {changed.map((entry) => (
-            <li key={entry.requirement_id}>
-              <span className="row-key">~ {entry.label ?? "Unnumbered"}</span> v{entry.from_version} → v
-              {entry.to_version}
-              <WordDiff before={entry.before} after={entry.after} label={`Changes to ${entry.label ?? "the requirement"}`} />
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <h3>Removed</h3>
-      {removed.length === 0 ? (
-        <p className="muted small">None</p>
-      ) : (
-        <ul className="compare-list">
-          {removed.map((entry) => (
-            <li key={entry.requirement_id}>
-              <span className="row-key">− {entry.label ?? "Unnumbered"}</span> v{entry.version}
-              {entry.state ? ` (now ${entry.state.replace("_", " ")})` : ""} — <del>{entry.body}</del>
-            </li>
-          ))}
-        </ul>
-      )}
+      <Group icon="edit" kind="changed" count={changed.length} title="Changed">
+        {changed.map((entry) => (
+          <li key={entry.requirement_id}>
+            <span className="row-key">{entry.label ?? "Unnumbered"}</span>
+            <BeforeAfter
+              before={withoutLabel(entry.before, entry.label)}
+              after={withoutLabel(entry.after, entry.label)}
+              beforeTitle={`In ${from} · v${entry.from_version}`}
+              afterTitle={`In ${to} · v${entry.to_version}`}
+              label={`Changes to ${entry.label ?? "the requirement"}`}
+            />
+          </li>
+        ))}
+      </Group>
+      <Group icon="plus" kind="added" count={added.length} title="Added">
+        {added.map((entry) => (
+          <li key={entry.requirement_id}>
+            <span className="row-key">{entry.label ?? "Unnumbered"}</span>
+            <p>{withoutLabel(entry.body ?? "", entry.label)}</p>
+          </li>
+        ))}
+      </Group>
+      <Group icon="minus" kind="removed" count={removed.length} title="Removed">
+        {removed.map((entry) => (
+          <li key={entry.requirement_id}>
+            <span className="row-key">{entry.label ?? "Unnumbered"}</span>
+            <p>
+              {withoutLabel(entry.body ?? "", entry.label)}
+              {entry.state && <span className="muted small"> Now {entry.state.replace("_", " ").toLowerCase()}.</span>}
+            </p>
+          </li>
+        ))}
+      </Group>
     </section>
   );
 }

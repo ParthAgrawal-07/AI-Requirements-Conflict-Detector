@@ -380,14 +380,14 @@ describe("SuggestionPanel", () => {
     );
     const panel = await screen.findByRole("region", { name: "Suggested solutions" });
     expect(within(panel).getByText("Regenerated with: “keep it short”")).toBeInTheDocument();
-    expect(within(panel).getByText("[TBD — confirm]", { selector: "mark" })).toBeInTheDocument();
-    expect(within(panel).getByText(/records a link · AI score 60%/)).toBeInTheDocument();
+    expect(within(panel).getAllByText("[TBD — confirm]", { selector: "mark" }).length).toBeGreaterThan(0);
+    expect(within(panel).getByText(/Records a link, changes no text · AI score 60%/)).toBeInTheDocument();
     expect(within(panel).getByText("Preferred by Riya")).toBeInTheDocument();
-    expect(within(panel).getByText("To fill in before a change can open: the timeout.")).toBeInTheDocument();
+    expect(within(panel).getByText("Still to decide: the timeout.")).toBeInTheDocument();
     expect(within(panel).getByText("Your response: rejected meaning.")).toBeInTheDocument();
-    expect(within(panel).queryByRole("button", { name: /Defer/ })).not.toBeInTheDocument();
+    expect(within(panel).queryByRole("button", { name: "Decide later" })).not.toBeInTheDocument();
     await user.click(within(panel).getByRole("radio", { name: /^B/ }));
-    expect(within(panel).queryByText(/To fill in/)).not.toBeInTheDocument();
+    expect(within(panel).queryByText(/Still to decide/)).not.toBeInTheDocument();
   });
 
   it("lets a commenter respond without opening a change", async () => {
@@ -395,9 +395,9 @@ describe("SuggestionPanel", () => {
       "POST /api/v1/suggestions/s1/feedback": { feedback: { id: "fb", action: "deferred", option_index: null }, prefill: null, suggestion: null },
     });
     const panel = await screen.findByRole("region", { name: "Suggested solutions" });
-    expect(await within(panel).findByRole("button", { name: /Defer/ })).toBeInTheDocument();
-    expect(within(panel).queryByRole("button", { name: /Accept A/ })).not.toBeInTheDocument();
-    await user.click(within(panel).getByRole("button", { name: /Defer/ }));
+    expect(await within(panel).findByRole("button", { name: "Decide later" })).toBeInTheDocument();
+    expect(within(panel).queryByRole("button", { name: "Use option A" })).not.toBeInTheDocument();
+    await user.click(within(panel).getByRole("button", { name: "Decide later" }));
     expect(await screen.findByText("Recorded")).toBeInTheDocument();
     expect(JSON.parse(String(calls.find((c) => c.method === "POST")?.body))).toMatchObject({
       action: "deferred",
@@ -423,19 +423,19 @@ describe("SuggestionPanel", () => {
       },
     });
     const panel = await screen.findByRole("region", { name: "Suggested solutions" });
-    expect(await within(panel).findByRole("group", { name: "Diff for option A" })).toBeInTheDocument();
-    await user.click(await within(panel).findByRole("button", { name: "Edit A first" }));
+    expect(await within(panel).findByRole("group", { name: "What option A changes" })).toBeInTheDocument();
+    await user.click(await within(panel).findByRole("button", { name: "Edit the wording" }));
     const wording = within(panel).getByRole("textbox", { name: "Your wording" });
-    expect(within(panel).queryByRole("group", { name: "Diff for option A" })).not.toBeInTheDocument();
+    expect(within(panel).queryByRole("group", { name: "What option A changes" })).not.toBeInTheDocument();
     await user.click(within(panel).getByRole("button", { name: "Cancel" }));
     expect(within(panel).queryByRole("textbox", { name: "Your wording" })).not.toBeInTheDocument();
 
-    await user.click(within(panel).getByRole("button", { name: "Edit A first" }));
+    await user.click(within(panel).getByRole("button", { name: "Edit the wording" }));
     await user.clear(within(panel).getByRole("textbox", { name: "Your wording" }));
-    expect(within(panel).getByRole("button", { name: "Accept edited text → open change" })).toBeDisabled();
+    expect(within(panel).getByRole("button", { name: "Use my wording" })).toBeDisabled();
     await user.type(within(panel).getByRole("textbox", { name: "Your wording" }), "Sessions end after 20 minutes.");
     expect(wording).not.toBeInTheDocument();
-    await user.click(within(panel).getByRole("button", { name: "Accept edited text → open change" }));
+    await user.click(within(panel).getByRole("button", { name: "Use my wording" }));
     expect(await screen.findByText("navigated away")).toBeInTheDocument();
     expect(JSON.parse(String(calls.find((c) => c.method === "POST")?.body))).toMatchObject({
       action: "accepted_edited",
@@ -460,7 +460,7 @@ describe("SuggestionPanel", () => {
         suggestion: null,
       },
     });
-    await user.click(await screen.findByRole("button", { name: "Accept A → open change" }));
+    await user.click(await screen.findByRole("button", { name: "Use option A" }));
     expect(await screen.findByText("navigated away")).toBeInTheDocument();
   });
 
@@ -468,7 +468,7 @@ describe("SuggestionPanel", () => {
     const { user, fetchMock } = renderPanel(suggestion(), ["req.comment", "rcr.open"], {
       "POST /api/v1/suggestions/s1/feedback": [409, { error: { code: "decided", message: "Already decided" } }],
     });
-    await user.click(await screen.findByRole("button", { name: "Infeasible".toLowerCase() }));
+    await user.click(await screen.findByRole("button", { name: "It cannot be done" }));
     expect(await screen.findByText("Already decided")).toBeInTheDocument();
 
     fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -479,7 +479,7 @@ describe("SuggestionPanel", () => {
           ? new Response(JSON.stringify(suggestion()))
           : new Response(JSON.stringify(finding()));
     });
-    await user.click(screen.getByRole("button", { name: "Mark A as my preference" }));
+    await user.click(screen.getByRole("button", { name: "I prefer A" }));
     expect(await screen.findByText("Could not record it")).toBeInTheDocument();
 
     fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -507,7 +507,7 @@ describe("SuggestionPanel", () => {
           ? new Response(JSON.stringify(suggestion()))
           : new Response(JSON.stringify(finding()));
     });
-    await user.click(screen.getByRole("button", { name: "Accept A → open change" }));
+    await user.click(screen.getByRole("button", { name: "Use option A" }));
     expect(await screen.findByText("navigated away")).toBeInTheDocument();
   });
 
@@ -518,15 +518,15 @@ describe("SuggestionPanel", () => {
     });
     const panel = await screen.findByRole("region", { name: "Suggested solutions" });
     await user.click(within(panel).getByRole("radio", { name: /^B/ }));
-    await user.click(await within(panel).findByRole("button", { name: "Mark B as my preference" }));
+    await user.click(await within(panel).findByRole("button", { name: "I prefer B" }));
     expect(await screen.findByText("Option B marked as your preference")).toBeInTheDocument();
 
-    const field = within(panel).getByRole("textbox", { name: /Regenerate with instruction/ });
+    const field = within(panel).getByRole("textbox", { name: "Tell the AI what to keep in mind" });
     await user.type(field, "ab");
-    await user.click(within(panel).getByRole("button", { name: "Regenerate" }));
+    await user.click(within(panel).getByRole("button", { name: "Suggest again" }));
     expect(calls.some((c) => c.path.includes("regenerate"))).toBe(false);
     await user.type(field, "c keep 30 minutes");
-    await user.click(within(panel).getByRole("button", { name: "Regenerate" }));
+    await user.click(within(panel).getByRole("button", { name: "Suggest again" }));
     expect(await within(panel).findByText(/Regenerated with: “keep 30 minutes”/)).toBeInTheDocument();
   });
 });

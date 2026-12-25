@@ -17,25 +17,29 @@ export interface MergeBoxProps {
   change: ChangeRequest;
   canMerge: boolean; // rcr.merge
   isProposer: boolean;
+  onOpenChecks?: () => void;
 }
 
 /** The agreement conditions in the order of interface design §8b. The server sends only the unmet
  *  ones (GET …/agreement); the met ones are ticked here so the box reads as a full checklist. */
 const CONDITIONS: { code: string; text: string; applies?: (change: ChangeRequest) => boolean }[] = [
-  { code: "needs_update", text: "Written against the current version" },
-  { code: "checks_pending", text: "Checks are current for this revision" },
-  { code: "approvals_missing", text: "Enough approvals on this revision" },
-  { code: "reviewer_missing", text: "Owners and owners of conflicting requirements approved" },
-  { code: "compliance_missing", text: "A compliance reviewer approved", applies: (c) => c.requirement.is_protected },
-  { code: "changes_requested", text: "No reviewer asked for changes" },
+  { code: "needs_update", text: "Based on the latest version" },
+  { code: "checks_pending", text: "The checks are up to date" },
+  { code: "approvals_missing", text: "Enough people approved" },
+  { code: "reviewer_missing", text: "Every required reviewer approved" },
+  { code: "compliance_missing", text: "Compliance approved", applies: (c) => c.requirement.is_protected },
+  { code: "changes_requested", text: "Nobody is asking for changes" },
   { code: "high_finding_open", text: "No High-severity finding open", applies: (c) => c.kind === "modify" },
 ];
+
+/** Not only waiting: someone has to change something. */
+const BLOCKING = new Set(["needs_update", "changes_requested", "high_finding_open"]);
 
 /** Merge (US-35, FR-98): every condition marked met or not met in the server's own words, merge disabled
  *  until all pass — an open High finding can be accepted as a risk with a reason. A refused merge
  *  (409 ``merge_blocked``) lists the conditions the server found unmet. Members without the merge
  *  permission see the box greyed out with why (interface design §1, principle 8). */
-export function MergeBox({ change, canMerge, isProposer }: MergeBoxProps) {
+export function MergeBox({ change, canMerge, isProposer, onOpenChecks }: MergeBoxProps) {
   const active = ACTIVE.has(change.status);
   const agreement = useAgreement(change.id, active);
   const merge = useMerge(change);
@@ -64,12 +68,27 @@ export function MergeBox({ change, canMerge, isProposer }: MergeBoxProps) {
   const unmetCodes = new Set(unmet.map((u) => u.code));
   const onlyRisk = unmet.length > 0 && unmet.every((u) => u.code === "high_finding_open");
   const ready = agreement.data?.mergeable === true || (onlyRisk && riskReason.trim().length >= 3);
-  const known = new Set(CONDITIONS.map((c) => c.code));
+  // What is left comes first; a rule this list does not know yet still shows, in the server's words.
+  const rows = [
+    ...unmet.map((u) => ({ code: u.code, text: u.message, met: false })),
+    ...CONDITIONS.filter((c) => !unmetCodes.has(c.code) && (c.applies?.(change) ?? true)).map((c) => ({
+      code: c.code,
+      text: c.text,
+      met: true,
+    })),
+  ];
   const fail = (error: unknown, fallback: string) => notify(error instanceof ApiError ? error.message : fallback, "error");
 
   return (
     <section aria-label="Merge" className="merge-box">
-      <h2 className="mini-title">Merge into the baseline</h2>
+      <header className="merge-head">
+        <h2 className="mini-title">{agreement.data && rows.every((row) => row.met) ? "Ready to merge" : "Before it can merge"}</h2>
+        {agreement.data && (
+          <span className="muted small">
+            {rows.filter((row) => row.met).length} of {rows.length} done
+          </span>
+        )}
+      </header>
       {agreement.isLoading ? (
         <p className="muted small">Checking the agreement rules…</p>
       ) : agreement.isError && !agreement.data ? (
@@ -81,24 +100,18 @@ export function MergeBox({ change, canMerge, isProposer }: MergeBoxProps) {
           </Button>
         </p>
       ) : (
-        <ul className="readiness" aria-label="Agreement conditions">
-          {unmet
-            .filter((u) => !known.has(u.code))
-            .map((u) => (
-              <li key={u.code}>
-                <Mark state="no" />
-                <span>{u.message}</span>
-              </li>
-            ))}
-          {CONDITIONS.filter((c) => !c.applies || c.applies(change)).map((condition) => {
-            const miss = unmet.find((u) => u.code === condition.code);
-            return (
-              <li key={condition.code}>
-                <Mark state={miss ? "no" : "ok"} words={miss ? "Not met: " : "Met: "} />
-                <span>{miss ? miss.message : condition.text}</span>
-              </li>
-            );
-          })}
+        <ul className="readiness merge-list" aria-label="Agreement conditions">
+          {rows.map((row) => (
+            <li key={row.code} className={row.met ? "merge-met" : undefined}>
+              <Mark state={row.met ? "ok" : BLOCKING.has(row.code) ? "no" : "wait"} words={row.met ? "Met: " : "Not met: "} />
+              <span>{row.text}</span>
+              {row.code === "checks_pending" && !row.met && onOpenChecks && (
+                <Button size="sm" onClick={onOpenChecks}>
+                  Open checks
+                </Button>
+              )}
+            </li>
+          ))}
         </ul>
       )}
 
@@ -166,6 +179,9 @@ export function MergeBox({ change, canMerge, isProposer }: MergeBoxProps) {
           Merge into baseline
         </Button>
       </div>
+      {canMerge && !ready && agreement.data && (
+        <p className="muted small">Merging opens when everything above is done.</p>
+      )}
       {!canMerge && <p className="muted small">You can review here; a member with the merge permission merges.</p>}
 
       {closing && (

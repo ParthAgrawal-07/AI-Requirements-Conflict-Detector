@@ -4,20 +4,49 @@ import { ApiError } from "../../api/client";
 import { usePermissions } from "../../app/usePermissions";
 import { Button } from "../../components/Button";
 import { EmptyState } from "../../components/EmptyState";
+import { Badge } from "../../components/Badge";
 import { Icon } from "../../components/Icon";
 import { Loading } from "../../components/Loading";
-import { Mark } from "../../components/Mark";
 import { useToast } from "../../components/Toast";
-import { downloadTrail, KIND_TEXT, STATUS_TEXT, useComplianceQueue, type QueueItem } from "./api";
-import { ProtectedBadge } from "./ProtectedBadge";
+import { downloadTrail, useComplianceQueue, type QueueItem } from "./api";
 
-function when(iso: string | null): string {
-  return iso ? new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "—";
+function when(iso: string): string {
+  return new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
+
+/** How long something has waited, in days: what a queue is read for. */
+function waited(iso: string | null): string {
+  if (!iso) return "—";
+  const days = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000));
+  return days === 0 ? "Since today" : `Waiting ${days} day${days === 1 ? "" : "s"}`;
+}
+
+/** The queue by what the reviewer has to do; the first group that matches takes the item. */
+const TASKS: { title: string; hint: string; action: string; takes: (item: QueueItem) => boolean }[] = [
+  {
+    title: "Decide what to do about a problem",
+    hint: "The analysis found something on a protected requirement. Say whether it is real.",
+    action: "Decide",
+    takes: (item) => item.kind === "finding",
+  },
+  {
+    title: "Approve a change",
+    hint: "Someone wants to reword a protected requirement. It cannot go in without you.",
+    action: "Review",
+    takes: (item) => item.kind === "change_request" && item.status !== "approved",
+  },
+  {
+    title: "Sign off the current wording",
+    hint: "Read the requirement as it stands and confirm that it is compliant.",
+    action: "Sign off",
+    takes: (item) => item.kind === "signoff",
+  },
+  { title: "Approved by compliance, not merged yet", hint: "", action: "Open", takes: () => true },
+];
 
 /** The compliance queue (Abhijeet — US-18, FR-36, NFR-13; interface design §14): what waits for a
  *  compliance reviewer — findings to decide, change requests to approve, requirements to sign
- *  off — then every protected requirement with its sign-off, and the audit trail as CSV or JSON. */
+ *  off, grouped by that task, longest wait first — then every protected requirement with its sign-off, and the audit trail as CSV or JSON. */
 export function ComplianceQueue() {
   const { workspaceId = "", projectId = "" } = useParams();
   const { can, isLoading } = usePermissions({ projectId });
@@ -61,23 +90,29 @@ export function ComplianceQueue() {
     );
   }
   const data = queue.data;
+  const pending = [...(data?.pending ?? [])].sort((a, b) => (a.since ?? "9").localeCompare(b.since ?? "9"));
+  const tasks = TASKS.map((task) => ({
+    ...task,
+    items: pending.filter((item) => TASKS.find((candidate) => candidate.takes(item)) === task),
+  })).filter((task) => task.items.length > 0);
   return (
     <div className="page compliance-page">
       <header className="page-header">
         <div>
           <h1>Compliance</h1>
           <p className="page-sub">
-            Protected requirements are never resolved automatically: each decision here is a person&apos;s, and
-            is audited.
+            Protected requirements only change when a compliance reviewer agrees. Every decision is recorded.
           </p>
         </div>
         {can("audit.export") && (
-          <div className="page-actions" role="group" aria-label="Export the audit trail">
+          <div className="page-actions" role="group" aria-label="Download the audit trail">
+            <span className="muted small">Audit trail</span>
             <Button loading={exporting === "csv"} onClick={() => void exportTrail("csv")}>
               <Icon name="download" />
-              Audit trail CSV
+              CSV
             </Button>
             <Button loading={exporting === "json"} onClick={() => void exportTrail("json")}>
+              <Icon name="download" />
               JSON
             </Button>
           </div>
@@ -92,34 +127,30 @@ export function ComplianceQueue() {
             {data.pending.length === 0 ? (
               <p className="muted">Nothing is waiting.</p>
             ) : (
-              <div className="table-wrap">
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th scope="col">What</th>
-                      <th scope="col">Requirements</th>
-                      <th scope="col">Status</th>
-                      <th scope="col">Since</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.pending.map((item) => (
-                      <tr key={`${item.kind}-${item.id}`}>
-                        <td>
-                          <span className="muted small">{KIND_TEXT[item.kind]}</span>{" "}
-                          <Link to={href(item)}>{item.title}</Link>
-                        </td>
-                        <td>{item.labels.join(", ")}</td>
-                        <td>
-                          {STATUS_TEXT[item.status]}
-                          {item.done_by_name && <span className="muted small"> · {item.done_by_name}</span>}
-                        </td>
-                        <td>{when(item.since)}</td>
-                      </tr>
+              tasks.map(({ title, hint, action, items }) => (
+                <div key={title} className="queue-task">
+                  <h3>
+                    {title} <span className="count">{items.length}</span>
+                  </h3>
+                  {hint && <p className="muted small">{hint}</p>}
+                  <ul className="row-list">
+                    {items.map((item) => (
+                      <li key={`${item.kind}-${item.id}`} className="row-item">
+                        <p className="row-title">{item.title}</p>
+                        <p className="row-meta" title={item.since ? when(item.since) : undefined}>
+                          {waited(item.since)}
+                          {item.done_by_name && ` · ${item.done_by_name}`}
+                        </p>
+                        <div className="row-tags">
+                          <Link className="btn btn-sm" to={href(item)} aria-label={`${action}: ${item.title}`}>
+                            {action}
+                          </Link>
+                        </div>
+                      </li>
                     ))}
-                  </tbody>
-                </table>
-              </div>
+                  </ul>
+                </div>
+              ))
             )}
           </section>
           <section aria-labelledby="queue-protected">
@@ -132,9 +163,8 @@ export function ComplianceQueue() {
                   <thead>
                     <tr>
                       <th scope="col">Requirement</th>
-                      <th scope="col">State</th>
+                      <th scope="col">Why it is protected</th>
                       <th scope="col">Sign-off</th>
-                      <th scope="col">Protected</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -145,25 +175,31 @@ export function ComplianceQueue() {
                           <td>
                             <Link to={`${base}/map?focus=${row.requirement_id}`}>
                               {row.label}
-                            </Link>{" "}
-                            <ProtectedBadge reason={row.protection_reason} compact />
+                            </Link>
+                            <div className="muted small">
+                              {row.state.replace("_", " ")} · v{row.current_version}
+                            </div>
                           </td>
                           <td>
-                            {row.state.replace("_", " ")} · v{row.current_version}
+                            {row.protection_reason ?? <span className="muted">No reason given</span>}
+                            {row.protected_at && (
+                              <div className="muted small">
+                                {row.protected_by_name && `${row.protected_by_name} · `}
+                                {when(row.protected_at)}
+                              </div>
+                            )}
                           </td>
                           <td>
-                            <Mark state={current ? "ok" : "no"} words="" />{" "}
-                            {row.signed_off_version === null
-                              ? "Not signed off"
-                              : current
-                                ? `Signed off v${row.signed_off_version}`
-                                : `Signed off v${row.signed_off_version} — v${row.current_version} needs sign-off`}
-                            {row.signed_off_by_name && <span className="muted small"> · {row.signed_off_by_name}</span>}
-                          </td>
-                          <td>
-                            {when(row.protected_at)}
-                            {row.protected_by_name && <span className="muted small"> · {row.protected_by_name}</span>}
-                            {row.protection_reason && <div className="muted small">{row.protection_reason}</div>}
+                            {current ? (
+                              <Badge tone="approved">Signed off v{row.signed_off_version}</Badge>
+                            ) : (
+                              <Badge tone="proposed">
+                                {row.signed_off_version === null
+                                  ? "Not signed off"
+                                  : `Signed off v${row.signed_off_version} — v${row.current_version} needs sign-off`}
+                              </Badge>
+                            )}
+                            {row.signed_off_by_name && <div className="muted small">{row.signed_off_by_name}</div>}
                           </td>
                         </tr>
                       );

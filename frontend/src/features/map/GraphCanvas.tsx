@@ -484,7 +484,8 @@ export function GraphCanvas({ nodes, edges, pulsing, focusId, focusDepth, onSele
         })
         .run();
     }
-    if (fresh) openReadable(instance);
+    // Also when a requirement arrived since the last visit: the map still opens on all of it.
+    if (fresh || firstPaint) openReadable(instance);
     callbacks.current.onMoved?.(
       targets.nodes().map((node) => ({ requirement_id: node.id(), ...node.position() })),
     );

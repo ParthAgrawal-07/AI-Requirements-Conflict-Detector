@@ -73,9 +73,9 @@ describe("SuggestionPanel (US-45)", () => {
     expect(within(panel).getAllByRole("radio")).toHaveLength(3);
     expect(within(panel).getByText("Preferred by Riya, Arjun")).toBeInTheDocument();
     expect(within(panel).getByText("[TBD — confirm]").tagName).toBe("MARK");
-    const diff = await screen.findByLabelText("Diff for option A");
+    const diff = await screen.findByLabelText("What option A changes");
     expect(diff.querySelector("del")).toHaveTextContent("30");
-    expect(within(panel).getByText(/Accepting one does not mean it is correct/)).toBeInTheDocument();
+    expect(within(panel).getByText(/Suggestions can be wrong/)).toBeInTheDocument();
   });
 
   it("accepting opens the change editor pre-filled, linked to the issue", async () => {
@@ -96,11 +96,26 @@ describe("SuggestionPanel (US-45)", () => {
     );
     const panel = await screen.findByRole("region", { name: "Suggested solutions" });
     await user.click(within(panel).getAllByRole("radio")[1]);
-    await user.click(within(panel).getByRole("button", { name: /Accept B/ }));
+    await user.click(within(panel).getByRole("button", { name: "Use option B" }));
     expect(await screen.findByTestId("where")).toHaveTextContent("/w/w1/p/p1/changes/new?requirement=r12&resolves=4");
     expect(screen.getByTestId("where")).toHaveTextContent('"source_suggestion_id":"s1"');
     expect(JSON.parse(String(calls.find((c) => c.method === "POST")?.body))).toEqual({
       action: "accepted", option_index: 1, final_text: null, reason: null,
+    });
+  });
+
+  it("fills in the value the AI left open, and sends the finished wording", async () => {
+    const { calls } = api({
+      "POST /api/v1/suggestions/s1/feedback": [201, { feedback: { id: "fb", action: "accepted_edited", option_index: 2 }, prefill: null, suggestion: null }],
+    });
+    const { user } = renderWithProviders(<SuggestionPanel findingId="f1" />, panelRoute);
+    const panel = await screen.findByRole("region", { name: "Suggested solutions" });
+    await user.click(within(panel).getAllByRole("radio")[2]);
+    await user.type(await within(panel).findByLabelText("Payment timeout"), "5 minutes");
+    await user.click(within(panel).getByRole("button", { name: "Use option C" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    expect(JSON.parse(String(calls.find((c) => c.method === "POST")?.body))).toMatchObject({
+      action: "accepted_edited", option_index: 2, final_text: "Payment screens shall time out after 5 minutes.",
     });
   });
 
@@ -110,9 +125,9 @@ describe("SuggestionPanel (US-45)", () => {
     });
     const { user } = renderWithProviders(<SuggestionPanel findingId="f1" />, panelRoute);
     const panel = await screen.findByRole("region", { name: "Suggested solutions" });
-    await user.click(within(panel).getByRole("button", { name: "changes the intended meaning" }));
-    await user.click(within(panel).getByRole("button", { name: /Defer/ }));
-    await user.click(within(panel).getByRole("button", { name: /Mark A as my preference/ }));
+    await user.click(within(panel).getByRole("button", { name: "It changes the meaning" }));
+    await user.click(within(panel).getByRole("button", { name: "Decide later" }));
+    await user.click(within(panel).getByRole("button", { name: "I prefer A" }));
     await waitFor(() => expect(calls.filter((c) => c.method === "POST")).toHaveLength(3));
     const actions = calls.filter((c) => c.method === "POST").map((c) => JSON.parse(String(c.body)));
     expect(actions.map((a) => [a.action, a.option_index])).toEqual([
@@ -134,8 +149,8 @@ describe("SuggestionPanel (US-45)", () => {
       "POST /api/v1/findings/f1/suggestions/regenerate": [202, { ...READY, id: "s2", status: "pending", options: [], instruction: "keep 30 minutes" }],
     });
     const { user } = renderWithProviders(<SuggestionPanel findingId="f1" />, panelRoute);
-    await user.type(await screen.findByLabelText(/Regenerate with instruction/), "keep 30 minutes");
-    await user.click(screen.getByRole("button", { name: "Regenerate" }));
+    await user.type(await screen.findByLabelText("Tell the AI what to keep in mind"), "keep 30 minutes");
+    await user.click(screen.getByRole("button", { name: "Suggest again" }));
     expect(await screen.findByText("Generating suggestions…")).toBeInTheDocument();
     const post = calls.find((c) => c.path.endsWith("/regenerate"));
     expect(JSON.parse(String(post?.body))).toEqual({ instruction: "keep 30 minutes" });
