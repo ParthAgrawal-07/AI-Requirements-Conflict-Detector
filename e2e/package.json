@@ -1,6 +1,7 @@
 {
   "name": "rcd-e2e",
   "private": true,
+  "license": "UNLICENSED",
   "description": "End-to-end tests (Affan). Runs against a running stack: docker compose up + seed-demo.",
   "scripts": {
     "test": "playwright test",

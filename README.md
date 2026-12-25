@@ -18,7 +18,7 @@ leaves every decision to a person.
 [![Backend CI](https://github.com/ParthAgrawal-07/AI-Requirements-Conflict-Detector/actions/workflows/backend-ci.yml/badge.svg)](https://github.com/ParthAgrawal-07/AI-Requirements-Conflict-Detector/actions/workflows/backend-ci.yml)
 [![Frontend CI](https://github.com/ParthAgrawal-07/AI-Requirements-Conflict-Detector/actions/workflows/frontend-ci.yml/badge.svg)](https://github.com/ParthAgrawal-07/AI-Requirements-Conflict-Detector/actions/workflows/frontend-ci.yml)
 [![E2E](https://github.com/ParthAgrawal-07/AI-Requirements-Conflict-Detector/actions/workflows/e2e.yml/badge.svg)](https://github.com/ParthAgrawal-07/AI-Requirements-Conflict-Detector/actions/workflows/e2e.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-6B0AFF.svg)](LICENSE)
+[![License: all rights reserved](https://img.shields.io/badge/license-all_rights_reserved-6B0AFF.svg)](LICENSE)
  
 </div>
  
@@ -175,6 +175,8 @@ planted on purpose.
  
 ## Run it locally
  
+For the team and people with its written permission (see [License](#license)).
+
 You need **Docker** with Compose v2. A Groq API key is optional: add it on your account page once you are signed in.
  
 ```bash
@@ -308,5 +310,11 @@ and [CODEOWNERS](.github/CODEOWNERS). The project's history, sprint by sprint, i
  
 ## License
  
-Released under the [MIT License](LICENSE).
+Copyright © 2026 CohereSpace Team. **All rights reserved.** The code is public to read, but it is not open
+source: nobody may use, copy, change, share or sell it, for any purpose, without the team's written
+permission. The full terms are in [LICENSE](LICENSE).
+
+Copies of versions released under the MIT License (3 December 2026 until this notice) keep
+[that license](LICENSES/MIT-earlier-versions.txt). Libraries, fonts and models keep their own; see
+[third-party notices](THIRD_PARTY_NOTICES.md).
  

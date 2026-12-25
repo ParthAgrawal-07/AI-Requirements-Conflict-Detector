@@ -1,0 +1,38 @@
+# Third-party notices
+
+CohereSpace is [all rights reserved](LICENSE), but it uses other people's work. Each item below belongs
+to its authors and stays under its own license. The lists cover what CohereSpace uses directly at run time.
+The full set, with exact versions, is in [`backend/requirements.lock`](backend/requirements.lock) and
+[`frontend/package-lock.json`](frontend/package-lock.json).
+
+## Shipped in this repository
+
+| Item | License |
+|---|---|
+| Instrument Sans font | SIL Open Font License 1.1, [text](frontend/public/brand/fonts/instrument-sans-LICENSE.txt) |
+| Newsreader font | SIL Open Font License 1.1, [text](frontend/public/brand/fonts/newsreader-LICENSE.txt) |
+
+## Web app
+
+| License | Packages |
+|---|---|
+| MIT | React, React DOM, React Router, React Flow, TanStack Query, TanStack Virtual, Cytoscape.js |
+| ISC | qrcode.react |
+
+## Server
+
+| License | Packages |
+|---|---|
+| GNU AGPL 3.0, or a commercial license from Artifex | PyMuPDF (reads uploaded PDFs, writes PDF exports) |
+| LGPL with exceptions | psycopg2-binary |
+| MIT | FastAPI, Pydantic, pydantic-settings, PyJWT, argon2-cffi, SQLAlchemy, Alembic, pgvector, redis-py, sentry-sdk, azure-storage-blob, python-docx, spaCy |
+| BSD-3-Clause | Uvicorn, Celery |
+| Apache-2.0 | python-multipart, google-genai, groq, sentence-transformers |
+| Several permissive licenses | PyTorch (Apache-2.0, BSD, MIT and others), cryptography (Apache-2.0 or BSD-3-Clause), prometheus-client (Apache-2.0 and BSD-2-Clause) |
+| Unlicense | email-validator |
+
+## AI models
+
+| Item | License |
+|---|---|
+| `sentence-transformers/all-MiniLM-L6-v2` | Apache-2.0 |
