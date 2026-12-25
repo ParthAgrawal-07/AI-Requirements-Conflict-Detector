@@ -1,4 +1,5 @@
 import { Link, Outlet, useParams } from "react-router-dom";
+import { Icon } from "../../components/Icon";
 import { useProject } from "../projects/api";
 import { useProjectContext } from "./api";
 
@@ -13,6 +14,7 @@ export function SetupBanner({ workspaceId, projectId }: { workspaceId: string; p
   const missing = context.data?.missing_fields ?? [];
   return (
     <div role="status" className="setup-banner">
+      <Icon name="info" />
       <span>
         <strong>Setup:</strong> analysis, the composer and change requests start once the project
         context is confirmed.

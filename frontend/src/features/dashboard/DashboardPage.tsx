@@ -4,7 +4,7 @@ import { useAuth } from "../../app/auth";
 import { useProjectRealtime } from "../../app/socket";
 import { Icon } from "../../components/Icon";
 import { Button } from "../../components/Button";
-import { BarChart, Donut, type Datum } from "../../components/Charts";
+import { BarChart, ShareBar, type Datum } from "../../components/Charts";
 import { useProjectDashboard, type Counts, type DashboardFilters } from "./api";
 import { drillLink, scopeOf } from "./drilldown";
 
@@ -17,6 +17,25 @@ const STATUS_LABEL: Record<string, string> = {
   reclassified: "Reclassified",
 };
 
+/** The parts of a whole keep the colours they have on every other screen. */
+const PART_TONE: Record<string, string> = {
+  flagged: "var(--mark-conflict)",
+  confirmed: "var(--mark-accent)",
+  dismissed: "var(--mark-quiet)",
+  merged: "var(--mark-duplicate)",
+  reclassified: "var(--mark-proposed)",
+  Approved: "var(--mark-approved)",
+  Implemented: "var(--mark-implemented)",
+  Under_Review: "var(--mark-accent)",
+  Proposed: "var(--mark-proposed)",
+  Rejected: "var(--mark-conflict)",
+  Deprecated: "var(--mark-quiet)",
+};
+
+/** The server sorts the levels by name; people read them from worst to least. */
+const worstFirst = (counts: Counts): Counts =>
+  Object.fromEntries(["high", "medium", "low", "unset"].flatMap((key) => (key in counts ? [[key, counts[key]]] : [])));
+
 interface TileProps {
   title: string;
   counts: Counts;
@@ -25,10 +44,10 @@ interface TileProps {
   href?: (key: string) => string | null;
 }
 
-/** One card of numbers drawn as bars. Each number is a link to the filtered list it counts. */
-function Tile({ title, counts, label = (key) => key, href, donut = false }: TileProps & { donut?: boolean }) {
+/** One group of numbers drawn as bars, or as the parts of one bar. Each number is a link to the filtered list it counts. */
+function Tile({ title, counts, label = (key) => key, href, share = false }: TileProps & { share?: boolean }) {
   const entries = Object.entries(counts);
-  const data = entries.map(([key, value]) => ({ key, label: label(key), value }));
+  const data = entries.map(([key, value]) => ({ key, label: label(key), value, tone: PART_TONE[key] ?? "var(--mark-quiet)" }));
   const renderCount = ({ key, value }: Datum) => {
     const to = href?.(key);
     return to && value > 0 ? <Link to={to}>{value}</Link> : value;
@@ -38,8 +57,8 @@ function Tile({ title, counts, label = (key) => key, href, donut = false }: Tile
       <h2 className="tile-title">{title}</h2>
       {entries.length === 0 ? (
         <p className="muted small">None</p>
-      ) : donut ? (
-        <Donut data={data} title={title} render={renderCount} />
+      ) : share ? (
+        <ShareBar data={data} title={title} render={renderCount} />
       ) : (
         <BarChart data={data} render={renderCount} />
       )}
@@ -52,7 +71,6 @@ function Kpi({ value, label, to, tone = "" }: { value: number; label: string; to
     <Link to={to} className={`kpi ${value > 0 ? tone : ""}`}>
       <span className="kpi-value">{value}</span>
       <span className="kpi-label">{label}</span>
-      <Icon name="next" />
     </Link>
   );
 }
@@ -93,7 +111,7 @@ export function DashboardPage() {
       <header className="page-header">
         <div>
           <h1>Insights</h1>
-          <p className="muted" style={{ margin: 0 }}>
+          <p className="page-sub">
             Explore requirements, findings and decisions. Select a count to see the records behind it.
           </p>
         </div>
@@ -101,7 +119,7 @@ export function DashboardPage() {
       </header>
 
       <div className="filters" role="group" aria-label="Filter the dashboard">
-        <label>
+        <label className="checkbox">
           <input
             type="checkbox"
             checked={filters.owner === user?.id}
@@ -167,7 +185,7 @@ export function DashboardPage() {
           />
           <Tile
             title="Findings by severity"
-            counts={data.findings.by_severity}
+            counts={worstFirst(data.findings.by_severity)}
             label={(key) => (key === "unset" ? "Not assessed" : key[0].toUpperCase() + key.slice(1))}
             href={(key) =>
               key === "unset" ? null : drillLink(`${base}/findings`, scope, { severity: key, include_dismissed: "true" })
@@ -175,7 +193,7 @@ export function DashboardPage() {
           />
           <Tile
             title="Findings by review"
-            donut
+            share
             counts={data.findings.by_status}
             label={(key) => STATUS_LABEL[key] ?? key}
             href={(key) => drillLink(`${base}/findings`, scope, { status: key })}
@@ -188,7 +206,7 @@ export function DashboardPage() {
           />
           <Tile
             title={`Requirements (${data.requirements.total})`}
-            donut
+            share
             counts={data.requirements.by_state}
             label={(key) => key.replace("_", " ")}
             href={(key) => drillLink(`${base}/requirements`, scope, { state: key })}

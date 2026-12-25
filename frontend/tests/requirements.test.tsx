@@ -42,7 +42,8 @@ describe("RequirementsTable", () => {
 
     const row = (await screen.findByText("REQ-014", { exact: false })).closest("tr")!;
     expect(within(row).getByText(/inactive for 30 minutes/)).toBeInTheDocument();
-    expect(within(row).getByText("Approved v2")).toBeInTheDocument();
+    expect(within(row).getByText("Approved")).toBeInTheDocument();
+    expect(within(row).getByRole("button", { name: "History of REQ-014" })).toHaveTextContent("v2");
     expect(within(row).getByText("Riya")).toBeInTheDocument();
     expect(within(row).getByText("Document")).toBeInTheDocument();
     expect(within(row).getByLabelText("Protected")).toBeInTheDocument();
@@ -51,7 +52,7 @@ describe("RequirementsTable", () => {
   it("filters by state on the server", async () => {
     const { calls } = mockApi({ "GET /api/v1/projects/p1/requirements": page([REQ]) });
     const { user } = renderWithProviders(<RequirementsTable projectId="p1" />);
-    await screen.findByText("Approved v2");
+    await screen.findByText("v2");
 
     await user.click(screen.getByRole("button", { name: "Proposed" }));
 

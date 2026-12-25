@@ -6,6 +6,8 @@ import { useChannelRealtime } from "../../app/socket";
 import { usePermissions } from "../../app/usePermissions";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
+import { Icon } from "../../components/Icon";
+import { Loading } from "../../components/Loading";
 import { useToast } from "../../components/Toast";
 import {
   useArchiveChannel,
@@ -63,7 +65,7 @@ export function ChannelView() {
       </div>
     );
   }
-  if (!channel.data) return <p className="page muted">Loading…</p>;
+  if (!channel.data) return <div className="page"><Loading /></div>;
 
   const current = channel.data;
   const archived = current.archived_at !== null;
@@ -80,12 +82,12 @@ export function ChannelView() {
     <div className="channel-view">
       <header className="channel-header">
         <h1>
-          <span aria-hidden="true">{current.is_private ? "🔒" : "#"}</span> {current.name}
+          <Icon name={current.is_private ? "lock" : "hash"} size={20} />
+          {current.name}
           <span className="sr-only">{current.is_private ? " (private channel)" : " channel"}</span>
         </h1>
-        {current.is_private && <Badge tone="neutral" icon="🔒">Private</Badge>}
+        {current.is_private && <Badge tone="neutral" icon="lock">Private</Badge>}
         {current.topic && <p className="muted channel-topic">{current.topic}</p>}
-        <div className="topbar-spacer" />
         {can("channel.manage") && !archived && !current.is_default && (
           <Button
             variant="ghost"

@@ -111,7 +111,7 @@ describe("RolesTab", () => {
     });
     const { user } = renderWithProviders(<RolesTab workspaceId="w1" />);
 
-    await user.click(await screen.findByRole("button", { name: "+ Custom role" }));
+    await user.click(await screen.findByRole("button", { name: "Custom role" }));
     const editor = await screen.findByRole("dialog", { name: "New custom role" });
     await user.type(within(editor).getByLabelText("Name"), "Client reviewer");
     await user.click(await within(editor).findByLabelText(/Review change requests/));

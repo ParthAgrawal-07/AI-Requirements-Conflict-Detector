@@ -9,7 +9,8 @@ export interface OwnerChipProps {
 export function OwnerChip({ ownerName, group }: OwnerChipProps) {
   return (
     <span className="owner-chip" title="Owner · stakeholder group">
-      <Icon name="user" /> {ownerName ?? "Unassigned"}
+      <Icon name="user" size={14} />
+      {ownerName ?? <span className="muted">Unassigned</span>}
       {group && <span className="muted"> · {group}</span>}
     </span>
   );

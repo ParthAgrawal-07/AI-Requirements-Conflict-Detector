@@ -1,3 +1,4 @@
+import { ProtectedBadge } from "../compliance/ProtectedBadge";
 import type { EdgeKind, GraphEdge, GraphNode } from "./api";
 
 export interface TableViewProps {
@@ -44,10 +45,10 @@ export function TableView({ nodes, edges, names, onSelect }: TableViewProps) {
             {nodes.map((node) => (
               <tr key={node.id}>
                 <td>
-                  <button type="button" className="link-button mono" onClick={() => onSelect(node.id)}>
+                  <button type="button" className="link-button" onClick={() => onSelect(node.id)}>
                     {labels.get(node.id)}
                   </button>
-                  {node.is_protected && <span aria-label="Protected"> ⚑</span>}
+                  {node.is_protected && <ProtectedBadge compact />}
                 </td>
                 <td>{node.state.replace("_", " ")}</td>
                 <td>{node.req_type?.replace("_", "-") ?? "—"}</td>

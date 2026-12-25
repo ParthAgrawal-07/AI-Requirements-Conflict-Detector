@@ -22,7 +22,7 @@ export function AccountPage() {
       <header className="page-header">
         <div>
           <h1>{user?.full_name}</h1>
-          <p className="muted" style={{ margin: 0 }}>
+          <p className="page-sub">
             {user?.email}
             {user?.platform_role === "platform_admin" && " · Platform administrator"}
           </p>
@@ -47,7 +47,7 @@ export function AccountPage() {
         </p>
         {last?.projectId && (
           <p>
-            <Link to={`/w/${last.workspaceId}/p/${last.projectId}`}>Back to the project you were in →</Link>
+            <Link to={`/w/${last.workspaceId}/p/${last.projectId}`}>Back to the project you were in</Link>
           </p>
         )}
       </section>
@@ -75,7 +75,7 @@ export function AccountPage() {
                       <Link to={`/w/${membership.workspace_id}`}>{membership.workspace_name}</Link>
                     </td>
                     <td>{membership.role.name}</td>
-                    <td>{new Date(membership.joined_at).toLocaleDateString()}</td>
+                    <td>{new Date(membership.joined_at).toLocaleDateString([], { dateStyle: "medium" })}</td>
                   </tr>
                 ))}
               </tbody>

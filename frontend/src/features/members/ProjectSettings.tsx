@@ -50,14 +50,14 @@ function usePreview(projectId: string, similarity: number, confidence: number) {
 function Examples({ title, rows }: { title: string; rows: PairExample[] }) {
   return (
     <div>
-      <h2 className="eyebrow">{title}</h2>
+      <h2 className="mini-title">{title}</h2>
       {rows.length === 0 ? (
         <p className="muted small">None</p>
       ) : (
         <ul className="compare-list small">
           {rows.map((row, index) => (
             <li key={index}>
-              <span className="mono">
+              <span className="row-key">
                 {row.a_label ?? "?"} · {row.b_label ?? "?"}
               </span>{" "}
               {Math.round(row.similarity * 100)}% alike

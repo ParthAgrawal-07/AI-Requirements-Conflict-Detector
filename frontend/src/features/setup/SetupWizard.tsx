@@ -5,6 +5,8 @@ import { ApiError } from "../../api/client";
 import { usePermissions } from "../../app/usePermissions";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
+import { Icon } from "../../components/Icon";
+import { Loading } from "../../components/Loading";
 import { useToast } from "../../components/Toast";
 import { useDocuments } from "../projects/api";
 import { DocumentProgressList, UploadDialog } from "../projects/UploadDialog";
@@ -125,7 +127,7 @@ export function SetupWizard() {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => setForm(saved), [saved]); // a fresh AI draft or a save refills the form
 
-  if (context.isLoading) return <p className="page">Loading the project context…</p>;
+  if (context.isLoading) return <div className="page"><Loading label="Loading the project context…" lines={6} /></div>;
   const data = context.data;
   const editable = can("project.context");
 
@@ -170,7 +172,7 @@ export function SetupWizard() {
             onChange={(event) => setForm({ ...form, [key]: event.target.value })}
           />
         {status === "ai_drafted" && editable && form[key] === saved[key] && (
-          <label className="field-hint">
+          <label className="checkbox field-hint">
             <input
               type="checkbox"
               checked={confirm.has(field)}
@@ -189,16 +191,16 @@ export function SetupWizard() {
   };
 
   return (
-    <div className="page" style={{ maxWidth: 820 }}>
-      <div className="eyebrow">Project setup · step 2 of 2 · context</div>
-      <h1 style={{ margin: "4px 0 8px" }}>Give the project its context</h1>
-      <p className="muted">
+    <div className="page page-narrow">
+      <h1>Give the project its context</h1>
+      <p className="page-sub">
         The AI reads this with every requirement, so it knows what the product is, who uses it and
         what your terms mean. Upload the initial SRS to have the brief drafted for you, write it
         yourself, or both.
       </p>
       {data && (
-        <p role="status">
+        <p role="status" className="muted">
+          Step 2 of 2.{" "}
           <strong>
             {data.required_confirmed} of {data.required_total}
           </strong>{" "}
@@ -207,21 +209,22 @@ export function SetupWizard() {
         </p>
       )}
 
-      <section className="card" style={{ padding: 20, marginBottom: 24 }}>
-        <h2 style={{ marginTop: 0, fontSize: 18 }}>Initial SRS</h2>
+      <section className="sheet setup-sheet">
+        <h2 className="sheet-title">Initial SRS</h2>
         <DocumentProgressList documents={documents.data?.items ?? []} />
         {processing && (
           <p className="muted">Extracting… drafted fields appear below when it finishes.</p>
         )}
         {(can("doc.upload") || can("baseline.manage")) && (
-          <Button onClick={() => setUploading(true)} style={{ marginTop: 12 }}>
+          <Button onClick={() => setUploading(true)}>
+            <Icon name="upload" />
             Upload initial SRS
           </Button>
         )}
       </section>
 
-      <form onSubmit={submit} className="card" style={{ padding: 20 }}>
-        <h2 style={{ marginTop: 0, fontSize: 18 }}>Project brief</h2>
+      <form onSubmit={submit} className="sheet setup-sheet">
+        <h2 className="sheet-title">Project brief</h2>
         {!editable && (
           <p className="muted">Only members who can edit the project context can change this.</p>
         )}
@@ -236,7 +239,7 @@ export function SetupWizard() {
           {OPTIONAL.map(fieldRow)}
         </details>
         {editable && (
-          <div style={{ marginTop: 16 }}>
+          <div className="form-end">
             <Button type="submit" variant="primary" loading={save.isPending}>
               Save and confirm
             </Button>

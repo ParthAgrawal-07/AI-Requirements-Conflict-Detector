@@ -76,7 +76,7 @@ describe("DiscussionPanel", () => {
     api(["view"]);
     const { user } = renderWithProviders(<DiscussionPanel projectId="p1" requirementId="r31" label="REQ-031" />);
 
-    expect(await screen.findByText(/1 support · ▼ 1 oppose/)).toBeInTheDocument();
+    expect(await screen.findByText(/1 support, 1 oppose/)).toBeInTheDocument();
     expect(screen.getByText(/votes never change a state/)).toBeInTheDocument();
     expect(within(screen.getByRole("list", { name: "Reasons" })).getByText(/Too short for night shifts/)).toBeInTheDocument();
     const links = screen.getByRole("list", { name: "Links" });
@@ -100,7 +100,7 @@ describe("DiscussionPanel", () => {
     const { user } = renderWithProviders(<DiscussionPanel projectId="p1" requirementId="r31" label="REQ-031" />);
 
     await user.type(await screen.findByLabelText("Reason for your vote (optional)"), "Matches the audit");
-    await user.click(screen.getByRole("button", { name: "▲ Support" }));
+    await user.click(screen.getByRole("button", { name: "Support" }));
     const put = calls.find((c) => c.method === "PUT");
     expect(JSON.parse(String(put?.body))).toEqual({ stance: "support", reason: "Matches the audit" });
 

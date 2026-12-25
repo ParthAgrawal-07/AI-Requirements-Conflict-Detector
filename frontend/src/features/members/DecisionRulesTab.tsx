@@ -3,6 +3,7 @@ import { ApiError } from "../../api/client";
 import { usePermissions } from "../../app/usePermissions";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
+import { Loading } from "../../components/Loading";
 import { useToast } from "../../components/Toast";
 import { useMembers } from "../channels/api";
 import { useRoles } from "./api";
@@ -41,7 +42,7 @@ export function DecisionRulesTab({ workspaceId, projectId }: { workspaceId: stri
         Who decides which kind of question. Approval counts and votes never replace the decision
         owner.
       </p>
-      {rules.isLoading && <p className="muted">Loading…</p>}
+      {rules.isLoading && <Loading />}
       {rules.data && (
         <div className="table-wrap">
           <table className="table">
@@ -128,12 +129,13 @@ function AddRule({ workspaceId, projectId }: { workspaceId: string; projectId: s
       : (members.data ?? []).map((member) => ({ id: member.user.id, name: member.user.full_name }));
 
   return (
-    <form className="inline-form" onSubmit={submit} aria-label="Add a decision rule">
+    <form className="inline-form rule-form" onSubmit={submit} aria-label="Add a decision rule">
       <label>
-        Name <input value={name} onChange={(event) => setName(event.target.value)} required maxLength={120} />
+        Name
+        <input value={name} onChange={(event) => setName(event.target.value)} required maxLength={120} />
       </label>
       <label>
-        When{" "}
+        When
         <select value={field} onChange={(event) => setField(event.target.value as MatchField)}>
           {MATCH_FIELDS.map((item) => (
             <option key={item.value} value={item.value}>
@@ -144,7 +146,7 @@ function AddRule({ workspaceId, projectId }: { workspaceId: string; projectId: s
       </label>
       {field === "match_protected" ? (
         <label>
-          is{" "}
+          is
           <select value={value || "true"} onChange={(event) => setValue(event.target.value)}>
             <option value="true">yes</option>
             <option value="false">no</option>
@@ -152,11 +154,12 @@ function AddRule({ workspaceId, projectId }: { workspaceId: string; projectId: s
         </label>
       ) : (
         <label>
-          is <input value={value} onChange={(event) => setValue(event.target.value)} required />
+          is
+          <input value={value} onChange={(event) => setValue(event.target.value)} required />
         </label>
       )}
       <label>
-        Decides{" "}
+        Decides
         <select value={ownerKind} onChange={(event) => setOwnerKind(event.target.value as OwnerKind)}>
           <option value="role">a role</option>
           <option value="user">a person</option>
@@ -165,7 +168,7 @@ function AddRule({ workspaceId, projectId }: { workspaceId: string; projectId: s
       </label>
       {ownerKind !== "requirement_owner" && (
         <label>
-          Who{" "}
+          Who
           <select value={ownerId} onChange={(event) => setOwnerId(event.target.value)} required>
             <option value="">Choose…</option>
             {owners.map((owner) => (

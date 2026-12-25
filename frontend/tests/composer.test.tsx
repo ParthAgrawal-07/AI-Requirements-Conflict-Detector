@@ -204,7 +204,7 @@ describe("ComposerPage", () => {
     await act(async () => {
       vi.advanceTimersByTime(AUTOSAVE_MS);
     });
-    await waitFor(() => expect(screen.getByText("Draft saved ✓")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Draft saved")).toBeInTheDocument());
     fireEvent.change(trigger, {
       target: { value: "the user is inactive for 5 minutes" },
     });
@@ -273,7 +273,7 @@ describe("ComposerPage", () => {
     });
     await fillEvent(user);
 
-    await user.click(screen.getByRole("button", { name: "+ Criterion" }));
+    await user.click(screen.getByRole("button", { name: "Add a criterion" }));
     await user.type(
       within(screen.getByRole("group", { name: "Criterion 1" })).getByLabelText("Given"),
       "a session",
@@ -309,7 +309,7 @@ describe("ComposerPage", () => {
       vi.advanceTimersByTime(AUTOSAVE_MS * 2);
     });
 
-    await waitFor(() => expect(screen.getByText("Draft saved ✓")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Draft saved")).toBeInTheDocument());
     expect(attempts).toBe(2);
   });
 

@@ -53,7 +53,7 @@ function AnalysisDemo() {
     <div className="pair-demo" aria-hidden="true">
       <article className="pair-card pair-a">
         <header>
-          <span className="mono">REQ-014</span>
+          <span className="row-key">REQ-014</span>
           <Badge tone="approved">Approved v2</Badge>
         </header>
         <p>
@@ -63,12 +63,12 @@ function AnalysisDemo() {
       <div className="pair-link">
         <span className="pair-verdict">
           <Badge tone="conflict">Conflicting</Badge>
-          <Badge tone="ai">AI analysis</Badge>
+          <span className="pair-by">Found by AI analysis</span>
         </span>
       </div>
       <article className="pair-card pair-b">
         <header>
-          <span className="mono">REQ-031</span>
+          <span className="row-key">REQ-031</span>
           <Badge tone="proposed">Proposed</Badge>
         </header>
         <p>

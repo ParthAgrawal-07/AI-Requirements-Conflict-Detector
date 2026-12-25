@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { usePermissions } from "../../app/usePermissions";
+import { BackLink } from "../../components/BackLink";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
+import { Loading } from "../../components/Loading";
 import { useToast } from "../../components/Toast";
 import { acceptanceRate, OUTCOME_TEXT, useAiFeedback, useSetFeedbackThreshold, type FeedbackPattern } from "./api";
 
@@ -23,32 +25,30 @@ export function AiFeedbackPage() {
   const base = `/w/${workspaceId}/p/${projectId}`;
   return (
     <div className="page ai-feedback">
-      <p>
-        <Link to={`${base}/insights`}>← Insights</Link>
-      </p>
+      <BackLink to={`${base}/insights`}>Insights</BackLink>
       <header className="page-header">
         <div>
           <h1>AI feedback</h1>
-          <p className="muted small">
+          <p className="page-sub">
             What reviewers told the tool it got wrong. This is for people tuning prompts and rules — the tool does
             not learn from it by itself.
           </p>
         </div>
       </header>
-      {report.isLoading && <p className="muted">Loading…</p>}
+      {report.isLoading && <Loading />}
       {report.isError && <p role="alert">The feedback report could not be loaded.</p>}
       {data && (
         <>
           <Threshold projectId={projectId} threshold={data.threshold} />
           <section aria-labelledby="fb-surfaced">
-            <h2 id="fb-surfaced">Patterns to look at ({data.surfaced.length})</h2>
+            <h2 id="fb-surfaced" className="section-title">Patterns to look at ({data.surfaced.length})</h2>
             {data.surfaced.length === 0 ? (
               <p className="muted">No pattern has been dismissed {data.threshold} times or more.</p>
             ) : (
               <ul className="surfaced-list">
                 {data.surfaced.map(({ category, pattern }) => (
                   <li key={`${category}-${pattern.pattern}`}>
-                    <strong>{category}</strong> · <span className="mono">{pattern.pattern}</span> — dismissed{" "}
+                    <strong>{category}</strong> · <strong>{pattern.pattern}</strong> — dismissed{" "}
                     {pattern.dismissed} times ({rate(pattern)} of decided)
                     {pattern.reasons[0] && <span className="muted"> · most often: “{pattern.reasons[0].reason}”</span>}
                   </li>
@@ -57,7 +57,7 @@ export function AiFeedbackPage() {
             )}
           </section>
           <section aria-labelledby="fb-categories">
-            <h2 id="fb-categories">Dismissed findings by category</h2>
+            <h2 id="fb-categories" className="section-title">Dismissed findings by category</h2>
             {data.categories.length === 0 && <p className="muted">No finding has been reviewed yet.</p>}
             {data.categories.map((category) => (
               <details key={category.category} className="feedback-category" open={category.dismissed > 0}>
@@ -84,8 +84,8 @@ export function AiFeedbackPage() {
                         {category.patterns.map((pattern) => (
                           <tr key={pattern.pattern}>
                             <td>
-                              {pattern.source === "ai" ? <Badge tone="ai">AI</Badge> : <span className="mono">{pattern.pattern}</span>}
-                              {pattern.surfaced && <span className="small"> ⚠ look at this</span>}
+                              {pattern.source === "ai" ? <Badge tone="ai">AI</Badge> : <strong>{pattern.pattern}</strong>}
+                              {pattern.surfaced && <Badge tone="proposed" icon="flag">Look at this</Badge>}
                             </td>
                             <td>{pattern.confirmed}</td>
                             <td>{pattern.dismissed}</td>
@@ -113,7 +113,7 @@ export function AiFeedbackPage() {
             ))}
           </section>
           <section aria-labelledby="fb-suggestions">
-            <h2 id="fb-suggestions">AI suggestions</h2>
+            <h2 id="fb-suggestions" className="section-title">AI suggestions</h2>
             <p className="small">
               Acceptance rate:{" "}
               <strong>{accepted === null ? "—" : `${accepted}%`}</strong>{" "}
@@ -180,7 +180,7 @@ function Threshold({ projectId, threshold }: { projectId: string; threshold: num
   };
   return (
     <form className="inline-form" onSubmit={submit} aria-label="Dismissal threshold">
-      <label>
+      <label className="label-beside">
         List a pattern after{" "}
         <input className="input" type="number" min={1} max={100} value={value} onChange={(e) => setValue(e.target.value)} />{" "}
         dismissals

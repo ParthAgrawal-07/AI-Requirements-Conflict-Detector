@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ApiError } from "../../api/client";
 import { Button } from "../../components/Button";
+import { Mark } from "../../components/Mark";
 import { useToast } from "../../components/Toast";
 import {
   ACTIVE,
@@ -30,7 +31,7 @@ const CONDITIONS: { code: string; text: string; applies?: (change: ChangeRequest
   { code: "high_finding_open", text: "No High-severity finding open", applies: (c) => c.kind === "modify" },
 ];
 
-/** Merge (US-35, FR-98): every condition with ✓ or ✗ and the server's own words, merge disabled
+/** Merge (US-35, FR-98): every condition marked met or not met in the server's own words, merge disabled
  *  until all pass — an open High finding can be accepted as a risk with a reason. A refused merge
  *  (409 ``merge_blocked``) lists the conditions the server found unmet. Members without the merge
  *  permission see the box greyed out with why (interface design §1, principle 8). */
@@ -68,7 +69,7 @@ export function MergeBox({ change, canMerge, isProposer }: MergeBoxProps) {
 
   return (
     <section aria-label="Merge" className="merge-box">
-      <h2 className="eyebrow">Merge into the baseline</h2>
+      <h2 className="mini-title">Merge into the baseline</h2>
       {agreement.isLoading ? (
         <p className="muted small">Checking the agreement rules…</p>
       ) : agreement.isError && !agreement.data ? (
@@ -85,17 +86,16 @@ export function MergeBox({ change, canMerge, isProposer }: MergeBoxProps) {
             .filter((u) => !known.has(u.code))
             .map((u) => (
               <li key={u.code}>
-                <span aria-hidden="true">✗</span> <span className="sr-only">Not met: </span>
-                {u.message}
+                <Mark state="no" />
+                <span>{u.message}</span>
               </li>
             ))}
           {CONDITIONS.filter((c) => !c.applies || c.applies(change)).map((condition) => {
             const miss = unmet.find((u) => u.code === condition.code);
             return (
               <li key={condition.code}>
-                <span aria-hidden="true">{miss ? "✗" : "✓"}</span>{" "}
-                <span className="sr-only">{miss ? "Not met: " : "Met: "}</span>
-                {miss ? miss.message : condition.text}
+                <Mark state={miss ? "no" : "ok"} words={miss ? "Not met: " : "Met: "} />
+                <span>{miss ? miss.message : condition.text}</span>
               </li>
             );
           })}

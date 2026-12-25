@@ -11,7 +11,7 @@ import { Button } from "../../components/Button";
 function Frame({ title, next, children }: { title: string; next?: string; children: ReactNode }) {
   return (
     <div className="page grid-paper" style={{ minHeight: "100%" }}>
-      <div className="eyebrow">Prototype · not connected to data</div>
+      <div className="mini-title">Prototype · not connected to data</div>
       <h1>{title}</h1>
       {children}
       <p style={{ marginTop: 32 }}>
@@ -121,12 +121,12 @@ export function ComposerPrototype() {
             </div>
           ))}
           <div className="card" style={{ padding: 12, borderStyle: "dashed" }}>
-            <div className="eyebrow">Preview</div>
+            <div className="mini-title">Preview</div>
             When {when}, the {system} shall {shall}.
           </div>
         </div>
         <aside className="card" style={{ padding: 16 }}>
-          <div className="eyebrow">Pre-flight check</div>
+          <div className="mini-title">Pre-flight check</div>
           <p>
             <Badge tone="conflict">Likely conflict</Badge> with REQ-014 (High, 0.86). It sets 30
             minutes; this sets 5. Owner: Riya.

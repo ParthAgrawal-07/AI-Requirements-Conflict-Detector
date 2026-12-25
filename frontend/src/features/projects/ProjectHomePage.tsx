@@ -6,6 +6,7 @@ import { useProjectRealtime } from "../../app/socket";
 import { usePermissions } from "../../app/usePermissions";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
+import { Loading } from "../../components/Loading";
 import { useToast } from "../../components/Toast";
 import { Icon } from "../../components/Icon";
 import { useArchiveDocument, useDocuments, useProject, useRetryDocument } from "./api";
@@ -32,7 +33,7 @@ export function ProjectHomePage() {
   const retry = useRetryDocument(projectId);
   const toast = useToast();
 
-  if (project.isLoading) return <p className="page-state">Loading project…</p>;
+  if (project.isLoading) return <div className="page"><Loading label="Loading project…" /></div>;
   if (project.isError) {
     const isNotFound = project.error instanceof ApiError && project.error.status === 404;
     if (isNotFound) {
@@ -56,7 +57,7 @@ export function ProjectHomePage() {
 
   return (
     <div className="page project-home">
-      <div className="page-header welcome">
+      <div className="page-header home-head">
         <div>
           <h1>Hello, <em>{user?.full_name.split(" ")[0]}</em></h1>
           <p className="page-sub">
@@ -65,12 +66,12 @@ export function ProjectHomePage() {
         </div>
         <div className="page-actions">
           {canUpload && (
-            <Button onClick={() => setUploading(true)}>
+            <Button variant={docs.length > 0 ? "secondary" : "primary"} onClick={() => setUploading(true)}>
               <Icon name="upload" />
               Upload SRS
             </Button>
           )}
-          <Link className="btn btn-primary" to={`/w/${workspaceId}/p/${projectId}/requirements`}>
+          <Link className={docs.length > 0 ? "btn btn-primary" : "btn"} to={`/w/${workspaceId}/p/${projectId}/requirements`}>
             View requirements
           </Link>
         </div>
@@ -91,8 +92,65 @@ export function ProjectHomePage() {
               onUpload={() => setUploading(true)}
             />
           )}
-          <section className="analysis-summary">
-            <h2 className="section-title">Project analysis</h2>
+        </div>
+        <div className="project-aside">
+          <section className="sheet" aria-label="Documents">
+            <h2 className="sheet-title">
+              Documents
+              {docs.length > 0 && <span className="count">{documents.data?.total}</span>}
+            </h2>
+            {documents.isLoading && <Loading label="Loading documents…" lines={2} />}
+            {documents.isError && (
+              <div role="alert" className="sheet-body">
+                <p>Could not load documents</p>
+                <Button size="sm" onClick={() => void documents.refetch()}>Try again</Button>
+              </div>
+            )}
+            {documents.data && docs.length === 0 ? (
+              <div className="sheet-body">
+                <p><strong>No documents yet</strong></p>
+                <p className="muted">
+                  {canUpload
+                    ? "Upload an SRS and its requirements are extracted for review."
+                    : "Requirements appear here once someone uploads an SRS."}
+                </p>
+              </div>
+            ) : (
+              <DocumentProgressList
+                documents={allDocs ? docs : docs.slice(0, SHOWN_DOCS)}
+                onRetry={
+                  canUpload
+                    ? (doc) =>
+                        retry.mutate(doc.document_id, {
+                          onSuccess: () => toast(`${doc.filename} is being processed again.`, "success"),
+                          onError: (error) =>
+                            toast(error instanceof ApiError ? error.message : "It could not be started again.", "error"),
+                        })
+                    : undefined
+                }
+                onRemove={
+                  can("baseline.manage")
+                    ? (doc) => {
+                        if (!window.confirm(`Remove ${doc.filename}? Its requirements and baselines stay; only the file goes.`)) return;
+                        archive.mutate(doc.document_id, {
+                          onSuccess: () => toast(`${doc.filename} removed.`, "success"),
+                          onError: (error) => toast(error instanceof ApiError ? error.message : "It could not be removed.", "error"),
+                        });
+                      }
+                    : undefined
+                }
+              />
+            )}
+            {!allDocs && docs.length > SHOWN_DOCS && (
+              <div className="sheet-body">
+                <Button size="sm" onClick={() => setAllDocs(true)}>
+                  Show all {docs.length} documents
+                </Button>
+              </div>
+            )}
+          </section>
+          <section className="sheet" aria-labelledby="analysis-title">
+            <h2 id="analysis-title" className="sheet-title">Project analysis</h2>
             <div className="status-line">
               {project.data.status === "active" ? (
                 <>
@@ -109,59 +167,6 @@ export function ProjectHomePage() {
             <UsagePanel projectId={projectId} />
           </section>
         </div>
-        <section aria-label="Documents">
-          <h2 className="section-title">
-            Documents
-            {docs.length > 0 && <span className="count">{documents.data?.total}</span>}
-          </h2>
-          {documents.isLoading && <p role="status" className="muted">Loading documents…</p>}
-          {documents.isError && (
-            <div className="placeholder" role="alert">
-              <p className="placeholder-title">Could not load documents</p>
-              <Button onClick={() => void documents.refetch()}>Try again</Button>
-            </div>
-          )}
-          {documents.data && docs.length === 0 ? (
-            <div className="placeholder">
-              <p className="placeholder-title">No documents yet</p>
-              <p className="muted">
-                {canUpload
-                  ? "Upload an SRS and its requirements are extracted for review."
-                  : "Requirements appear here once someone uploads an SRS."}
-              </p>
-            </div>
-          ) : (
-            <DocumentProgressList
-              documents={allDocs ? docs : docs.slice(0, SHOWN_DOCS)}
-              onRetry={
-                canUpload
-                  ? (doc) =>
-                      retry.mutate(doc.document_id, {
-                        onSuccess: () => toast(`${doc.filename} is being processed again.`, "success"),
-                        onError: (error) =>
-                          toast(error instanceof ApiError ? error.message : "It could not be started again.", "error"),
-                      })
-                  : undefined
-              }
-              onRemove={
-                can("baseline.manage")
-                  ? (doc) => {
-                      if (!window.confirm(`Remove ${doc.filename}? Its requirements and baselines stay; only the file goes.`)) return;
-                      archive.mutate(doc.document_id, {
-                        onSuccess: () => toast(`${doc.filename} removed.`, "success"),
-                        onError: (error) => toast(error instanceof ApiError ? error.message : "It could not be removed.", "error"),
-                      });
-                    }
-                  : undefined
-              }
-            />
-          )}
-          {!allDocs && docs.length > SHOWN_DOCS && (
-            <Button size="sm" onClick={() => setAllDocs(true)}>
-              Show all {docs.length} documents
-            </Button>
-          )}
-        </section>
       </div>
       <UploadDialog projectId={projectId} open={uploading} onClose={() => setUploading(false)} />
     </div>

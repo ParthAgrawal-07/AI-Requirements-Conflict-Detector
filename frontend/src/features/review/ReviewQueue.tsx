@@ -3,6 +3,7 @@ import { ApiError } from "../../api/client";
 import type { UUID } from "../../api/types";
 import { usePermissions } from "../../app/usePermissions";
 import { Button } from "../../components/Button";
+import { Icon } from "../../components/Icon";
 import { useToast } from "../../components/Toast";
 import { CATEGORY_ICONS, isProtected, SEVERITY_WORD, type Finding } from "../findings/api";
 import { labelsOf, MAX_BATCH, useDismissSeveral } from "./api";
@@ -87,9 +88,9 @@ export function ReviewQueue({ projectId, items, total, currentId, onOpen }: Revi
               />
             )}
             <button type="button" aria-current={item.id === currentId || undefined} onClick={() => onOpen(item.id)}>
-              <span className="mono">{labelsOf(item)}</span>
-              <span className="muted small">
-                <span aria-hidden="true">{CATEGORY_ICONS[item.category]} </span>
+              <span className="review-ids">{labelsOf(item)}</span>
+              <span className="muted small icon-line" data-category={item.category}>
+                <Icon name={CATEGORY_ICONS[item.category]} size={13} />
                 {item.category}
                 {item.severity && ` · ${SEVERITY_WORD[item.severity]}`}
                 {item.review_due_on && ` · due ${item.review_due_on}`}

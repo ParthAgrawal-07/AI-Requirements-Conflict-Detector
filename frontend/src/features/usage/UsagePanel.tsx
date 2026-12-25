@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { NavLink } from "react-router-dom";
 import { usePermissions } from "../../app/usePermissions";
+import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { useProjectUsage, useUsageLog, useWorkspaceUsage, type Usage } from "./api";
 
@@ -44,12 +45,12 @@ export function UsagePanel({ projectId }: { projectId: string }) {
   const u = usage.data;
   const percent = u.limit > 0 ? Math.min(100, Math.round((u.used / u.limit) * 100)) : 100;
   return (
-    <section className="card usage-card" aria-label="AI usage">
+    <section className="usage-card" aria-label="AI usage">
       <div className="usage-head">
         <h2>AI usage this month</h2>
-        <span className={`tag usage-tag usage-${tone(u)}`}>
+        <Badge tone={u.exhausted ? "conflict" : u.low ? "proposed" : "approved"}>
           {u.exhausted ? "Finished" : u.low ? "Running low" : "OK"}
-        </span>
+        </Badge>
       </div>
       <UsageBanner usage={u} />
       <p className="usage-figures">
@@ -90,9 +91,9 @@ export function UsagePanel({ projectId }: { projectId: string }) {
                 {(log.data ?? []).map((call) => (
                   <tr key={call.id}>
                     <td>{time.format(new Date(call.at))}</td>
-                    <td className="mono">{call.model || "—"}</td>
+                    <td className="number">{call.model || "—"}</td>
                     <td>{call.status === "ok" ? "Done" : call.status === "failed" ? "Failed" : "Refused: allowance finished"}</td>
-                    <td className="mono">
+                    <td className="number">
                       {number.format(call.input_tokens)} / {number.format(call.output_tokens)}
                     </td>
                   </tr>

@@ -1,13 +1,11 @@
-// Project home overview (US-13 headline numbers on the Home board): four tiles that say where the
-// project stands and open the page behind each number. Reads GET /projects/{p}/analytics with no
+// Project home overview (US-13 headline numbers on the Home board): one ruled strip that says where
+// the project stands; each number opens the page behind it. Reads GET /projects/{p}/analytics with no
 // filters, the same query (and cache entry) as the Insights page, so both stay live together.
 
-import { Icon, type IconName } from "../../components/Icon";
 import { Link } from "react-router-dom";
 import { useProjectDashboard } from "../dashboard/api";
 
 interface Tile {
-  icon: IconName;
   label: string;
   value: number;
   note: string;
@@ -45,14 +43,12 @@ export function ProjectOverview({ projectId, base }: ProjectOverviewProps) {
   const approved = data.requirements.by_state.Approved ?? 0;
   const tiles: Tile[] = [
     {
-      icon: "list",
       label: "Requirements",
       value: data.requirements.total,
       note: `${approved} approved`,
       to: `${base}/requirements`,
     },
     {
-      icon: "findings",
       label: "Open findings",
       value: openFindings,
       note: high > 0 ? `${high} high severity` : "None high severity",
@@ -60,14 +56,12 @@ export function ProjectOverview({ projectId, base }: ProjectOverviewProps) {
       tone: openFindings > 0 ? "conflict" : undefined,
     },
     {
-      icon: "issues",
       label: "Open issues",
       value: data.issues.open,
       note: `${data.issues.auto_open} opened automatically`,
       to: `${base}/issues`,
     },
     {
-      icon: "changes",
       label: "Open change requests",
       value: data.change_requests.open,
       note: data.change_requests.open > 0 ? "Waiting for review" : "Nothing waiting",
@@ -81,10 +75,7 @@ export function ProjectOverview({ projectId, base }: ProjectOverviewProps) {
       {tiles.map((tile) => (
         <li key={tile.label}>
           <Link className="stat-tile" to={tile.to} data-tone={tile.tone}>
-            <span className="stat-label">
-              <span className={`stat-icon stat-${tile.icon}`}><Icon name={tile.icon} size={19} /></span>
-              {tile.label}
-            </span>
+            <span className="stat-label">{tile.label}</span>
             <span className="stat-value">{tile.value}</span>
             <span className="stat-note">{tile.note}</span>
           </Link>

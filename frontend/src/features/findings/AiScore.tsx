@@ -19,7 +19,7 @@ export function AiScore({ finding }: { finding: Scored }) {
       {agrees(finding) && (
         <>
           {" "}
-          <Badge tone="approved" icon="✓">
+          <Badge tone="approved" icon="check">
             A rule check agrees
           </Badge>
         </>

@@ -11,7 +11,7 @@ export interface ProtectedBadgeProps {
 export function ProtectedBadge({ reason, compact = false }: ProtectedBadgeProps) {
   const title = reason ? `Protected: ${reason}` : "Protected: changes need a compliance reviewer";
   return (
-    <Badge tone="neutral" icon="⚑" title={title}>
+    <Badge tone="neutral" icon="flag" title={title}>
       Protected
       {!compact && <span className="sr-only"> — a compliance reviewer must approve changes</span>}
     </Badge>

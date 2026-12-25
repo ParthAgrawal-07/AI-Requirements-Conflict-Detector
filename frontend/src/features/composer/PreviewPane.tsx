@@ -21,7 +21,7 @@ export function PreviewPane({
 }: PreviewPaneProps) {
   return (
     <aside className="preview-pane" aria-label="Preview and similar requirements">
-      <div className="eyebrow">Preview</div>
+      <h2 className="mini-title">Preview</h2>
       <p className="preview-sentence" aria-live="polite">
         {statement ? (
           <q>{statement}</q>
@@ -30,7 +30,7 @@ export function PreviewPane({
         )}
       </p>
 
-      <div className="eyebrow">Similar requirements</div>
+      <h2 className="mini-title">Similar requirements</h2>
       {similarLoading && <p className="muted small">Looking…</p>}
       {!similarLoading && similar.length === 0 && (
         <p className="muted small">None that look alike yet.</p>
@@ -39,7 +39,7 @@ export function PreviewPane({
         <ul className="similar-list">
           {similar.map((hint) => (
             <li key={hint.requirement_id}>
-              <span className="mono">{hint.label ?? "Unnumbered"}</span>{" "}
+              <span className="row-key">{hint.label ?? "Unnumbered"}</span>{" "}
               <span className="muted small">{hint.state.replace("_", " ")}</span>
               <br />
               {hint.preview}{" "}

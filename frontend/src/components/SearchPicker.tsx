@@ -1,9 +1,12 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Icon, type IconName } from "./Icon";
 
 export interface SearchOption {
   id: string;
   /** What the field shows once it is chosen. */
   label: string;
+  /** Drawn before the label, to tell kinds apart. */
+  icon?: IconName;
 }
 
 export interface SearchPickerProps {
@@ -139,6 +142,7 @@ export function SearchPicker({
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => pick(option)}
               >
+                {option.icon && <Icon name={option.icon} />}
                 {option.label}
               </li>
             ))}

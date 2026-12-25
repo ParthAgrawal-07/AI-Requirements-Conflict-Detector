@@ -152,8 +152,8 @@ describe("ComposerPage (US-30)", () => {
     await user.selectOptions(screen.getByLabelText("Post in"), "c1");
     await user.selectOptions(screen.getByLabelText("Post in"), "");
 
-    await user.click(screen.getByRole("button", { name: "+ Criterion" }));
-    await user.click(screen.getByRole("button", { name: "+ Criterion" }));
+    await user.click(screen.getByRole("button", { name: "Add a criterion" }));
+    await user.click(screen.getByRole("button", { name: "Add a criterion" }));
     const first = screen.getByRole("group", { name: "Criterion 1" });
     fireEvent.change(within(first).getByLabelText("Given"), { target: { value: "g" } });
     fireEvent.change(within(first).getByLabelText("When"), { target: { value: "w" } });
@@ -188,8 +188,8 @@ describe("ComposerPage (US-30)", () => {
     fill("Response", "work");
     fireEvent.keyDown(screen.getByLabelText("System"), { key: "Enter" });
     fireEvent.keyDown(screen.getByLabelText("System"), { key: "Enter", metaKey: true });
-    for (let i = 0; i < 10; i++) await user.click(screen.getByRole("button", { name: "+ Criterion" }));
-    expect(screen.queryByRole("button", { name: "+ Criterion" })).not.toBeInTheDocument();
+    for (let i = 0; i < 10; i++) await user.click(screen.getByRole("button", { name: "Add a criterion" }));
+    expect(screen.queryByRole("button", { name: "Add a criterion" })).not.toBeInTheDocument();
     await waitFor(() => expect(calls.some((c) => c.path.endsWith("/requirements"))).toBe(true));
   });
 
@@ -240,7 +240,7 @@ describe("ComposerPage (US-30)", () => {
     const { user } = renderWithProviders(<ComposerPage />, ROUTE);
     expect(await screen.findByText(/You have 2 saved drafts\./)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Resume the latest" }));
-    expect(screen.getByText("Draft saved ✓")).toBeInTheDocument();
+    expect(screen.getByText("Draft saved")).toBeInTheDocument();
     expect(screen.getByLabelText("System")).toHaveValue("app");
     expect(screen.getByLabelText(/Tags/)).toHaveValue("x, y");
   });
@@ -418,15 +418,15 @@ describe("AuthoringPanel (US-51)", () => {
     render();
     const meter = await screen.findByLabelText(/^Quality Fair/);
     expect(meter).toBeInTheDocument();
-    expect(screen.getByText(/✕ error/)).toBeInTheDocument();
-    expect(screen.getByText(/⚠ warning/)).toBeInTheDocument();
-    expect(screen.getAllByText(/i info/).length).toBeGreaterThan(0);
+    expect(screen.getByText("error")).toBeInTheDocument();
+    expect(screen.getByText("warning")).toBeInTheDocument();
+    expect(screen.getAllByText("info").length).toBeGreaterThan(0);
   });
 
   it("says when there are no hints, and nothing for blank text", async () => {
     mockApi({ "GET /api/v1/lint/catalogue": CATALOGUE });
     const { rerender } = render("All good here.");
-    expect(await screen.findByText("✓ No lint hints.")).toBeInTheDocument();
+    expect(await screen.findByText("No lint hints.")).toBeInTheDocument();
     rerender(<AuthoringPanel projectId="p1" text="   " onUseWording={vi.fn()} />);
     expect(await screen.findByText("Start writing to see hints.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Run check" })).toBeDisabled();
@@ -470,8 +470,8 @@ describe("AuthoringPanel (US-51)", () => {
     );
     await user.click(run);
     expect(await screen.findByText("Some comparisons could not be completed.")).toBeInTheDocument();
-    expect(screen.getByText("✕ Likely conflicting")).toBeInTheDocument();
-    expect(screen.getByText("! Likely ambiguous")).toBeInTheDocument();
+    expect(screen.getByText("Likely conflicting")).toBeInTheDocument();
+    expect(screen.getByText("Likely ambiguous")).toBeInTheDocument();
     expect(screen.getByText(/in the wording · AI score 40% \(low confidence\)/)).toBeInTheDocument();
     expect(screen.getByRole("img", { name: /1 requirement it may affect/ })).toBeInTheDocument();
 

@@ -115,7 +115,7 @@ function QuotePicker({
 function MovedBlock({ change }: { change: DiffViewProps["change"] }) {
   return (
     <div className="diff-block">
-      <h3 className="eyebrow">
+      <h3 className="mini-title">
         Changed underneath: v{change.base_version} → v{change.requirement.current_version}
       </h3>
       <WordDiff before={change.base_body} after={change.current_body} label="Merged since this request was written" />
@@ -165,13 +165,13 @@ export function DiffView({ change, reviews = [], onQuote }: DiffViewProps) {
     <section className="diff-view" aria-label="Files changed">
       {moved && <MovedBlock change={change} />}
       <div className="diff-block">
-        <h3 className="eyebrow">
+        <h3 className="mini-title">
           {moved ? `Current v${change.requirement.current_version} → proposed` : `v${change.base_version} → proposed`}
         </h3>
         <WordDiff before={moved ? change.current_body : change.base_body} after={proposed} label="Proposed changes" />
       </div>
       <div className="diff-block">
-        <h3 className="eyebrow">Proposed text</h3>
+        <h3 className="mini-title">Proposed text</h3>
         <p ref={proposalRef} className="requirement-quote proposal-text">
           {proposed}
         </p>
@@ -179,7 +179,7 @@ export function DiffView({ change, reviews = [], onQuote }: DiffViewProps) {
       </div>
       {comments.length > 0 && (
         <div className="diff-block">
-          <h3 className="eyebrow">Inline comments</h3>
+          <h3 className="mini-title">Inline comments</h3>
           <ul className="comment-list">
             {comments.map(({ comment, review, quote }, index) => (
               <li key={`${review.id}-${index}`} className={review.dismissed ? "comment dismissed" : "comment"}>
@@ -187,7 +187,7 @@ export function DiffView({ change, reviews = [], onQuote }: DiffViewProps) {
                   <strong>{review.reviewer?.full_name ?? "A former member"}</strong> · revision {review.proposal_revision}
                   {review.dismissed && " · earlier revision"}
                 </p>
-                {quote && <q className="mono small">{quote}</q>}
+                {quote && <q className="small">{quote}</q>}
                 <p>{comment.body}</p>
               </li>
             ))}

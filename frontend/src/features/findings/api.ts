@@ -4,6 +4,7 @@
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "../../api/client";
+import type { IconName } from "../../components/Icon";
 import type { Page, RequirementOrigin, RequirementState, UUID } from "../../api/types";
 import type { DrillScope } from "../dashboard/drilldown";
 
@@ -206,12 +207,12 @@ export function isProtected(finding: Finding): boolean {
 }
 
 /** The category badge: icon and word, never colour alone (NFR-29). */
-export const CATEGORY_ICONS: Record<FindingCategory, string> = {
-  Conflicting: "✕",
-  Duplicate: "⧉",
-  Ambiguous: "?",
-  Incomplete: "…",
-  Dependent: "→",
+export const CATEGORY_ICONS: Record<FindingCategory, IconName> = {
+  Conflicting: "warning",
+  Duplicate: "copy",
+  Ambiguous: "question",
+  Incomplete: "gap",
+  Dependent: "link",
 };
 
 /** Split a requirement's text into plain and highlighted parts from its evidence spans. */

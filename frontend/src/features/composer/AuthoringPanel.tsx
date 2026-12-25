@@ -4,6 +4,7 @@ import { ApiError } from "../../api/client";
 import type { UUID } from "../../api/types";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
+import { Icon } from "../../components/Icon";
 import { WordDiff } from "../../components/WordDiff";
 import { saveDraftPreview } from "../map/history";
 import {
@@ -55,7 +56,7 @@ function Quality({ text, result }: { text: string; result: LintResult | null }) 
   if (!result) {
     return (
       <div>
-        <div className="eyebrow">Quality</div>
+        <h2 className="mini-title">Quality</h2>
         <p className="muted small">Start writing to see hints.</p>
       </div>
     );
@@ -63,9 +64,13 @@ function Quality({ text, result }: { text: string; result: LintResult | null }) 
   const dots = Math.max(1, Math.round(result.score / 20));
   return (
     <div>
-      <div className="eyebrow">Quality</div>
+      <h2 className="mini-title">Quality</h2>
       <p className="quality-meter" aria-label={`Quality ${QUALITY_WORDS[result.quality]}, ${result.score} of 100`}>
-        <span aria-hidden="true">{"●".repeat(dots) + "○".repeat(5 - dots)}</span>{" "}
+        <span className="quality-bar" data-level={result.quality} aria-hidden="true">
+          {[1, 2, 3, 4, 5].map((step) => (
+            <span key={step} data-on={step <= dots || undefined} />
+          ))}
+        </span>
         <strong>{QUALITY_WORDS[result.quality]}</strong>
       </p>
       {result.issues.length > 0 && (
@@ -85,7 +90,8 @@ function Quality({ text, result }: { text: string; result: LintResult | null }) 
             {result.issues.map((issue) => (
               <li key={`${issue.ruleId}-${issue.start}`}>
                 <span className={`lint-severity lint-${issue.severity}`}>
-                  {issue.severity === "error" ? "✕" : issue.severity === "warning" ? "⚠" : "i"} {issue.severity}
+                  <Icon name={issue.severity === "error" ? "close" : issue.severity === "warning" ? "warning" : "info"} size={13} />
+                  {issue.severity}
                 </span>{" "}
                 “{issue.match}” — {issue.message} <span className="muted small">{issue.hint}</span>
               </li>
@@ -93,7 +99,7 @@ function Quality({ text, result }: { text: string; result: LintResult | null }) 
           </ul>
         </>
       )}
-      {result.issues.length === 0 && <p className="small">✓ No lint hints.</p>}
+      {result.issues.length === 0 && <p className="small icon-line"><Icon name="check" size={14} />No lint hints.</p>}
       <p className="muted small">Hints never block proposing.</p>
     </div>
   );
@@ -109,7 +115,7 @@ function Preflight({ projectId, text, requirementId }: { projectId: string; text
   const error = current && preflight.error instanceof ApiError ? preflight.error : null;
   return (
     <div>
-      <div className="eyebrow">Pre-flight check</div>
+      <h2 className="mini-title">Pre-flight check</h2>
       <Button
         variant="secondary"
         disabled={!text.trim() || preflight.isPending}
@@ -141,7 +147,7 @@ function Preflight({ projectId, text, requirementId }: { projectId: string; text
               <ul className="likely-list">
                 {data.likely_findings.map((found, index) => (
                   <li key={index}>
-                    <strong>{found.category === "Conflicting" ? "✕" : "!"} Likely {found.category.toLowerCase()}</strong>
+                    <strong>Likely {found.category.toLowerCase()}</strong>
                     {found.label ? ` with ${found.label}` : " in the wording"} ·{" "}
                     AI score {Math.round(found.confidence * 100)}%{found.low_confidence ? " (low confidence)" : ""}
                     <br />
@@ -209,7 +215,7 @@ function Wording({ projectId, text, onUse }: { projectId: string; text: string; 
   const error = current && improve.error instanceof ApiError ? improve.error : null;
   return (
     <div>
-      <div className="eyebrow">Improve wording</div>
+      <h2 className="mini-title">Improve wording</h2>
       <Button
         variant="secondary"
         disabled={!text.trim() || improve.isPending}
@@ -218,7 +224,8 @@ function Wording({ projectId, text, onUse }: { projectId: string; text: string; 
           improve.mutate(text);
         }}
       >
-        {improve.isPending ? "Asking the AI…" : "✨ Improve wording (AI)"}
+        <Icon name="spark" size={14} />
+        {improve.isPending ? "Asking the AI…" : "Improve wording (AI)"}
       </Button>
       {!current && !dismissed && improve.data && (
         <p className="muted small">The text changed since this suggestion: ask again for the new text.</p>

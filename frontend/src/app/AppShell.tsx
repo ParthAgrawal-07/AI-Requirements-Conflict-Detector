@@ -6,6 +6,7 @@ import { GoTo } from "../features/goto/GoTo";
 import { Bell } from "../features/notifications/Bell";
 import { lastProject, rememberLastProject, useWorkspaces } from "../features/projects/api";
 import { ProjectSwitcher } from "../features/projects/ProjectSwitcher";
+import { initials } from "../components/Avatar";
 import { BrandMark } from "../components/BrandMark";
 import { Drawer } from "../components/Drawer";
 import { Button } from "../components/Button";
@@ -14,29 +15,44 @@ import { useAuth } from "./auth";
 import { usePageFocus } from "./usePageFocus";
 import { usePermissions } from "./usePermissions";
 
-const PROJECT_NAV: { to: string; label: string; icon: IconName; end?: boolean }[] = [
-  { to: "", label: "Home", icon: "home", end: true },
-  { to: "map", label: "Map", icon: "map" },
-  { to: "requirements", label: "Requirements", icon: "list" },
-  { to: "findings", label: "Findings", icon: "findings" },
-  { to: "review", label: "Review Center", icon: "review" },
-  { to: "issues", label: "Issues", icon: "issues" },
-  { to: "changes", label: "Change requests", icon: "changes" },
-  { to: "baselines", label: "Baselines", icon: "baselines" },
-  { to: "traceability", label: "Traceability", icon: "trace" },
-  { to: "insights", label: "Insights", icon: "insights" },
-];
-
-function initials(name: string | undefined): string {
-  return (name ?? "?")
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
+interface NavItem {
+  to: string;
+  label: string;
+  icon: IconName;
 }
 
+/** The project's pages by what people come to do: write requirements, review what the analysis
+ *  found, and understand how they hang together. */
+const PROJECT_NAV: { title: string; items: NavItem[] }[] = [
+  {
+    title: "Write",
+    items: [
+      { to: "requirements", label: "Requirements", icon: "list" },
+      { to: "changes", label: "Change requests", icon: "changes" },
+      { to: "baselines", label: "Baselines", icon: "baselines" },
+    ],
+  },
+  {
+    title: "Review",
+    items: [
+      { to: "review", label: "Review Center", icon: "review" },
+      { to: "findings", label: "Findings", icon: "findings" },
+      { to: "issues", label: "Issues", icon: "issues" },
+    ],
+  },
+  {
+    title: "Understand",
+    items: [
+      { to: "map", label: "Map", icon: "map" },
+      { to: "traceability", label: "Traceability", icon: "trace" },
+      { to: "insights", label: "Insights", icon: "insights" },
+    ],
+  },
+];
+const COMPLIANCE: NavItem = { to: "compliance", label: "Compliance", icon: "shield" };
+
 /** The app shell of the Home board: top bar with the workspace/project switcher, the sidebar
- *  with Project, Channels and Workspace groups, and the routed screen in the middle. */
+ *  with the project's pages, its channels and the workspace, and the routed screen in the middle. */
 export function AppShell() {
   const { workspaceId, projectId } = useParams();
   // Pages outside any workspace (inbox, account, help) keep the sidebar of the last project the member used,
@@ -59,6 +75,8 @@ export function AppShell() {
   const { can } = usePermissions(navProjectId ? { projectId: navProjectId } : null);
   const projectBase =
     navWorkspaceId && navProjectId ? `/w/${navWorkspaceId}/p/${navProjectId}` : null;
+
+  const seesCompliance = can("protected.signoff") || can("req.protect") || can("audit.export");
 
   const { key } = useLocation();
   const [collapsed, setCollapsed] = useState(false);
@@ -89,37 +107,37 @@ export function AppShell() {
       )}
 
       {projectBase && (
-        <div className="nav-group">
-          <div className="eyebrow">Project</div>
-
-          {PROJECT_NAV.map((item) => (
-            <NavLink
-              key={item.label}
-              to={item.to ? `${projectBase}/${item.to}` : projectBase}
-              end={item.end}
-              className="nav-link"
-            >
-              <Icon name={item.icon} />
-              {item.label}
+        <>
+          <div className="nav-group">
+            <NavLink to={projectBase} end className="nav-link">
+              <Icon name="home" />
+              Home
             </NavLink>
+          </div>
+          {PROJECT_NAV.map(({ title, items }) => (
+            <div key={title} className="nav-group">
+              <div className="nav-title">{title}</div>
+              {(title === "Review" && seesCompliance ? [...items, COMPLIANCE] : items).map((item) => (
+                <NavLink key={item.to} to={`${projectBase}/${item.to}`} className="nav-link">
+                  <Icon name={item.icon} />
+                  {item.label}
+                </NavLink>
+              ))}
+            </div>
           ))}
-          {(can("protected.signoff") || can("req.protect") || can("audit.export")) && (
-            <NavLink to={`${projectBase}/compliance`} className="nav-link">
-              <Icon name="shield" />
-              Compliance
-            </NavLink>
-          )}
-          <NavLink to={`${projectBase}/settings`} className="nav-link">
-            <Icon name="settings" />
-            Project settings
-          </NavLink>
-        </div>
+        </>
       )}
       {navWorkspaceId && navProjectId && (
         <ChannelList workspaceId={navWorkspaceId} projectId={navProjectId} />
       )}
       <div className="nav-group">
-        <div className="eyebrow">Workspace</div>
+        <div className="nav-title">Workspace</div>
+        {projectBase && (
+          <NavLink to={`${projectBase}/settings`} className="nav-link">
+            <Icon name="settings" />
+            Project settings
+          </NavLink>
+        )}
         {navWorkspaceId && (
           <>
             <NavLink to={`/w/${navWorkspaceId}`} end className="nav-link">

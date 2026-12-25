@@ -16,32 +16,32 @@ export function CompareView({ base, target }: CompareViewProps) {
   const { added, changed, removed, unchanged } = comparison.data;
   return (
     <section aria-label={`${comparison.data.base.label} compared with ${comparison.data.target.label}`}>
-      <p>
+      <p className="compare-counts">
         <strong>{added.length}</strong> added · <strong>{changed.length}</strong> changed ·{" "}
         <strong>{removed.length}</strong> removed · {unchanged} unchanged
       </p>
 
-      <h2>Added</h2>
+      <h3>Added</h3>
       {added.length === 0 ? (
         <p className="muted small">None</p>
       ) : (
         <ul className="compare-list">
           {added.map((entry) => (
             <li key={entry.requirement_id}>
-              <span className="mono">+ {entry.label ?? "Unnumbered"}</span> v{entry.version} — {entry.body}
+              <span className="row-key">+ {entry.label ?? "Unnumbered"}</span> v{entry.version} — {entry.body}
             </li>
           ))}
         </ul>
       )}
 
-      <h2>Changed</h2>
+      <h3>Changed</h3>
       {changed.length === 0 ? (
         <p className="muted small">None</p>
       ) : (
         <ul className="compare-list">
           {changed.map((entry) => (
             <li key={entry.requirement_id}>
-              <span className="mono">~ {entry.label ?? "Unnumbered"}</span> v{entry.from_version} → v
+              <span className="row-key">~ {entry.label ?? "Unnumbered"}</span> v{entry.from_version} → v
               {entry.to_version}
               <WordDiff before={entry.before} after={entry.after} label={`Changes to ${entry.label ?? "the requirement"}`} />
             </li>
@@ -49,14 +49,14 @@ export function CompareView({ base, target }: CompareViewProps) {
         </ul>
       )}
 
-      <h2>Removed</h2>
+      <h3>Removed</h3>
       {removed.length === 0 ? (
         <p className="muted small">None</p>
       ) : (
         <ul className="compare-list">
           {removed.map((entry) => (
             <li key={entry.requirement_id}>
-              <span className="mono">− {entry.label ?? "Unnumbered"}</span> v{entry.version}
+              <span className="row-key">− {entry.label ?? "Unnumbered"}</span> v{entry.version}
               {entry.state ? ` (now ${entry.state.replace("_", " ")})` : ""} — <del>{entry.body}</del>
             </li>
           ))}

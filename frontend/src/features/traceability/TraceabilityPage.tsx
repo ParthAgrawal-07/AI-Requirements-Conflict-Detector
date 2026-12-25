@@ -7,6 +7,9 @@ import type { Page, RequirementState, UUID } from "../../api/types";
 import { useProjectRealtime } from "../../app/socket";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
+import { EmptyState } from "../../components/EmptyState";
+import { Icon } from "../../components/Icon";
+import { Loading } from "../../components/Loading";
 import { useToast } from "../../components/Toast";
 
 const GAPS = ["unowned", "unlinked", "undecided", "unbaselined"] as const;
@@ -84,6 +87,7 @@ export function TraceabilityPage() {
           </p>
         </div>
         <Button disabled={saving || total === 0} onClick={download}>
+          <Icon name="download" />
           {saving ? "Preparing…" : "Download CSV"}
         </Button>
       </div>
@@ -107,13 +111,13 @@ export function TraceabilityPage() {
           Could not load the matrix. <Button size="sm" onClick={() => void refetch()}>Try again</Button>
         </div>
       ) : !data ? (
-        <p className="empty-state">Loading…</p>
+        <Loading lines={8} />
       ) : total === 0 ? (
-        <p className="card empty-state">{gap ? "Nothing is missing here." : "No requirements yet."}</p>
+        <EmptyState icon="trace" title={gap ? "Nothing is missing here." : "No requirements yet."} />
       ) : (
         <>
           {/* Wider than a phone: the box scrolls, and takes focus so the arrow keys can do it. */}
-          <div className="card table-wrap trace-wrap" tabIndex={0} role="region" aria-label="Traceability matrix" aria-busy={isFetching}>
+          <div className="table-wrap trace-wrap" tabIndex={0} role="region" aria-label="Traceability matrix" aria-busy={isFetching}>
             <table className="table trace-table">
               <thead>
                 <tr>
@@ -126,7 +130,7 @@ export function TraceabilityPage() {
                 {data.items.map((line) => (
                   <tr key={line.requirement_id}>
                     <th scope="row">
-                      <Link className="mono" to={`${base}/map?focus=${line.requirement_id}`}>
+                      <Link to={`${base}/map?focus=${line.requirement_id}`}>
                         {line.source_req_id ?? "Unnumbered"}
                       </Link>
                       <span className="muted small"> {line.state.replace("_", " ")} v{line.version}</span>
@@ -139,7 +143,7 @@ export function TraceabilityPage() {
                         {line.related.map((other) => (
                           <li key={`${other.relation} ${other.requirement_id}`}>
                             {other.relation}{" "}
-                            <Link className="mono" to={`${base}/map?focus=${other.requirement_id}`}>{other.label}</Link>
+                            <Link to={`${base}/map?focus=${other.requirement_id}`}>{other.label}</Link>
                           </li>
                         ))}
                       </ul>
@@ -152,7 +156,7 @@ export function TraceabilityPage() {
                       <ul>
                         {line.changes.map((change) => (
                           <li key={change.change_request_id}>
-                            <Link className="mono" to={`${base}/changes/${change.change_request_id}`}>{change.key}</Link>{" "}
+                            <Link to={`${base}/changes/${change.change_request_id}`}>{change.key}</Link>{" "}
                             <span className="muted small">{change.status.replace("_", " ")}</span>
                           </li>
                         ))}
@@ -161,7 +165,7 @@ export function TraceabilityPage() {
                     <td>{line.baseline && `${line.baseline} (v${line.baseline_version})`}</td>
                     <td>
                       {line.gaps.map((item) => (
-                        <Badge key={item} tone="proposed">{GAP_LABEL[item]}</Badge>
+                        <Badge key={item} tone="proposed" icon="gap">{GAP_LABEL[item]}</Badge>
                       ))}
                     </td>
                   </tr>

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ApiError } from "../../api/client";
 import { apiDownload } from "../../api/download";
 import { Button } from "../../components/Button";
+import { Icon } from "../../components/Icon";
 import { useToast } from "../../components/Toast";
 import { useOpenItemsCounts } from "./api";
 
@@ -43,19 +44,23 @@ export function ExcludedBanner({ openItemsPath, exportPath, name }: ExcludedBann
 
   return (
     <div className="excluded-banner" role="note">
-      <p className="small">
+      <p className="small icon-line">
+        <Icon name="info" size={15} />
+        <span>
         Exports contain only Approved and Implemented requirements.{" "}
         {counts.isLoading
           ? "Counting what is left out…"
           : parts.length
             ? `Not included: ${parts.join(", ")} — they are in the open-items report.`
             : "Nothing is left out."}
+        </span>
       </p>
-      <div className="row-actions">
+      <div className="button-row">
         {exportPath &&
           (["docx", "pdf", "md"] as const).map((format) => (
             <Button key={format} size="sm" loading={busy === `${exportPath}-${format}`}
               onClick={() => void download(exportPath, format, `${name}-template`)}>
+              <Icon name="download" size={14} />
               Template {format.toUpperCase()}
             </Button>
           ))}

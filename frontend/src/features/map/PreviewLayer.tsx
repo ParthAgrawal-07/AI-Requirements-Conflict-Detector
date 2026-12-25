@@ -1,5 +1,6 @@
 import { useOpenChangeRequests } from "../changes/api";
 import { type DraftPreview, type GraphPreview, useGraphPreview } from "./history";
+import { Badge } from "../../components/Badge";
 
 export interface Layers {
   baseline: boolean;
@@ -43,7 +44,7 @@ export function PreviewLayer({
   return (
     <div className="preview-layer">
       <fieldset className="pill-group">
-        <legend className="small">Layers</legend>
+        <legend className="sr-only">Layers</legend>
         {LAYER_TEXT.map((layer) => (
           <button
             key={layer.key}
@@ -106,12 +107,7 @@ function PreviewSentences({ preview, draft }: { preview?: GraphPreview; draft: D
     const count = draft.findings.filter((f) => f.requirement_id).length;
     return (
       <p aria-live="polite" className="small">
-        <span className="badge badge-ai">
-          <span className="badge-icon" aria-hidden="true">
-            AI
-          </span>
-          Pre-flight
-        </span>{" "}
+        <Badge tone="ai">AI pre-flight</Badge>{" "}
         The draft would relate to {count} requirement{count === 1 ? "" : "s"} (likely, not checked).
       </p>
     );

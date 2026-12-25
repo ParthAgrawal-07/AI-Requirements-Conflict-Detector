@@ -1,4 +1,5 @@
 import { Link, useParams } from "react-router-dom";
+import { Icon } from "../../components/Icon";
 import { useDecision, type Decidable } from "./decisionRules";
 
 /** "Decides: Meera — rule Protected requirements" (US-57, interface design §8b), linking to the
@@ -8,15 +9,17 @@ export function DecisionOwner({ kind, id }: { kind: Decidable; id: string | unde
   const decision = useDecision(kind, id);
   if (!decision.data) return null;
   return (
-    <p className="decision-owner small">
-      <span aria-hidden="true">⚖ </span>
-      {decision.data.sentence}
-      {workspaceId && projectId && (
-        <>
-          {" "}
-          <Link to={`/w/${workspaceId}/p/${projectId}/settings/decision-rules`}>rules</Link>
-        </>
-      )}
+    <p className="decision-owner small icon-line">
+      <Icon name="scales" size={14} />
+      <span>
+        {decision.data.sentence}
+        {workspaceId && projectId && (
+          <>
+            {" "}
+            <Link to={`/w/${workspaceId}/p/${projectId}/settings/decision-rules`}>rules</Link>
+          </>
+        )}
+      </span>
     </p>
   );
 }

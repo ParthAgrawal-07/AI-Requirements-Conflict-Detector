@@ -55,7 +55,8 @@ describe("FindingCard severity and protection", () => {
   it("shows severity as a shape and a word beside confidence, and the protected flag", () => {
     renderWithProviders(<FindingCard finding={FINDING} />);
     const card = screen.getByRole("article", { name: /Conflicting finding/ });
-    expect(within(card).getByText(/High severity/)).toHaveTextContent("▲▲▲ High severity, set by a reviewer");
+    expect(within(card).getByText(/High severity/)).toHaveTextContent("High severity, set by a reviewer");
+    expect(card.querySelector(".severity-bars")).toHaveAttribute("data-level", "3");
     expect(within(card).getByText("AI score 86%")).toBeInTheDocument();
     expect(within(card).getByText("Protected")).toBeInTheDocument();
   });

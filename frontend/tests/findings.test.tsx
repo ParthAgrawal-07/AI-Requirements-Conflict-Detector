@@ -78,7 +78,8 @@ describe("FindingsPage", () => {
 
     const conflict = await screen.findByRole("article", { name: /Conflicting finding/ });
     expect(within(conflict).getByText("AI score 86%")).toBeInTheDocument();
-    expect(within(conflict).getByText("REQ-014 ↔ REQ-031")).toBeInTheDocument();
+    expect(within(conflict).getByText("REQ-014")).toBeInTheDocument();
+    expect(within(conflict).getByText("REQ-031")).toBeInTheDocument();
     expect(within(conflict).getByTitle(/Found by AI analysis/)).toHaveTextContent("AI");
     expect(within(conflict).queryByText(/Low confidence/)).not.toBeInTheDocument();
 

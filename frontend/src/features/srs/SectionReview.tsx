@@ -3,6 +3,7 @@ import { ApiError } from "../../api/client";
 import { usePermissions } from "../../app/usePermissions";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
+import { Icon, type IconName } from "../../components/Icon";
 import { useToast } from "../../components/Toast";
 import { useReviewSection, type SrsDetail, type SrsSection } from "./api";
 
@@ -11,11 +12,12 @@ export interface SectionReviewProps {
   srs: SrsDetail;
 }
 
-function marker(section: SrsSection): string {
-  if (section.locked) return "🔒";
-  if (section.status === "accepted") return "✓";
-  if (section.status === "generating") return "…";
-  return "●";
+/** How a section stands, said in words for screen readers and drawn beside its title. */
+function standing(section: SrsSection): { icon: IconName; words: string } {
+  if (section.locked) return { icon: "lock", words: "locked" };
+  if (section.status === "accepted") return { icon: "check", words: "accepted" };
+  if (section.status === "generating") return { icon: "clock", words: "being written" };
+  return { icon: "dot", words: "to review" };
 }
 
 /** Section-by-section review of a draft (Pranshu — US-61, FR-107; interface design §8d): accept,
@@ -33,9 +35,12 @@ export function SectionReview({ projectId, srs }: SectionReviewProps) {
             <li key={s.key}>
               <button type="button" className="feed-item" aria-current={s.key === section?.key ? "true" : undefined}
                 onClick={() => setSelected(s.key)}>
-                <span aria-hidden="true">{marker(s)}</span> {s.title}
-                {s.ai_pending && <span className="sr-only"> (AI, not yet accepted)</span>}
-                {s.ai_pending && " AI"}
+                <Icon name={standing(s).icon} size={14} />
+                <span>
+                  {s.title}
+                  <span className="sr-only"> ({s.ai_pending ? "AI, not yet accepted" : standing(s).words})</span>
+                </span>
+                {s.ai_pending && <Badge tone="ai">AI</Badge>}
               </button>
             </li>
           ))}
@@ -65,16 +70,19 @@ function SectionEditor({ srsId, section, canEdit }: { srsId: string; section: Sr
     );
   return (
     <article className="card srs-section" aria-label={section.title}>
-      <header className="row-actions">
+      <header className="srs-section-head">
         <h3>{section.title}</h3>
         {section.ai_pending && <Badge tone="ai">AI</Badge>}
         {section.source === "template" && <Badge tone="neutral">Template</Badge>}
         {section.source === "edited" && <Badge tone="info">Edited</Badge>}
       </header>
       {section.locked && (
-        <p className="muted small" title="Inserted verbatim by the system from the baseline">
-          🔒 Requirement text is inserted verbatim by the system and cannot be edited here; change a
-          requirement through a change request.
+        <p className="muted small icon-line" title="Inserted verbatim by the system from the baseline">
+          <Icon name="lock" size={14} />
+          <span>
+            Requirement text is inserted verbatim by the system and cannot be edited here; change a requirement
+            through a change request.
+          </span>
         </p>
       )}
       {section.note && <p className="muted small">{section.note}</p>}

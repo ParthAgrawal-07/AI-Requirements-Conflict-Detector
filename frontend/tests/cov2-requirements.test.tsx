@@ -67,7 +67,7 @@ describe("RequirementsTable", () => {
       path: at.path,
       restoreSession: true,
     });
-    expect(await screen.findByText("Approved v3")).toBeInTheDocument();
+    expect(await screen.findByText("v3")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Approved" })).toHaveAttribute("aria-pressed", "true");
     expect(calls.some((c) => c.path.includes("state=Approved"))).toBe(true);
 
@@ -117,7 +117,7 @@ describe("RequirementsTable", () => {
       route: "/w/w1/p/p1/requirements?state=Proposed",
       path: at.path,
     });
-    expect(await screen.findByText("No requirements match these filters.")).toBeInTheDocument();
+    expect(await screen.findByText("No requirements match these filters")).toBeInTheDocument();
     expect(calls.some((c) => c.path.includes("state=Proposed"))).toBe(true);
   });
 
@@ -140,7 +140,7 @@ describe("RequirementsTable", () => {
     second.unmount();
 
     renderWithProviders(<RequirementsTable projectId="p1" />, at);
-    expect(await screen.findByText(/No requirements yet\. Upload an SRS/)).toBeInTheDocument();
+    expect(await screen.findByText("No requirements yet")).toBeInTheDocument();
   });
 
   it("shows protected rows, extraction checks, origins and groups, and opens history and ownership", async () => {

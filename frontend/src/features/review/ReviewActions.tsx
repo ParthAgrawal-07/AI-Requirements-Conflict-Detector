@@ -5,6 +5,7 @@ import { fetchAllPages } from "../../api/pages";
 import { usePermissions } from "../../app/usePermissions";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
+import { Icon } from "../../components/Icon";
 import { useToast } from "../../components/Toast";
 import {
   isProtected,
@@ -85,22 +86,24 @@ export function ReviewActions({ finding, projectId, mode: givenMode, onMode, onD
 
   return (
     <section className="review-actions" aria-label="Review">
-      <p>
+      <p className="review-state">
         <Badge tone={finding.status === "dismissed" ? "neutral" : "info"}>{STATUS_LABEL[finding.status]}</Badge>
         {finding.ai_category && finding.ai_category !== finding.category && (
-          <span className="muted small"> · AI said {finding.ai_category}</span>
+          <span className="muted small">AI said {finding.ai_category}</span>
         )}
         {finding.resolved && <Badge tone="approved">Resolved</Badge>}
       </p>
       {guarded && (
-        <p className="muted small" role="note">
-          <span aria-hidden="true">⚑ </span>Protected requirement: only a compliance reviewer can act on this finding.
+        <p className="muted small icon-line" role="note">
+          <Icon name="flag" size={14} />
+          Protected requirement: only a compliance reviewer can act on this finding.
         </p>
       )}
       {!allowed ? null : mode === null ? (
         <div className="row-actions">
           {(finding.status === "flagged" || finding.status === "reclassified") && (
             <Button size="sm" variant="primary" loading={review.isPending} onClick={() => act("confirm")}>
+              <Icon name="check" size={14} />
               Confirm
             </Button>
           )}

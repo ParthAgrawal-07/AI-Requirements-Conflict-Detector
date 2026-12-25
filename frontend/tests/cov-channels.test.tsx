@@ -574,7 +574,7 @@ describe("ResultCard (US-31)", () => {
       ROUTE,
     );
     expect(await screen.findByText("Duplicate with —")).toBeInTheDocument();
-    expect(screen.getByText("low")).toBeInTheDocument();
+    expect(screen.getByText("Low severity")).toBeInTheDocument();
     expect(screen.queryByText(/ s$/)).not.toBeInTheDocument();
     expect(screen.getByText(/2 comparisons could not be completed/)).toBeInTheDocument();
     expect(container.querySelectorAll(".result-question")).toHaveLength(1);

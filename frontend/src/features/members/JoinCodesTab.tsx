@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { ApiError } from "../../api/client";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
+import { EmptyState } from "../../components/EmptyState";
 import { useToast } from "../../components/Toast";
 import { useProjects } from "../projects/api";
 import {
@@ -87,9 +88,9 @@ export function JoinCodesTab({ workspaceId }: { workspaceId: string }) {
   };
 
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(280px, 360px) 1fr", gap: 24 }}>
-      <section className="card" style={{ padding: 20 }} aria-labelledby="new-code-title">
-        <h2 id="new-code-title" style={{ marginTop: 0, fontSize: 18 }}>
+    <div className="codes-layout">
+      <section className="card new-code-form" aria-labelledby="new-code-title">
+        <h2 id="new-code-title">
           New join code
         </h2>
         {error && (
@@ -98,8 +99,7 @@ export function JoinCodesTab({ workspaceId }: { workspaceId: string }) {
           </p>
         )}
         <form onSubmit={submit}>
-          {/* One column: the card is at most 360px wide, too narrow for two selects side by side. */}
-          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>
+          <div>
             <div className="field">
               <label htmlFor="code-access">Gives access to</label>
               <select
@@ -132,14 +132,14 @@ export function JoinCodesTab({ workspaceId }: { workspaceId: string }) {
               </select>
             </div>
           </div>
-          <p className="field-hint" style={{ marginTop: -8 }}>
+          <p className="field-hint">
             Codes can never give Owner or Admin.
           </p>
-          <fieldset className="field" style={{ border: "none", padding: 0 }}>
+          <fieldset className="field plain-fieldset">
             <legend>Expires after</legend>
             <div className="pill-group">
               {([1, 7, 30] as const).map((days) => (
-                <label key={days} className="pill" style={{ cursor: "pointer" }}>
+                <label key={days} className="pill">
                   <input
                     type="radio"
                     name="code-days"
@@ -159,11 +159,10 @@ export function JoinCodesTab({ workspaceId }: { workspaceId: string }) {
               inputMode="numeric"
               value={form.maxUses}
               onChange={(event) => setForm({ ...form, maxUses: event.target.value })}
-              style={{ maxWidth: 140 }}
             />
             <span className="field-hint">Leave empty for no limit until it expires.</span>
           </div>
-          <label style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+          <label className="checkbox field">
             <input
               type="checkbox"
               checked={form.approval}
@@ -177,16 +176,12 @@ export function JoinCodesTab({ workspaceId }: { workspaceId: string }) {
         </form>
 
         {created && (
-          <div
-            className="card"
-            style={{ marginTop: 20, padding: 16, borderStyle: "dashed" }}
-            role="status"
-          >
-            <div className="eyebrow">New code · shown only now</div>
-            <p className="mono" style={{ fontSize: 28, letterSpacing: "0.08em", margin: "8px 0" }}>
+          <div className="new-code" role="status">
+            <div className="mini-title">New code · shown only now</div>
+            <p className="mono">
               {created.code}
             </p>
-            <div style={{ display: "flex", gap: 8 }}>
+            <div className="button-row">
               <Button size="sm" onClick={() => copy(created.code, "Code")}>
                 Copy code
               </Button>
@@ -198,11 +193,11 @@ export function JoinCodesTab({ workspaceId }: { workspaceId: string }) {
         )}
       </section>
 
-      <div style={{ display: "grid", gap: 24, alignContent: "start" }}>
+      <div className="codes-side">
         <JoinRequestsTab workspaceId={workspaceId} roles={grantable} />
-        <section className="card" style={{ overflowX: "auto" }} aria-label="Join codes">
+        <section aria-label="Join codes">
           {codes.data && codes.data.length === 0 ? (
-            <p className="empty-state">No join codes yet.</p>
+            <EmptyState icon="lock" title="No join codes yet.">Create one, then share the code or its link with the person joining.</EmptyState>
           ) : (
             <div className="table-wrap">
               <table className="table">
@@ -228,14 +223,14 @@ export function JoinCodesTab({ workspaceId }: { workspaceId: string }) {
                         {code.requires_approval && (
                           <>
                             {" "}
-                            <Badge tone="info">approval</Badge>
+                            <Badge tone="info" icon="user">approval</Badge>
                           </>
                         )}
                       </td>
-                      <td className="mono">
+                      <td className="number">
                         {code.uses} / {code.max_uses ?? "∞"}
                       </td>
-                      <td className="mono">
+                      <td>
                         {code.status === "active"
                           ? dateFormat.format(new Date(code.expires_at))
                           : STATUS_TEXT[code.status]}

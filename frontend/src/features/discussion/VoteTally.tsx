@@ -2,6 +2,7 @@ import { ApiError } from "../../api/client";
 import { useParams } from "react-router-dom";
 import { usePermissions } from "../../app/usePermissions";
 import { Button } from "../../components/Button";
+import { Icon } from "../../components/Icon";
 import { useToast } from "../../components/Toast";
 import { useVote, useVotes } from "./api";
 
@@ -23,18 +24,20 @@ export function VoteTally({ changeRequestId }: VoteTallyProps) {
   return (
     <p className="vote-tally small">
       <span>
-        Stakeholders: ▲ {data.support} support · ▼ {data.oppose} oppose
+        Stakeholders: {data.support} support, {data.oppose} oppose
       </span>{" "}
       <span className="muted">(not a review; votes never decide)</span>{" "}
       {can("req.vote") && (
         <>
           <Button size="sm" variant="ghost" aria-pressed={data.mine === "support"}
             onClick={() => vote.mutate(data.mine === "support" ? null : { stance: "support" }, { onError: fail })}>
-            ▲ Support
+            <Icon name="up" size={13} />
+            Support
           </Button>
           <Button size="sm" variant="ghost" aria-pressed={data.mine === "oppose"}
             onClick={() => vote.mutate(data.mine === "oppose" ? null : { stance: "oppose" }, { onError: fail })}>
-            ▼ Oppose
+            <Icon name="down" size={13} />
+            Oppose
           </Button>
         </>
       )}

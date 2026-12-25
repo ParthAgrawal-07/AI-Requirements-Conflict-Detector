@@ -3,6 +3,9 @@ import { useParams, useSearchParams } from "react-router-dom";
 import { useProjectRealtime } from "../../app/socket";
 import { usePermissions } from "../../app/usePermissions";
 import { Button } from "../../components/Button";
+import { EmptyState } from "../../components/EmptyState";
+import { Icon } from "../../components/Icon";
+import { Loading } from "../../components/Loading";
 import { ChangesPanel } from "../analytics/ChangesPanel";
 import { useMembers } from "../channels/api";
 import { RequirementPicker } from "../requirements/RequirementPicker";
@@ -74,7 +77,7 @@ export function MapPage() {
   const [groupBy, setGroupBy] = useState<GroupBy | null>(null); // null = the default for the size
   const [search, setSearch] = useState("");
   const [depth, setDepth] = useState<1 | 2>(1);
-  const [filtersOpen, setFiltersOpen] = useState(() => window.innerWidth > 760);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [table, setTable] = useState(false);
   const [highlight, setHighlight] = useState<ReadonlySet<string>>(new Set());
   const [hovered, setHovered] = useState<string | null>(null);
@@ -161,29 +164,55 @@ export function MapPage() {
   return (
     <div className="page map-page" ref={screen}>
       <header className="page-header">
-        <h1>Map</h1>
-        <span className="muted small">
-          {data
-            ? readOnly
-              ? `${data.nodes.length} requirements · ${historic.data?.label ?? ""} (read-only)`
-              : `${data.nodes.length} requirements · revision ${graph.data?.revision ?? ""}`
-            : ""}
-        </span>
-        <FullScreenButton target={screen} />
+        <div>
+          <h1>Map</h1>
+          <p className="page-sub">
+            {data
+              ? readOnly
+                ? `${data.nodes.length} requirements · ${historic.data?.label ?? ""} (read-only)`
+                : `${data.nodes.length} requirements · revision ${graph.data?.revision ?? ""}`
+              : "Requirements and how they hang together"}
+          </p>
+        </div>
+        <div className="page-actions">
+          <Button aria-pressed={table} onClick={() => setTable(!table)}>
+            <Icon name="list" />
+            Table view
+          </Button>
+          <FullScreenButton target={screen} />
+        </div>
       </header>
 
-      <div className="map-controls">
-        <button type="button" className="pill" aria-pressed={table} onClick={() => setTable(!table)}>
-          Table view
-        </button>
+      <div className="map-explore">
+        <RequirementPicker
+          projectId={projectId}
+          label="Show the relationships of one requirement"
+          value={aroundId ?? ""}
+          onChange={(id) => explore(id || null)}
+          lazy
+        />
         <Legend />
+        {aroundId && data && (
+          <p role="status">
+            {nodes.length === 0
+              ? `${around ? (around.label ?? "This requirement") : "This requirement"} is not on the map with these filters.`
+              : `Showing ${around?.label ?? "one requirement"} and ${nodes.length - 1} related within ${depth === 1 ? "1 hop" : "2 hops"}.`}{" "}
+            <Button size="sm" variant="ghost" onClick={() => explore(null)}>
+              Show the whole map
+            </Button>
+          </p>
+        )}
       </div>
+
       <details
         className="map-options"
         open={filtersOpen}
         onToggle={(event) => setFiltersOpen(event.currentTarget.open)}
       >
-        <summary>Layers and filters</summary>
+        <summary>
+          <Icon name="filter" size={15} />
+          Layers and filters
+        </summary>
         <div className="map-toolbar" role="toolbar" aria-label="Map filters">
           <PreviewLayer
             projectId={projectId}
@@ -263,33 +292,7 @@ export function MapPage() {
         </div>
       </details>
 
-      <div className="map-explore">
-        <RequirementPicker
-          projectId={projectId}
-          label="Show the relationships of one requirement"
-          value={aroundId ?? ""}
-          onChange={(id) => explore(id || null)}
-          lazy
-        />
-        {aroundId && data && (
-          <p role="status">
-            {nodes.length === 0
-              ? `${around ? (around.label ?? "This requirement") : "This requirement"} is not on the map with these filters.`
-              : `Showing ${around?.label ?? "one requirement"} and ${nodes.length - 1} related within ${depth === 1 ? "1 hop" : "2 hops"}.`}{" "}
-            <Button size="sm" variant="ghost" onClick={() => explore(null)}>
-              Show the whole map
-            </Button>
-          </p>
-        )}
-      </div>
-
-      <TimeSlider
-        points={revisions.data ?? []}
-        value={snapshotId}
-        onChange={(id) => setSnapshotId(id)}
-      />
-
-      {(readOnly ? historic.isLoading : graph.isLoading) && <p className="muted">Loading the map…</p>}
+      {(readOnly ? historic.isLoading : graph.isLoading) && <Loading label="Loading the map…" lines={8} />}
       {graph.isError && <p role="alert">The map could not be loaded.</p>}
       <div className="map-body">
         <div className="map-main">
@@ -312,11 +315,15 @@ export function MapPage() {
               />
             ))}
           {data && data.nodes.length === 0 && (
-            <p className="empty-state">
-              No requirements yet. Upload an SRS or propose a requirement: it appears here as soon as it
-              is analysed.
-            </p>
+            <EmptyState icon="map" title="No requirements yet">
+              Upload an SRS or propose a requirement: it appears here as soon as it is analysed.
+            </EmptyState>
           )}
+          <TimeSlider
+            points={revisions.data ?? []}
+            value={snapshotId}
+            onChange={(id) => setSnapshotId(id)}
+          />
           {!readOnly && <ChangesFeed items={feed} onSelect={(ids) => setHighlight(new Set(ids))} />}
         </div>
         <ChangesPanel

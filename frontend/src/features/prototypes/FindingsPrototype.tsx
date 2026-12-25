@@ -61,7 +61,7 @@ const SAMPLES: Finding[] = [
 export function FindingsPrototype() {
   return (
     <div className="page grid-paper" style={{ minHeight: "100%" }}>
-      <div className="eyebrow">Prototype · not connected to data</div>
+      <div className="mini-title">Prototype · not connected to data</div>
       <h1>Findings</h1>
       <p className="muted">Task: could you write a test case from each finding?</p>
       <div className="finding-list">

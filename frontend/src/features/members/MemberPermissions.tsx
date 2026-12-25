@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { ApiError } from "../../api/client";
+import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { Drawer } from "../../components/Drawer";
+import { Loading } from "../../components/Loading";
 import { useToast } from "../../components/Toast";
 import { useMemberPermissions, usePermissionCatalogue, useSetMemberPermissions, type Member } from "./api";
 
@@ -76,7 +78,7 @@ export function MemberPermissions({
         Role: <strong>{member.role.name}</strong>. Tick to give a permission, untick to take it away; only the
         differences from the role are stored.
       </p>
-      {current.isLoading && <p className="muted">Loading…</p>}
+      {current.isLoading && <Loading />}
       {groups.map((group) => (
         <fieldset key={group} className="perm-group">
           <legend>{group}</legend>
@@ -92,11 +94,11 @@ export function MemberPermissions({
                     disabled={p.name === "workspace.manage"}
                     onChange={() => toggle(p.name)}
                   />{" "}
-                  <span className="mono">{p.name}</span>
+                  <span className="permission-name">{p.name}</span>
                   {diff && (
-                    <span className={`tag ${checked.has(p.name) ? "tag-given" : "tag-taken"}`}>
+                    <Badge tone={checked.has(p.name) ? "approved" : "conflict"} icon={checked.has(p.name) ? "plus" : "minus"}>
                       {checked.has(p.name) ? "Given" : "Taken away"}
-                    </span>
+                    </Badge>
                   )}
                   <span className="muted small perm-desc">{p.description}</span>
                 </label>

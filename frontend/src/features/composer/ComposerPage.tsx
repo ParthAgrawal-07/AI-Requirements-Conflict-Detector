@@ -4,6 +4,8 @@ import { ApiError } from "../../api/client";
 import { useAuth } from "../../app/auth";
 import { usePermissions } from "../../app/usePermissions";
 import { Button } from "../../components/Button";
+import { Icon } from "../../components/Icon";
+import { Loading } from "../../components/Loading";
 import { useToast } from "../../components/Toast";
 import { useChannels, useMembers } from "../channels/api";
 import type { Prefill } from "../findings/suggestions";
@@ -182,7 +184,7 @@ function Composer() {
     [drafts.data, draftId],
   );
 
-  if (permissionsLoading) return <p className="page">Loading…</p>;
+  if (permissionsLoading) return <div className="page"><Loading /></div>;
   if (!can("req.propose")) {
     return (
       <div className="page">
@@ -210,11 +212,11 @@ function Composer() {
         }
       }}
     >
-      <header className="composer-header">
+      <header className="page-header">
         <h1 id="composer-title">New requirement</h1>
         <span className="muted small" role="status">
           {saveState === "saving" && "Saving draft…"}
-          {saveState === "saved" && "Draft saved ✓"}
+          {saveState === "saved" && "Draft saved"}
           {saveState === "error" && "Draft not saved — check your connection"}
           {saveState === "dirty" && "Unsaved changes"}
         </span>
@@ -372,7 +374,8 @@ function Composer() {
                   })
                 }
               >
-                + Criterion
+                <Icon name="plus" size={14} />
+                Add a criterion
               </Button>
             )}
           </fieldset>
@@ -420,8 +423,8 @@ function Composer() {
           </p>
         )}
         <Button onClick={saveNow}>Save draft</Button>
-        <Button type="submit" variant="accent" disabled={!ready} loading={propose.isPending}>
-          Propose requirement <kbd>Ctrl ⏎</kbd>
+        <Button type="submit" variant="primary" disabled={!ready} loading={propose.isPending}>
+          Propose requirement <kbd>Ctrl Enter</kbd>
         </Button>
       </footer>
     </form>

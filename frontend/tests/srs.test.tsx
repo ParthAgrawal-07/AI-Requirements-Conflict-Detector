@@ -208,7 +208,7 @@ describe("BaselineList exports", () => {
       path: "/w/:workspaceId/p/:projectId/baselines",
     });
 
-    expect(screen.getByRole("link", { name: "Updated SRS →" })).toHaveAttribute("href", "/w/w1/p/p1/baselines/srs");
+    expect(screen.getByRole("link", { name: "Updated SRS" })).toHaveAttribute("href", "/w/w1/p/p1/baselines/srs");
     expect(await screen.findByRole("button", { name: "Export v1.0 as PDF" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Template DOCX" })).toBeInTheDocument();
     expect(await screen.findByText(/Not included: 3 proposed requirements/)).toBeInTheDocument();

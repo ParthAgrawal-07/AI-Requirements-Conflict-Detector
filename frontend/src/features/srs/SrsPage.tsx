@@ -1,9 +1,12 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { apiDownload } from "../../api/download";
 import { usePermissions } from "../../app/usePermissions";
+import { BackLink } from "../../components/BackLink";
 import { Button } from "../../components/Button";
+import { Loading } from "../../components/Loading";
+import { Mark } from "../../components/Mark";
 import { useToast } from "../../components/Toast";
 import { useDiscard, useFidelity, usePublish, useSrs, useSrsCompare, useSrsList, type Srs, type SrsDetail } from "./api";
 import { ExcludedBanner } from "./ExcludedBanner";
@@ -24,9 +27,7 @@ export function SrsPage() {
 
   return (
     <div className="page srs-page">
-      <p>
-        <Link to={`/w/${workspaceId}/p/${projectId}/baselines`}>← Baselines</Link>
-      </p>
+      <BackLink to={`/w/${workspaceId}/p/${projectId}/baselines`}>Baselines</BackLink>
       <header className="page-header">
         <h1>Updated SRS</h1>
         {published[0] && (
@@ -36,7 +37,7 @@ export function SrsPage() {
           </span>
         )}
       </header>
-      {list.isLoading && <p className="muted">Loading…</p>}
+      {list.isLoading && <Loading />}
       {!list.isLoading && !draftId && <ReadinessCard onCreated={setOpenedId} />}
       {draftId && <Draft projectId={projectId} srsId={draftId} onClosed={() => setOpenedId(null)} />}
       <Published versions={published} />
@@ -47,12 +48,12 @@ export function SrsPage() {
 function Draft({ projectId, srsId, onClosed }: { projectId: string; srsId: string; onClosed: () => void }) {
   const srs = useSrs(srsId);
   const data = srs.data;
-  if (!data) return srs.isLoading ? <p className="muted">Loading the draft…</p> : null;
+  if (!data) return srs.isLoading ? <Loading label="Loading the draft…" /> : null;
   if (data.status === "published" || data.status === "discarded") return null;
   return (
     <section aria-label="Review">
-      <header className="row-actions">
-        <h2>Review · SRS draft</h2>
+      <header className="srs-review-head">
+        <h2>Review the SRS draft</h2>
         <span className="muted small">
           {data.sections_accepted} of {data.sections_total} sections accepted · Fidelity:{" "}
           {data.fidelity ? (data.fidelity.passed ? "passed" : "failed") : "not run"}
@@ -91,7 +92,7 @@ function Gate({ projectId, srs, onClosed }: { projectId: string; srs: SrsDetail;
           </ul>
         </div>
       )}
-      {report?.passed && <p className="small">✓ Every baseline requirement appears once, verbatim; nothing else does.</p>}
+      {report?.passed && <p className="small icon-line"><Mark state="ok" words="" />Every baseline requirement appears once, verbatim; nothing else does.</p>}
       <div className="row-actions">
         {can("srs.generate") && (
           <Button loading={fidelity.isPending} disabled={srs.status !== "draft"}
@@ -133,7 +134,7 @@ function Published({ versions }: { versions: Srs[] }) {
     );
   return (
     <section aria-label="Published versions">
-      <h2>Published</h2>
+      <h2 className="section-title">Published</h2>
       <ExcludedBanner openItemsPath={`/srs/${latest.id}/open-items`} name={`srs-${latest.version_label}`} />
       <div className="table-wrap">
         <table className="table">
@@ -154,7 +155,7 @@ function Published({ versions }: { versions: Srs[] }) {
                 </td>
                 <td>{v.baseline_revision}</td>
                 <td>
-                  {v.published_at ? new Date(v.published_at).toLocaleString() : "—"}
+                  {v.published_at ? new Date(v.published_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "—"}
                   {v.published_by_name && ` · ${v.published_by_name}`}
                 </td>
                 <td>

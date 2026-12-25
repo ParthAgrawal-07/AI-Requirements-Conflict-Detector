@@ -4,10 +4,17 @@ import { ApiError } from "../../api/client";
 import { apiDownload } from "../../api/download";
 import { usePermissions } from "../../app/usePermissions";
 import { Button } from "../../components/Button";
+import { EmptyState } from "../../components/EmptyState";
+import { Icon } from "../../components/Icon";
+import { Loading } from "../../components/Loading";
 import { useToast } from "../../components/Toast";
 import { ExcludedBanner } from "../srs/ExcludedBanner";
 import { useBaselines, useFreezeBaseline } from "./api";
 import { CompareView } from "./CompareView";
+
+function when(iso: string): string {
+  return new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+}
 
 /** Baselines (US-40): labelled, frozen snapshots of the agreed requirements, and the comparison
  *  of any two ("v1.1" against "v1.0"). Freezing needs ``baseline.manage``. */
@@ -55,13 +62,16 @@ export function BaselineList() {
       <header className="page-header">
         <div>
           <h1>Baselines</h1>
-          <p className="muted" style={{ margin: 0 }}>
+          <p className="page-sub">
             Frozen snapshots of the approved and implemented requirements. Snapshots never change.
           </p>
         </div>
         <div className="page-actions">
-          <Link to={`/w/${workspaceId}/p/${projectId}/traceability`}>Traceability →</Link>
-          <Link to={`/w/${workspaceId}/p/${projectId}/baselines/srs`}>Updated SRS →</Link>
+          <Link className="btn" to={`/w/${workspaceId}/p/${projectId}/traceability`}>Traceability</Link>
+          <Link className="btn btn-primary" to={`/w/${workspaceId}/p/${projectId}/baselines/srs`}>
+            <Icon name="file" />
+            Updated SRS
+          </Link>
         </div>
       </header>
 
@@ -72,13 +82,13 @@ export function BaselineList() {
       />
 
       {can("baseline.manage") && (
-        <form className="inline-form" onSubmit={submit} aria-label="Freeze a baseline">
+        <form className="inline-form sheet-form" onSubmit={submit} aria-label="Freeze a baseline">
           <label>
-            Label{" "}
+            Label
             <input value={label} onChange={(event) => setLabel(event.target.value)} placeholder="v1.1" maxLength={80} required />
           </label>
           <label>
-            Note{" "}
+            Note
             <input value={note} onChange={(event) => setNote(event.target.value)} placeholder="Sign-off with the client" />
           </label>
           <Button variant="primary" type="submit" loading={freeze.isPending}>
@@ -87,14 +97,11 @@ export function BaselineList() {
         </form>
       )}
 
-      {baselines.isLoading && <p className="muted">Loading…</p>}
+      {baselines.isLoading && <Loading />}
       {!baselines.isLoading && list.length === 0 && (
-        <div className="placeholder">
-          <p className="placeholder-title">No baselines yet</p>
-          <p className="muted">
-            Freeze a baseline to keep a snapshot of the agreed requirements you can compare later.
-          </p>
-        </div>
+        <EmptyState icon="baselines" title="No baselines yet">
+          Freeze a baseline to keep a snapshot of the agreed requirements you can compare later.
+        </EmptyState>
       )}
       {list.length > 0 && (
         <div className="table-wrap">
@@ -120,7 +127,7 @@ export function BaselineList() {
                   <td>{row.requirement_count}</td>
                   <td>{row.baseline_revision}</td>
                   <td>{row.created_by_name ?? "—"}</td>
-                  <td>{new Date(row.created_at).toLocaleString()}</td>
+                  <td>{when(row.created_at)}</td>
                   <td>
                     {(["docx", "pdf", "md"] as const).map((format) => (
                       <Button key={format} size="sm" variant="ghost" aria-label={`Export ${row.label} as ${format.toUpperCase()}`}
@@ -139,7 +146,8 @@ export function BaselineList() {
                       }}
                       aria-pressed={base === row.id}
                     >
-                      {base === row.id ? "✓ From" : "Set as from"}
+                      {base === row.id && <Icon name="check" size={13} />}
+                      {base === row.id ? "From" : "Set as from"}
                     </Button>
                     <Button
                       size="sm"
@@ -150,7 +158,8 @@ export function BaselineList() {
                       }}
                       aria-pressed={target === row.id}
                     >
-                      {target === row.id ? "✓ To" : "Set as to"}
+                      {target === row.id && <Icon name="check" size={13} />}
+                      {target === row.id ? "To" : "Set as to"}
                     </Button>
                   </td>
                 </tr>
@@ -162,7 +171,7 @@ export function BaselineList() {
 
       {list.length > 1 && (
         <section aria-labelledby="compare-title" className="compare-panel">
-          <h2 id="compare-title">Compare two baselines</h2>
+          <h2 id="compare-title" className="section-title">Compare two baselines</h2>
           <div className="inline-form">
             <label>
               From{" "}
@@ -184,7 +193,7 @@ export function BaselineList() {
                 setTarget(base);
               }}
             >
-              ⇄
+              <Icon name="swap" />
             </Button>
             <label>
               To{" "}

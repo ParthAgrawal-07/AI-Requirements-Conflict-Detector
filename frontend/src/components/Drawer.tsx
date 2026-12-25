@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from "react";
 import type { ReactNode } from "react";
+import { Icon } from "./Icon";
 
 export interface DrawerProps {
   open: boolean;
@@ -7,6 +8,8 @@ export interface DrawerProps {
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
+  /** "center" for something quick over the page, such as Go to; a side panel otherwise. */
+  placement?: "side" | "center";
 }
 
 // Drawers can open another dialog. Only the top one owns Escape and Tab.
@@ -17,7 +20,7 @@ const FOCUSABLE_SELECTOR =
 
 /** A side panel used as a modal dialog: focus moves in, Escape and the backdrop close it,
  *  focus is trapped inside the panel, and focus returns to whatever opened it. */
-export function Drawer({ open, title, onClose, children, footer }: DrawerProps) {
+export function Drawer({ open, title, onClose, children, footer, placement = "side" }: DrawerProps) {
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
 
@@ -79,7 +82,7 @@ export function Drawer({ open, title, onClose, children, footer }: DrawerProps) 
 
   if (!open) return null;
   return (
-    <div className="drawer-backdrop" onMouseDown={onClose}>
+    <div className="drawer-backdrop" data-placement={placement} onMouseDown={onClose}>
       <div
         ref={panel}
         className="drawer"
@@ -92,6 +95,7 @@ export function Drawer({ open, title, onClose, children, footer }: DrawerProps) 
         <header className="drawer-header">
           <h2 id={titleId}>{title}</h2>
           <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
+            <Icon name="close" size={14} />
             Close
           </button>
         </header>

@@ -1,8 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
+import { EmptyState } from "../../components/EmptyState";
 import { Icon } from "../../components/Icon";
 import { Button } from "../../components/Button";
 import { Badge } from "../../components/Badge";
+import { Loading } from "../../components/Loading";
 import { useWorkspaceDashboard, type WorkspaceRow } from "../dashboard/api";
 import { useProjects, useWorkspaces } from "./api";
 
@@ -26,7 +28,7 @@ export function WorkspaceHomePage({ actions }: { actions?: ReactNode }) {
 
   return (
     <div className="page workspace-home">
-      <div className="page-header welcome">
+      <div className="page-header home-head">
         <div>
           <h1>{workspace?.name ?? "Workspace"}</h1>
           <p className="page-sub">
@@ -52,7 +54,7 @@ export function WorkspaceHomePage({ actions }: { actions?: ReactNode }) {
           </label>
         )}
       </div>
-      {projects.isLoading && <p role="status" className="page-state">Loading projects…</p>}
+      {projects.isLoading && <Loading label="Loading projects…" />}
       {projects.isError && (
         <div className="placeholder" role="alert">
           <p className="placeholder-title">Could not load projects</p>
@@ -60,10 +62,9 @@ export function WorkspaceHomePage({ actions }: { actions?: ReactNode }) {
         </div>
       )}
       {projects.data?.items.length === 0 && (
-        <div className="placeholder">
-          <p className="placeholder-title">No projects yet</p>
-          <p className="muted">Projects you create or are added to appear here.</p>
-        </div>
+        <EmptyState icon="projects" title="No projects yet">
+          Projects you create or are added to appear here.
+        </EmptyState>
       )}
       {projects.data && projects.data.items.length > 0 && matches.length === 0 && (
         <p className="muted">No project matches “{find.trim()}”.</p>

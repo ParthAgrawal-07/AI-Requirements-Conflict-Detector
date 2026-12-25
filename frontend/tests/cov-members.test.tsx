@@ -271,7 +271,7 @@ describe("RoleEditor and RolesTab (US-49)", () => {
   it("works before the catalogue loads", async () => {
     mockApi({ "GET /api/v1/workspaces/w1/roles": ROLES, ...perms(["roles.manage"]) });
     const { user } = renderWithProviders(<RolesTab workspaceId="w1" />);
-    await user.click(await screen.findByRole("button", { name: "+ Custom role" }));
+    await user.click(await screen.findByRole("button", { name: "Custom role" }));
     expect(await screen.findByRole("dialog", { name: "New custom role" })).toBeInTheDocument();
   });
 });
@@ -419,9 +419,9 @@ describe("JoinRequestsTab (US-25)", () => {
     });
     const { user } = renderWithProviders(<JoinRequestsTab workspaceId="w1" roles={ROLES} />);
     expect(await screen.findByText("3 waiting")).toBeInTheDocument();
-    expect(screen.getByText("5 minutes ago")).toBeInTheDocument();
-    expect(screen.getByText("3 hours ago")).toBeInTheDocument();
-    expect(screen.getByText("3 days ago")).toBeInTheDocument();
+    expect(screen.getByText(/5 minutes ago/)).toBeInTheDocument();
+    expect(screen.getByText(/3 hours ago/)).toBeInTheDocument();
+    expect(screen.getByText(/3 days ago/)).toBeInTheDocument();
 
     const ana = screen.getByText("Ana").closest("li")!;
     await user.click(within(ana).getByRole("button", { name: "Deny" }));

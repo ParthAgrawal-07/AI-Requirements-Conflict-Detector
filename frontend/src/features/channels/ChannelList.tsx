@@ -6,6 +6,7 @@ import { usePermissions } from "../../app/usePermissions";
 import { Icon } from "../../components/Icon";
 import { Button } from "../../components/Button";
 import { Drawer } from "../../components/Drawer";
+import { Loading } from "../../components/Loading";
 import { useChannels, useCreateChannel } from "./api";
 
 export interface ChannelListProps {
@@ -23,7 +24,7 @@ export function ChannelList({ workspaceId, projectId }: ChannelListProps) {
 
   return (
     <div className="nav-group">
-      <div className="eyebrow nav-group-title">
+      <div className="nav-title">
         Channels
         {can("channel.manage") && (
           <button type="button" className="btn btn-ghost btn-sm" aria-label="New channel" onClick={() => setCreating(true)}>
@@ -31,7 +32,7 @@ export function ChannelList({ workspaceId, projectId }: ChannelListProps) {
           </button>
         )}
       </div>
-      {channels.isLoading && <p className="muted small">Loading…</p>}
+      {channels.isLoading && <Loading label="Loading channels…" lines={2} />}
       {channels.isError && !channels.data && (
         <p className="muted small" role="status">
           Could not load channels.{" "}
@@ -43,7 +44,8 @@ export function ChannelList({ workspaceId, projectId }: ChannelListProps) {
       {channels.data?.length === 0 && <p className="muted small">No channels yet.</p>}
       {channels.data?.map((channel) => (
         <NavLink key={channel.id} to={`${base}/${channel.id}`} className="nav-link channel-link">
-          <Icon name={channel.is_private ? "lock" : "hash"} /> {channel.name}
+          <Icon name={channel.is_private ? "lock" : "hash"} />
+          <span>{channel.name}</span>
           {channel.unread_count > 0 && (
             <span className="unread" aria-label={`${channel.unread_count} unread`}>
               {channel.unread_count}

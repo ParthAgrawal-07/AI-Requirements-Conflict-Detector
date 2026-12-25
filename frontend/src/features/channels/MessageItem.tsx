@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useAuth } from "../../app/auth";
+import { Avatar } from "../../components/Avatar";
 import { Badge } from "../../components/Badge";
+import { BrandMark } from "../../components/BrandMark";
 import { Button } from "../../components/Button";
 import { useDeleteMessage, useEditMessage, type Member, type Message } from "./api";
 import { Composer } from "./Composer";
@@ -52,66 +54,69 @@ export function MessageItem({ message, members, canPost, onOpenThread }: Message
       className={`message message-${message.kind}`}
       aria-label={author ? `Message from ${author.full_name}` : "Message from the app"}
     >
-      <header className="message-header">
-        <strong>{author ? author.full_name : "CohereSpace"}</strong>
-        {author && !author.is_member && <span className="muted"> (former member)</span>}{" "}
-        <time className="muted" dateTime={message.created_at} title={fullDateTime(message.created_at)}>
-          {time(message.created_at)}
-        </time>
-        {message.edited_at && !message.deleted && <span className="muted"> · edited</span>}
-        {message.kind === "requirement_post" && (
-          <Badge tone="proposed" icon="📄">
-            {typeof message.payload?.label === "string" ? `${message.payload.label} · ` : ""}
-            Requirement · Proposed
-          </Badge>
+      {author ? <Avatar name={author.full_name} /> : <span className="avatar avatar-sm avatar-app"><BrandMark size={18} /></span>}
+      <div className="message-main">
+        <header className="message-header">
+          <strong>{author ? author.full_name : "CohereSpace"}</strong>
+          {author && !author.is_member && <span className="muted"> (former member)</span>}{" "}
+          <time className="muted" dateTime={message.created_at} title={fullDateTime(message.created_at)}>
+            {time(message.created_at)}
+          </time>
+          {message.edited_at && !message.deleted && <span className="muted"> · edited</span>}
+          {message.kind === "requirement_post" && (
+            <Badge tone="proposed" icon="file">
+              {typeof message.payload?.label === "string" ? `${message.payload.label} · ` : ""}
+              Requirement · Proposed
+            </Badge>
+          )}
+        </header>
+        {editing ? (
+          <Composer
+            label="Edit message"
+            members={members}
+            initial={segments(message.body, names)
+              .map((part) => (part.kind === "text" ? part.text : `@${part.name}`))
+              .join("")}
+            initialPicked={message.mentions.flatMap((id) => (names.has(id) ? [{ userId: id, name: names.get(id) ?? "" }] : []))}
+            submitLabel="Save"
+            onCancel={() => setEditing(false)}
+            onSend={async (body) => {
+              await edit.mutateAsync({ id: message.id, body });
+              setEditing(false);
+            }}
+          />
+        ) : message.kind === "analysis_card" ? (
+          <ResultCard message={message} />
+        ) : (
+          <MessageBody message={message} names={names} />
         )}
-      </header>
-      {editing ? (
-        <Composer
-          label="Edit message"
-          members={members}
-          initial={segments(message.body, names)
-            .map((part) => (part.kind === "text" ? part.text : `@${part.name}`))
-            .join("")}
-          initialPicked={message.mentions.flatMap((id) => (names.has(id) ? [{ userId: id, name: names.get(id) ?? "" }] : []))}
-          submitLabel="Save"
-          onCancel={() => setEditing(false)}
-          onSend={async (body) => {
-            await edit.mutateAsync({ id: message.id, body });
-            setEditing(false);
-          }}
-        />
-      ) : message.kind === "analysis_card" ? (
-        <ResultCard message={message} />
-      ) : (
-        <MessageBody message={message} names={names} />
-      )}
-      <footer className="message-actions">
-        {onOpenThread && message.parent_id === null && !message.deleted && (
-          <Button variant="ghost" size="sm" onClick={() => onOpenThread(message)}>
-            {message.reply_count > 0
-              ? `${message.reply_count} ${message.reply_count === 1 ? "reply" : "replies"}`
-              : "Reply in thread"}
-          </Button>
-        )}
-        {editable && !editing && (
-          <>
-            <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
-              Edit
+        <footer className="message-actions">
+          {onOpenThread && message.parent_id === null && !message.deleted && (
+            <Button variant="ghost" size="sm" onClick={() => onOpenThread(message)}>
+              {message.reply_count > 0
+                ? `${message.reply_count} ${message.reply_count === 1 ? "reply" : "replies"}`
+                : "Reply in thread"}
             </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              loading={remove.isPending}
-              onClick={() => {
-                if (window.confirm("Delete this message? Replies stay in the thread.")) remove.mutate(message);
-              }}
-            >
-              Delete
-            </Button>
-          </>
-        )}
-      </footer>
+          )}
+          {editable && !editing && (
+            <>
+              <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
+                Edit
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                loading={remove.isPending}
+                onClick={() => {
+                  if (window.confirm("Delete this message? Replies stay in the thread.")) remove.mutate(message);
+                }}
+              >
+                Delete
+              </Button>
+            </>
+          )}
+        </footer>
+      </div>
     </article>
   );
 }

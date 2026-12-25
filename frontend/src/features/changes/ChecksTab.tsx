@@ -1,6 +1,8 @@
 import { ApiError } from "../../api/client";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
+import { Loading } from "../../components/Loading";
+import { Mark, type MarkState } from "../../components/Mark";
 import { useToast } from "../../components/Toast";
 import { useChecks, useRerunChecks, type Check, type CheckStatus, type DeltaGroup, type Report } from "./api";
 
@@ -9,7 +11,7 @@ export interface ChecksTabProps {
   canRerun: boolean;
 }
 
-export const CHECK_ICON: Record<CheckStatus, string> = { pending: "…", pass: "✓", warning: "⚠", fail: "✗", info: "ⓘ" };
+const CHECK_MARK: Record<CheckStatus, MarkState> = { pending: "wait", pass: "ok", warning: "warn", fail: "no", info: "info" };
 const CHECK_WORD: Record<CheckStatus, string> = {
   pending: "Pending",
   pass: "Passed",
@@ -32,7 +34,7 @@ export function ChecksTab({ changeRequestId, canRerun }: ChecksTabProps) {
   const checks = useChecks(changeRequestId);
   const rerun = useRerunChecks(changeRequestId);
   const notify = useToast();
-  if (checks.isLoading) return <p className="muted">Loading the checks…</p>;
+  if (checks.isLoading) return <Loading label="Loading the checks…" />;
   if (checks.isError || !checks.data) return <p role="alert">The checks could not be loaded.</p>;
   const { state, stale_reasons, report } = checks.data;
 
@@ -96,7 +98,7 @@ export function ChecksTab({ changeRequestId, canRerun }: ChecksTabProps) {
       <Affected report={report} />
       {report.narrative && (
         <section aria-label="AI summary" className="narrative">
-          <h3 className="eyebrow">
+          <h3 className="mini-title">
             Summary <Badge tone="ai">AI</Badge>
           </h3>
           <p>{report.narrative.summary}</p>
@@ -120,7 +122,7 @@ export function ChecksTab({ changeRequestId, canRerun }: ChecksTabProps) {
 function FindingsDelta({ report }: { report: Report }) {
   return (
     <section aria-label="Findings delta" className="findings-delta">
-      <h3 className="eyebrow">Findings delta</h3>
+      <h3 className="mini-title">Findings delta</h3>
       <ul className="delta-counts">
         {DELTA.map(({ group, title }) => (
           <li key={group}>
@@ -134,7 +136,7 @@ function FindingsDelta({ report }: { report: Report }) {
           <ul className="delta-list">
             {report.findings_delta[group]?.map((entry, index) => (
               <li key={entry.finding_id ?? `${group}-${index}`}>
-                <span className="mono">{entry.labels.join(" ↔ ")}</span> · {entry.category}{" "}
+                <strong>{entry.labels.join(" ↔ ")}</strong> · {entry.category}{" "}
                 <span className="muted small">({SOURCE[entry.source] ?? entry.source})</span>
                 <br />
                 <span className="small">{entry.reason}</span>
@@ -150,10 +152,8 @@ function FindingsDelta({ report }: { report: Report }) {
 function CheckRow({ check }: { check: Check }) {
   const labels = Array.isArray(check.details.labels) ? (check.details.labels as unknown[]).map(String) : [];
   return (
-    <li className={`check check-${check.status}`}>
-      <span className="check-icon" aria-hidden="true">
-        {CHECK_ICON[check.status]}
-      </span>
+    <li className="check">
+      <Mark state={CHECK_MARK[check.status]} words="" />
       <span>
         <strong>{check.title}</strong> <span className="sr-only">{CHECK_WORD[check.status]}: </span>
         <span className="muted small">{CHECK_WORD[check.status]}</span>
@@ -162,7 +162,7 @@ function CheckRow({ check }: { check: Check }) {
         {labels.length > 0 && (
           <details>
             <summary className="small">Which requirements</summary>
-            <span className="mono small">{labels.join(", ")}</span>
+            <span className="small">{labels.join(", ")}</span>
           </details>
         )}
       </span>
@@ -181,8 +181,8 @@ function Affected({ report }: { report: Report }) {
       <ul className="delta-list">
         {report.affected.map((affected) => (
           <li key={affected.requirement_id}>
-            <span className="mono">{affected.label}</span>
-            {affected.is_protected && <span aria-label="protected"> ⚑</span>} · {affected.reason}{" "}
+            <strong>{affected.label}</strong>
+            {affected.is_protected && " (protected)"} · {affected.reason}{" "}
             <span className="muted small">({affected.status})</span>
           </li>
         ))}

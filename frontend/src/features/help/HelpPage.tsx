@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { Badge } from "../../components/Badge";
 
 interface Topic {
   id: string;
@@ -54,17 +55,17 @@ const TOPICS: Topic[] = [
       <>
         <p>
           A change request proposes new wording for one requirement, like a pull request. Start it from the{" "}
-          <strong>Change requests</strong> tab with <strong>+ New change request</strong>, or from a requirement on the
+          <strong>Change requests</strong> tab with <strong>New change request</strong>, or from a requirement on the
           map or an issue.
         </p>
         <p>
           Reviewers are asked automatically (the owner, people whose requirements conflict, compliance for protected
-          ones). When your review is needed you see an orange <em>Your review is required</em> tag in the list, on the
+          ones). When your review is needed you see an orange <span className="badge badge-you">Your review is required</span> tag in the list, on the
           change request and in your inbox. Approve, request changes, or comment.
         </p>
         <p>
-          Tags: <span className="tag tag-review">Awaiting review</span> <span className="tag tag-warn">Changes requested</span>{" "}
-          <span className="tag tag-given">Ready to merge</span> <span className="tag tag-merged">Merged</span>
+          Beside its status, each one says what it waits for: <em>Awaiting review</em>, <em>Changes requested</em> or{" "}
+          <em>Ready to merge</em>.
         </p>
       </>
     ),
@@ -76,8 +77,8 @@ const TOPICS: Topic[] = [
       <>
         <p>The map draws requirements as boxes and their links as arrows. Click a box for details.</p>
         <ul>
-          <li><strong style={{ color: "#2f7a3d" }}>Green</strong> — approved. <strong style={{ color: "#865b00" }}>Amber</strong> — proposed.</li>
-          <li><strong style={{ color: "#c2410c" }}>Orange/red</strong> — has an open conflict. <strong>Grey</strong> — deprecated or archived.</li>
+          <li><strong className="text-approved">Green</strong> — approved. <strong className="text-proposed">Amber</strong> — proposed.</li>
+          <li><strong className="text-conflict">Red</strong> — has an open conflict. <strong>Grey</strong> — deprecated or archived.</li>
           <li>Arrows are labelled with the link: depends on, conflicts with, duplicates.</li>
         </ul>
       </>
@@ -91,8 +92,8 @@ const TOPICS: Topic[] = [
         <p>
           Everyone has a role (Owner, Admin, Project Manager, Developer, …). Owners and admins can fine-tune one person:
           Members → <strong>Permissions</strong> shows the role’s defaults and lets you give or take away single
-          permissions. Changes are tagged <span className="tag tag-given">Given</span>{" "}
-          <span className="tag tag-taken">Taken away</span>, audited, and apply on that person’s next request.
+          permissions. Changes are tagged <Badge tone="approved" icon="plus">Given</Badge>{" "}
+          <Badge tone="conflict" icon="minus">Taken away</Badge>, audited, and apply on that person’s next request.
         </p>
         <p className="muted">You cannot change your own permissions, and Owner rights come only with the Owner role.</p>
       </>
@@ -128,8 +129,8 @@ const TOPICS: Topic[] = [
     title: "Inbox and notifications",
     body: (
       <p>
-        The bell counts what is waiting for you. The Inbox groups it by reason; reviews waiting on you sit at the top in
-        orange. “Mark done” clears one; “Mark all read” clears the bell. Opening the inbox keeps you in your project.
+        The bell counts what is waiting for you. The Inbox groups it by reason; reviews waiting on you sit at the top,
+        marked in orange. “Mark done” clears one; “Mark all read” clears the bell. Opening the inbox keeps you in your project.
       </p>
     ),
   },
@@ -153,7 +154,7 @@ export function HelpPage() {
         </nav>
         <div>
           {TOPICS.map((topic) => (
-            <section key={topic.id} id={topic.id} aria-labelledby={`${topic.id}-h`} className="card help-topic">
+            <section key={topic.id} id={topic.id} aria-labelledby={`${topic.id}-h`} className="help-topic">
               <h2 id={`${topic.id}-h`}>{topic.title}</h2>
               {topic.body}
             </section>
