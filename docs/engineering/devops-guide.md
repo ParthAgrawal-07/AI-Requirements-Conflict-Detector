@@ -230,8 +230,8 @@ the Azure Key Vault mounts produce. An environment variable wins over a file, so
 
 ### Monitoring
 
-`MONITORING_ENABLED=true` and `GRAFANA_PASSWORD` in `.env` start Prometheus, Alertmanager and Grafana with the next
-release (ADR-45, at most 900 MB of memory). How to open the dashboard, and what to do for each alert:
+`MONITORING_ENABLED=true` and `GRAFANA_PASSWORD` in `.env` start Prometheus, Alertmanager, Tempo and Grafana with the next
+release (ADR-45, ADR-61, at most 1.2 GB of memory). How to open the dashboard, and what to do for each alert:
 [`monitoring.md`](monitoring.md).
 
 ### Virus scan

@@ -13,8 +13,8 @@ GRAFANA_PASSWORD=...        # openssl rand -base64 24
 ALERT_EMAIL=you@example.org # needs SMTP_HOST; empty = alerts show in Grafana only
 ```
 
-The next release starts Prometheus, Alertmanager, node-exporter and Grafana (at most 900 MB of memory together, 2 GB
-of disk). None of them is reachable from outside. To open the dashboard:
+The next release starts Prometheus, Alertmanager, node-exporter, Tempo and Grafana (at most 1.2 GB of memory
+together, 2 GB of disk for the numbers and a week of traces). None of them is reachable from outside. To open the dashboard:
 
 ```bash
 ssh -L 3000:localhost:3000 <host>    # then http://localhost:3000, user admin
@@ -26,7 +26,23 @@ One machine cannot report its own death. Add an outside check of `https://<site>
 the request ID, without the message, variables, request or user (`app/core/error_reporting.py`).
 
 **Logs.** Every line has the `request_id` that the error message shows. Background tasks keep the ID of the request that
-caused them, so `docker compose logs backend worker | grep <id>` follows one click to its last task.
+caused them, so `docker compose logs backend worker | grep <id>` follows one click to its last task. In production a
+line is one JSON object. What somebody filters or sums up is a field of its own: a request has `method`, `route`,
+`status` and `duration_ms`, a slow query has `duration_ms`, and with traces on every line has its `trace_id`:
+
+```bash
+docker compose logs --no-log-prefix backend | jq -c 'select(.duration_ms > 1000) | [.route, .duration_ms, .request_id]'
+```
+
+**Traces.** Where the time of one request went (ADR-61, `app/core/tracing.py`): a span for the request, each SQL
+statement, each call to Groq, and each background task it caused in the worker. In Grafana: *Explore → Traces*, then
+
+* `{ span.app.request_id = "<the ID from the error message>" }` for one click,
+* `{ kind = server && duration > 1s }` for slow requests, `{ status = error }` for what broke.
+
+They are kept for a week. The monitoring stack switches them on through `OTEL_EXPORTER_OTLP_ENDPOINT`; the same setting
+sends them to any other OpenTelemetry collector, and `TRACE_SAMPLE_RATIO=0.1` records one request in ten. A collector
+that is down costs the spans and nothing else.
 
 ## What is measured
 
@@ -46,7 +62,9 @@ need no port of their own.
 | Does the host have room? | `rcd_database_connections`, `rcd_database_pool`, node-exporter's disk and memory |
 
 **No content.** Labels are route templates and our own words for states. No requirement, document, prompt, name or
-e-mail address; a test looks for them. The workspace ID is the only identifier. Token counts are estimates.
+e-mail address; a test looks for them. Traces follow the same rule: route templates, SQL with placeholders, task and
+model names, and the type of an error without its message. The spans that FastAPI makes by itself are switched off,
+because they hold the search words of an address. The workspace ID is the only identifier. Token counts are estimates.
 
 ## Alerts and first steps
 
@@ -68,5 +86,4 @@ them once there is real traffic to compare with.
 
 ## Not covered
 
-Traces across services (the request ID does that for one host), a store for logs (Docker keeps them; set a log driver
-for more), and errors in the browser.
+A store for logs (Docker keeps them; set a log driver for more), and errors and traces in the browser.

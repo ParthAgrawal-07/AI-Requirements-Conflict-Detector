@@ -216,6 +216,9 @@ class Settings(BaseSettings):
     metrics_enabled: bool = False  # GET /metrics, for Prometheus inside the network
     sentry_dsn: SecretStr | None = None  # unexpected errors, without their content
     release: str = Field(default="", max_length=64)  # the commit, set by the release script
+    # ADR-61: the address of an OpenTelemetry collector, e.g. http://tempo:4318. Empty = no traces.
+    otel_exporter_otlp_endpoint: str = ""
+    trace_sample_ratio: float = Field(default=1.0, ge=0, le=1)  # of the requests, which part
 
     # ── Validators ────────────────────────────────────────
     @field_validator("database_url")

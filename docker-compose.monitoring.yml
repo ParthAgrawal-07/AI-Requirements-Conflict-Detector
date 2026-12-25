@@ -2,17 +2,24 @@
 #
 #   docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.monitoring.yml up -d
 #
-# scripts/deploy/release.sh adds it by itself when .env has MONITORING_ENABLED=true. The four
-# containers may use up to 900 MB of memory together. Nothing is reachable from outside: Grafana
+# scripts/deploy/release.sh adds it by itself when .env has MONITORING_ENABLED=true. The five
+# containers may use up to 1.2 GB of memory together. Nothing is reachable from outside: Grafana
 # listens on the host's own address only (ssh -L 3000:localhost:3000 <host>).
+
+x-traces: &traces   # ADR-61
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318
 
 services:
   backend:
     environment:
+      <<: *traces
       METRICS_ENABLED: "true"
       PROMETHEUS_MULTIPROC_DIR: /metrics   # several API processes count together
     tmpfs:
       - /metrics:mode=1777,size=64m
+
+  worker:
+    environment: *traces
 
   prometheus:
     image: prom/prometheus:v3.17.0
@@ -53,6 +60,17 @@ services:
     mem_limit: 50m
     restart: unless-stopped
 
+  # Where the time of one request went, for a week (ADR-61). Grafana reads it; the API and the worker
+  # write to it, and work on without it.
+  tempo:
+    image: grafana/tempo:3.0.0
+    command: ["-target=all", "-config.file=/etc/tempo.yml"]
+    volumes:
+      - ./ops/monitoring/tempo.yml:/etc/tempo.yml:ro
+      - tempo:/var/tempo
+    mem_limit: 300m
+    restart: unless-stopped
+
   grafana:
     image: grafana/grafana:13.4.1
     environment:
@@ -72,4 +90,5 @@ services:
 volumes:
   prometheus:
   alertmanager:
+  tempo:
   grafana:

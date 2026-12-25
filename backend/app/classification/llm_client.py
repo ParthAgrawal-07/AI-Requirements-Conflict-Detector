@@ -36,12 +36,14 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any, Protocol, TypeVar, runtime_checkable
 
+from opentelemetry.trace import SpanKind
 from pydantic import BaseModel, ValidationError
 
 from app.classification.ai_policy import PROVIDERS, AIPolicy, PolicySource, load_policy
 from app.classification.budget import BudgetExceededError, BudgetGuard, UnlimitedBudget
 from app.classification.redaction import Redactor
 from app.core.config import Effort, get_settings
+from app.core.tracing import span
 
 logger = logging.getLogger(__name__)
 
@@ -295,15 +297,16 @@ class GroqTransport:
         errors = self._groq
         extra: dict[str, Any] = {"response_format": {"type": "json_object"}} if json_output else {}
         try:
-            response = self._client.chat.completions.create(
-                model=self._model,
-                max_tokens=MAX_OUTPUT_TOKENS,
-                messages=[
-                    {"role": "system", "content": system},
-                    {"role": "user", "content": user},
-                ],
-                **extra,
-            )
+            with span("ai groq", SpanKind.CLIENT, gen_ai__request__model=self._model):
+                response = self._client.chat.completions.create(
+                    model=self._model,
+                    max_tokens=MAX_OUTPUT_TOKENS,
+                    messages=[
+                        {"role": "system", "content": system},
+                        {"role": "user", "content": user},
+                    ],
+                    **extra,
+                )
         except errors.APIStatusError as exc:
             raise groq_error(exc) from exc
         except (errors.APIConnectionError, errors.APITimeoutError) as exc:
