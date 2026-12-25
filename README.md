@@ -9,7 +9,7 @@ together, and each new or changed one is checked against the agreed set for conf
 ambiguity, gaps and dependencies. It asks clarifying questions, shows what a change would affect, and
 leaves every decision to a person.
  
-[**Live demo**](https://rcd-demo.indiasouthcentral.cloudapp.azure.com/) ·
+[**Live demo**](https://coherespace.indiasouthcentral.cloudapp.azure.com/) ·
 [How it works](#how-it-works) ·
 [Run it locally](#run-it-locally) ·
 [Documentation](#documentation) ·
@@ -167,7 +167,7 @@ Still weak: precision is 0.75 because the wider net also flags pairs nobody labe
  
 ## Try it
  
-The [live demo](https://rcd-demo.indiasouthcentral.cloudapp.azure.com/) is open for sign-up: create
+The [live demo](https://coherespace.indiasouthcentral.cloudapp.azure.com/) is open for sign-up: create
 an account with your email, confirm it, and you get your own workspace. Create a project and upload an SRS.
 For the AI checks, add a Groq key on your account page first.
 If you don't have an SRS, use [`srs_planted.docx`](eval/benchmark_v2/srs_planted.docx), our benchmark SRS with problems
