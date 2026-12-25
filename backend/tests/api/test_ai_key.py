@@ -3,14 +3,17 @@ person without a working one is told, and that nobody's key serves anybody else.
 
 Groq is ``tests.groq_stand_in``, reached through the real SDK."""
 
+import contextlib
 import json
 import logging
 import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
+from unittest.mock import Mock
 
 import pytest
+import redis
 from fastapi.testclient import TestClient
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
@@ -20,12 +23,14 @@ from app.classification.budget import CountingBudget
 from app.classification.llm_client import (
     AIKeyError,
     LLMClient,
+    LLMPausedError,
     LLMRateLimitedError,
     LLMUnavailableError,
     get_llm_client,
 )
 from app.classification.own_key import OwnKeyTransport
 from app.core import database, sealing
+from app.core.breaker import CircuitBreaker
 from app.core.config import get_settings
 from app.core.permissions import DefaultRole
 from app.models import AuditLog, Membership, Project, User, UserAIKey
@@ -312,6 +317,46 @@ class TestWhatGroqAnswersDuringACall:
             self._with(db_session, riya, "down").send("s", "u")
         assert len(groq.asked) == 2
         assert ai_keys.status(db_session, riya.id).state is State.READY
+
+    def test_during_an_outage_nobody_asks_and_no_allowance_is_spent(
+        self, db_session: Session, riya: User, project: Project, groq: StandIn,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:  # fmt: skip
+        """ADR-60: a worker is not held by a provider that is known to be down."""
+        client = redis.Redis.from_url(get_settings().redis_url)
+        name = f"test-{uuid.uuid4().hex}"
+        breaker = CircuitBreaker(client, name, failures=2, pause_seconds=60, trial_seconds=60)
+        monkeypatch.setattr(own_key, "groq_breaker", lambda: breaker)
+        budget, seen = CountingBudget(5), []
+        llm = LLMClient(
+            self._with(db_session, riya, "down"),
+            budget,
+            usage=lambda *row: seen.append(row[2]),
+            health=lambda _, error: seen.append(type(error).__name__),
+        )
+        try:
+            for expected in (LLMUnavailableError, LLMUnavailableError, LLMPausedError):
+                with pytest.raises(expected):
+                    llm.complete_text("s", "u", project_id=project.id)
+        finally:
+            for key in client.scan_iter(f"breaker:{name}:*"):
+                client.delete(key)
+            client.close()
+        assert len(groq.asked) == 4  # two calls, each tried twice; the third asked nobody
+        assert budget.remaining(project.id) == 3
+        assert seen == ["failed", "LLMUnavailableError"] * 2
+
+    @pytest.mark.parametrize("who", ["limited", "rejected", "riya"])
+    def test_any_answer_of_groq_counts_as_working(
+        self, db_session: Session, riya: User, groq: StandIn, who: str,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:  # fmt: skip
+        breaker = Mock()
+        monkeypatch.setattr(own_key, "groq_breaker", lambda: breaker)
+        with contextlib.suppress(LLMRateLimitedError, AIKeyError):
+            self._with(db_session, riya, who).send("s", "u")
+        breaker.worked.assert_called_once_with()
+        breaker.failed.assert_not_called()
 
     def test_a_key_replaced_during_a_call_keeps_its_clean_record(
         self, db_session: Session, riya: User, groq: StandIn

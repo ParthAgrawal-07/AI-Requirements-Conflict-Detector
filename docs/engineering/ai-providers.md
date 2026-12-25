@@ -42,6 +42,10 @@ the keys in the environment, are what the benchmark in `eval/` uses.
   A refused key is not tried again until its owner replaces or tests it.
 * **Rate limit (429):** the pause Groq asks for is kept on the key, so nothing else asks meanwhile. A run comes back to
   the open pairs after pauses of up to 10 minutes, for 45 minutes at most, then closes and says what was not checked.
+* **Outage:** a call that gets no answer, or a server error, is tried once more. After 5 failed calls in a row, whoever's
+  key they used, nobody asks Groq for 30 seconds (`app/core/breaker.py`, ADR-60). Then one call tries: if Groq answers,
+  everybody may call again. Work in the background comes back by its own retries, so it does not hold a worker for
+  two timeouts per call. What was not sent costs the project none of its allowance.
 * **Limits:** Groq counts per organization, not per key. On 24 Dec 2026 its page listed 8,000 tokens a minute and 200,000 a
   day for `openai/gpt-oss-120b`; a 60-requirement document uses about a day of that on a free account.
 
