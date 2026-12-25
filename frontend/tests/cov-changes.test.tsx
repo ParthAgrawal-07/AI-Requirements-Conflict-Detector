@@ -44,6 +44,49 @@ const report = (over: Partial<Report> = {}): Checks => ({
 describe("ChangeRequestList (US-33)", () => {
   const LIST = { route: "/w/w1/p/p1/changes", path: "/w/:workspaceId/p/:projectId/changes" };
 
+  const page = (items: unknown[], total = items.length) => ({ items, total, limit: 25, offset: 0 });
+
+  it("puts the ones in progress in order of who has to act next, with both wordings", async () => {
+    const ask = (reviewer: { id: string; full_name: string }, approved = false, required = true) =>
+      ({ reviewer, required, reason: "owner", approved });
+    const riya = { id: "u-riya", full_name: "Riya" };
+    const meera = { id: "u-meera", full_name: "Meera" };
+    mockApi({
+      "GET /api/v1/change-requests/cr1/reviews": { requests: [ask(riya, true), ask(ME)], reviews: [] },
+      "GET /api/v1/change-requests/cr4/reviews": { requests: [ask(riya), ask(meera), ask(ME, true)], reviews: [] },
+      "GET /api/v1/change-requests/cr6/reviews": { requests: [ask(ME, false, false)], reviews: [] },
+      "GET /api/v1/me/permissions": permissions([]),
+      "GET /api/v1/projects/p1/change-requests": page([
+        change({ id: "cr5", key: "RCR-5", status: "needs_update" }),
+        change({ id: "cr4", key: "RCR-4" }),
+        change({ id: "cr6", key: "RCR-6" }),
+        change({ id: "cr7", key: "RCR-7" }), // its reviews cannot be read
+        change({ id: "cr3", key: "RCR-3", status: "approved" }),
+        change({ id: "cr2", key: "RCR-2", status: "needs_update", proposer: ME }),
+        change({ base_body: "REQ-014: Sessions end after 30 minutes.", proposed_body: "REQ-014: Sessions end after 10 minutes." }),
+      ]),
+    });
+    renderWithProviders(<ChangeRequestList />, LIST);
+
+    const mine = await screen.findByRole("region", { name: "Waiting for your review" });
+    expect(within(mine).getByRole("link", { name: "Review RCR-34" })).toHaveAttribute("href", "/w/w1/p/p1/changes/cr1");
+    expect(within(mine).getByRole("link", { name: "Review RCR-6" }).closest("li")).toHaveTextContent("Your review is optional");
+    expect(within(mine).getAllByRole("link", { name: /^Review / })).toHaveLength(2); // not RCR-4: already approved
+    const row = within(mine).getByRole("link", { name: "Review RCR-34" }).closest("li")!;
+    expect(row).not.toHaveTextContent("optional");
+    expect(row.querySelector("del")).toHaveTextContent("30");
+    expect(row.querySelector("ins")).toHaveTextContent("10");
+    expect(within(mine).queryByText(/REQ-014:/)).not.toBeInTheDocument(); // its number stands in the title
+    expect(screen.getAllByRole("region").map((region) => region.getAttribute("aria-label"))).toEqual([
+      "Waiting for your review", "Waiting for you to update", "Approved, not merged yet", "Waiting for someone else",
+    ]);
+    expect(screen.getByRole("link", { name: "Update RCR-2" })).toBeInTheDocument();
+    const others = screen.getByRole("region", { name: "Waiting for someone else" });
+    expect(within(others).getByText("Waiting for Arjun to update it")).toBeInTheDocument();
+    expect(within(others).getByText("Waiting for Riya and Meera")).toBeInTheDocument();
+    expect(within(others).getByText("Waiting for the reviewers")).toBeInTheDocument();
+  });
+
   it("lists requests with their kind, status, reason and proposer, and filters by status", async () => {
     const { calls } = mockApi({
       "GET /api/v1/projects/p1/change-requests": {
@@ -72,14 +115,18 @@ describe("ChangeRequestList (US-33)", () => {
       "/w/w1/p/p1/changes/cr1",
     );
     expect(screen.getByRole("link", { name: "RCR-35 Deprecate a requirement" })).toBeInTheDocument();
-    expect(screen.getByText(/· Resolves ISS-12/)).toBeInTheDocument();
-    expect(screen.getByText(`${"x".repeat(117)}… · by a former member`)).toBeInTheDocument();
-    expect(screen.getByText("Draft")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "ISS-12" })).toHaveAttribute("href", "/w/w1/p/p1/issues/i12");
+    expect(screen.getByText("x".repeat(130))).toBeInTheDocument();
+    expect(screen.getByText(/By a former member/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Next" })).not.toBeInTheDocument();
 
-    await user.selectOptions(screen.getByLabelText("Status"), "all");
-    await waitFor(() => expect(calls[calls.length - 1].path).not.toContain("status="));
-    expect(calls[0].path).toContain("status=open");
+    const lists = () => calls.filter((c) => c.path.includes("/change-requests"));
+    expect(lists()[0].path).toContain("open=true");
+    await user.click(screen.getByRole("button", { name: "All" }));
+    await waitFor(() => expect(lists().slice(-1)[0].path).not.toMatch(/status=|open=/));
+    expect(await screen.findByText("Draft")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Merged" }));
+    await waitFor(() => expect(lists().slice(-1)[0].path).toContain("status=merged"));
   });
 
   it("pages through a long list and back", async () => {

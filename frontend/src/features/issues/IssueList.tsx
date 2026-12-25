@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
+import { ago } from "../../app/ago";
 import { useAuth } from "../../app/auth";
 import { useProjectRealtime } from "../../app/socket";
 import { usePermissions } from "../../app/usePermissions";
@@ -8,14 +9,24 @@ import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { Drawer } from "../../components/Drawer";
 import { EmptyState } from "../../components/EmptyState";
-import { Icon } from "../../components/Icon";
+import { Icon, type IconName } from "../../components/Icon";
 import { Loading } from "../../components/Loading";
-import { SourceBadge } from "../../components/SourceBadge";
 import { scopeFromParams } from "../dashboard/drilldown";
 import { ScopeNote } from "../dashboard/ScopeNote";
 import { useToast } from "../../components/Toast";
+import { SeverityBadge } from "../findings/SeverityBadge";
 import { RequirementsPicker } from "../requirements/RequirementPicker";
-import { CLOSE_REASON_TEXT, sourceOf, useCreateIssue, useIssues, type IssueStatus } from "./api";
+import {
+  CLOSE_REASON_TEXT,
+  ownLabels,
+  severityOf,
+  sourceOf,
+  titleOf,
+  useCreateIssue,
+  useIssues,
+  type Issue,
+  type IssueStatus,
+} from "./api";
 import { RaiseConcernDialog } from "./RaiseConcernDialog";
 
 const PAGE = 25;
@@ -25,9 +36,56 @@ const STATUS_FILTERS: { value: IssueStatus | undefined; label: string }[] = [
   { value: undefined, label: "All" },
 ];
 
-/** The project's issues (US-52, Issues board): open first, by status, label and "assigned to
- *  me", each with who found it (AI, Rule or Person), its requirements and assignees. A member who
- *  may open issues opens one here or raises a concern (US-56). */
+/** What "Show" offers, as the API reads it: a label the app writes, or ``auto``. */
+const KINDS: { id: string; text: string; label?: string }[] = [
+  { id: "conflicting", text: "Conflicts", label: "conflicting" },
+  { id: "duplicate", text: "Possible duplicates", label: "duplicate" },
+  { id: "severe", text: "High severity", label: "severity:high" },
+  { id: "concern", text: "Raised by a person", label: "concern" },
+  { id: "auto", text: "Found by the analysis" },
+];
+
+const LOOK: [label: string, icon: IconName, tone: string][] = [
+  ["conflicting", "warning", "issue-conflict"],
+  ["duplicate", "copy", "issue-duplicate"],
+  ["dependent", "link", ""],
+];
+
+/** What kind of problem it is, as an icon before its title (the title says it in words). */
+function KindIcon({ issue }: { issue: Issue }) {
+  const [, icon, tone] = LOOK.find(([label]) => issue.labels.includes(label)) ?? ["", "question", ""];
+  return (
+    <span className={`issue-icon ${tone}`}>
+      <Icon name={icon as IconName} size={15} />
+    </span>
+  );
+}
+
+const and = (names: string[]) => names.join(", ").replace(/, ([^,]*)$/, " and $1");
+
+/** Who it waits for, where it came from and how old it is, in one sentence-like line. */
+function facts(issue: Issue, me: string | undefined): string {
+  const source = sourceOf(issue);
+  const author = issue.author?.full_name;
+  const people = [...issue.assignees]
+    .sort((a, b) => Number(b.id === me) - Number(a.id === me))
+    .map((person) => (person.id === me ? "you" : person.full_name));
+  const missing = issue.requirements.filter((r) => !r.label || !issue.title.includes(r.label));
+  return [
+    people.length > 0 ? `For ${and(people)}` : "Nobody is assigned",
+    missing.length > 0 && `about ${and(issue.requirements.map((r) => r.label ?? "an unnumbered requirement"))}`,
+    source === "AI" ? "found by the analysis" : source === "Rule" ? "found by a rule check" : author && `raised by ${author}`,
+    ago(issue.created_at),
+    issue.comment_count > 0 && `${issue.comment_count} comment${issue.comment_count === 1 ? "" : "s"}`,
+    issue.close_reason && CLOSE_REASON_TEXT[issue.close_reason],
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** The project's issues (US-52, Issues board): open first, by status, kind, label and "assigned to
+ *  me", each with what is wrong, who it is for and how bad it is. A member who may open issues
+ *  opens one here, or raises a concern (US-56): the first question of "New issue" tells which. */
 export function IssueList() {
   const { workspaceId = "", projectId = "" } = useParams();
   useProjectRealtime(projectId);
@@ -39,17 +97,17 @@ export function IssueList() {
     params.get("status") === "closed" ? "closed" : "open",
   );
   const scope = scopeFromParams(params); // a filtered dashboard card's issues (FR-28, B16)
-  const [auto, setAuto] = useState(params.get("auto") === "true");
+  const [kind, setKind] = useState(params.get("auto") === "true" ? "auto" : "");
   const [mine, setMine] = useState(false);
   const [label, setLabel] = useState("");
   const [offset, setOffset] = useState(0);
-  const [creating, setCreating] = useState(false);
-  const [raising, setRaising] = useState(false);
+  const [adding, setAdding] = useState<"ask" | "issue" | "concern" | null>(null);
+  const kindLabel = KINDS.find((item) => item.id === kind)?.label;
   const issues = useIssues(projectId, {
     status,
-    label: label || undefined,
+    label: kindLabel ?? (label || undefined),
     assignee: mine ? user?.id : undefined,
-    auto: auto || undefined,
+    auto: kind === "auto" || undefined,
     limit: PAGE,
     offset,
   }, scope);
@@ -64,34 +122,30 @@ export function IssueList() {
     }
   }, [offset, total]);
 
+  // The API takes one label: a kind that is one and a typed one replace each other.
+  const byLabel = (next: string) => {
+    setLabel(next);
+    if (kindLabel) setKind("");
+    setOffset(0);
+  };
+
   return (
     <div className="page">
       <header className="page-header">
-        <h1>Issues</h1>
-        {can("issue.open") && (
-          <div className="page-actions">
-            <Button onClick={() => setRaising(true)} title="Report a problem the analysis missed">Raise a concern</Button>
-            <Button variant="primary" onClick={() => setCreating(true)} title="Start a thread to discuss and track something">
-              <Icon name="plus" />
-              New issue
-            </Button>
-          </div>
-        )}
-      </header>
-
-      <details className="explainer">
-        <summary>Issue or concern: which one?</summary>
-        <div className="explainer-grid">
-          <p>
-            <strong>Issue</strong> — a thread to discuss and track one problem: who is on it, what is decided, when it
-            closes. Conflicts between owners open one by themselves; you can open one for anything else.
-          </p>
-          <p>
-            <strong>Concern</strong> — you spotted a problem between requirements that the analysis did not report.
-            Raising it records a finding under your name (a Person badge) <em>and</em> opens an issue for the owners.
+        <div>
+          <h1>Issues</h1>
+          <p className="page-sub">
+            Problems and questions the team has to settle. Open one, agree on an answer, then change the wording or
+            close it.
           </p>
         </div>
-      </details>
+        {can("issue.open") && (
+          <Button variant="primary" onClick={() => setAdding("ask")}>
+            <Icon name="plus" />
+            New issue
+          </Button>
+        )}
+      </header>
 
       <ScopeNote scope={scope} ownerIsMe={scope.owner === user?.id} clearTo={`${base}/issues`} />
       <div className="filters" role="group" aria-label="Filter issues">
@@ -122,27 +176,29 @@ export function IssueList() {
         >
           Assigned to me
         </button>
-        <button
-          type="button"
-          className="pill"
-          aria-pressed={auto}
-          onClick={() => {
-            setAuto(!auto);
-            setOffset(0);
-          }}
-        >
-          Opened automatically
-        </button>
         <label>
-          <span className="sr-only">Label</span>
-          <input
-            className="input"
-            placeholder="Label…"
-            value={label}
+          Show
+          <select
+            value={kind}
             onChange={(e) => {
-              setLabel(e.target.value.trim().toLowerCase());
+              setKind(e.target.value);
+              if (KINDS.find((item) => item.id === e.target.value)?.label) setLabel("");
               setOffset(0);
             }}
+          >
+            <option value="">Everything</option>
+            {KINDS.map((item) => (
+              <option key={item.id} value={item.id}>{item.text}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Label
+          <input
+            className="input"
+            placeholder="Any"
+            value={label}
+            onChange={(e) => byLabel(e.target.value.trim().toLowerCase())}
           />
         </label>
       </div>
@@ -151,35 +207,43 @@ export function IssueList() {
       {issues.isError && <p role="alert">The issues could not be loaded.</p>}
       {page && page.items.length === 0 && (
         <EmptyState icon="issues" title="No issues here">
-          Conflicts between owners open one by themselves; anyone can raise a concern.
+          A conflict between two owners opens one by itself. You can open one for anything the team should settle.
         </EmptyState>
+      )}
+      {page && page.items.length > 0 && (
+        <p className="muted small list-count">
+          {page.total} {status ? `${status} ` : ""}issue{page.total === 1 ? "" : "s"}, newest first
+        </p>
       )}
       <ul className="row-list">
         {page?.items.map((issue) => {
-          const source = sourceOf(issue);
+          const severity = severityOf(issue);
+          const labels = ownLabels(issue);
           return (
-            <li key={issue.id} className="row-item">
-              <p className="row-title">
-                <span className="row-key">{issue.key}</span>{" "}
-                <Link to={`${base}/issues/${issue.id}`}>{issue.title}</Link>
-              </p>
-              <p className="row-meta">
-                {issue.requirements.map((r) => r.label ?? "—").join(", ")}
-                {issue.assignees.length > 0 && ` · assigned to ${issue.assignees.map((a) => a.full_name).join(", ")}`}
-                {issue.comment_count > 0 && ` · ${issue.comment_count} comment${issue.comment_count === 1 ? "" : "s"}`}
-                {issue.close_reason && ` · ${CLOSE_REASON_TEXT[issue.close_reason]}`}
-              </p>
-              <p className="row-tags">
-                {issue.labels.map((l) => (
-                  <span key={l} className="label-chip">
+            <li key={issue.id} className="row-item issue-row">
+              <KindIcon issue={issue} />
+              <div className="issue-main">
+                <p className="row-title">
+                  <span className="row-key">{issue.key}</span>{" "}
+                  <Link to={`${base}/issues/${issue.id}`}>{titleOf(issue)}</Link>
+                </p>
+                {issue.body && <p className="issue-why">{issue.body}</p>}
+                <p className="row-meta">{facts(issue, user?.id)}</p>
+              </div>
+              <div className="row-tags">
+                {labels.map((l) => (
+                  <button key={l} type="button" className="label-chip" title={`Show issues labelled ${l}`} onClick={() => byLabel(l)}>
                     {l}
-                  </span>
+                  </button>
                 ))}
-                {source && <SourceBadge source={source} />}
-                <Badge tone={issue.status === "open" ? "conflict" : "neutral"} icon={issue.status === "open" ? "issues" : "check"}>
-                  {issue.status === "open" ? "Open" : "Closed"}
-                </Badge>
-              </p>
+                {severity && <SeverityBadge finding={{ severity, severity_source: null }} />}
+                {/* With the open ones or the closed ones on screen, the state is said once, above. */}
+                {!status && (
+                  <Badge tone={issue.status === "open" ? "info" : "neutral"} icon={issue.status === "open" ? "issues" : "check"}>
+                    {issue.status === "open" ? "Open" : "Closed"}
+                  </Badge>
+                )}
+              </div>
             </li>
           );
         })}
@@ -198,18 +262,40 @@ export function IssueList() {
         </nav>
       )}
 
-      {creating && (
+      <Drawer open={adding === "ask"} onClose={() => setAdding(null)} title="New issue">
+        <h3 className="mini-title">What is it about?</h3>
+        <div className="new-issue-kinds">
+          <button type="button" className="choice" onClick={() => setAdding("concern")}>
+            <Icon name="warning" />
+            <span>
+              <strong>Something is wrong with a requirement</strong>
+              <span className="muted">
+                Two of them clash or repeat each other, or one is unclear or incomplete. It is also listed under
+                Findings, with your name.
+              </span>
+            </span>
+          </button>
+          <button type="button" className="choice" onClick={() => setAdding("issue")}>
+            <Icon name="question" />
+            <span>
+              <strong>A question or a decision</strong>
+              <span className="muted">Start a discussion about one or more requirements, and close it once it is settled.</span>
+            </span>
+          </button>
+        </div>
+      </Drawer>
+      {adding === "issue" && (
         <NewIssueDrawer
           open
-          onClose={() => setCreating(false)}
+          onClose={() => setAdding(null)}
           projectId={projectId}
           onCreated={(id) => navigate(`${base}/issues/${id}`)}
         />
       )}
-      {raising && (
+      {adding === "concern" && (
         <RaiseConcernDialog
           open
-          onClose={() => setRaising(false)}
+          onClose={() => setAdding(null)}
           projectId={projectId}
           onRaised={(concern) => navigate(`${base}/issues/${concern.issue_id}`)}
         />

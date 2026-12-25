@@ -6,7 +6,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "../../api/client";
 import type { Page, RequirementState, UUID } from "../../api/types";
-import type { Finding, FindingCategory } from "../findings/api";
+import type { Finding, FindingCategory, Severity } from "../findings/api";
 import type { DrillScope } from "../dashboard/drilldown";
 
 export interface UserRef {
@@ -72,6 +72,38 @@ export function sourceOf(issue: Pick<Issue, "auto" | "labels">): IssueSource | n
   if (issue.labels.includes("rule")) return "Rule";
   if (issue.labels.includes("concern")) return "Person";
   return null;
+}
+
+const KIND_TEXT: Record<string, string> = {
+  conflicting: "Conflict",
+  duplicate: "Possible duplicate",
+  dependent: "Dependency",
+  ambiguous: "Unclear wording",
+  incomplete: "Missing information",
+};
+const SEVERITY = /^severity:(high|medium|low)$/;
+const WRITTEN_BY_APP = new Set(["auto", "concern", "rule", ...Object.keys(KIND_TEXT)]);
+
+/** How bad it is, from the label the app writes ("severity:high"). */
+export function severityOf(issue: Pick<Issue, "labels">): Severity | null {
+  for (const label of issue.labels) {
+    const level = SEVERITY.exec(label)?.[1];
+    if (level) return level as Severity;
+  }
+  return null;
+}
+
+/** The labels people gave it: those the app writes are said in words elsewhere on the row. */
+export function ownLabels(issue: Pick<Issue, "auto" | "labels">): string[] {
+  const written = sourceOf(issue) !== null;
+  return issue.labels.filter((label) => !SEVERITY.test(label) && !(written && WRITTEN_BY_APP.has(label)));
+}
+
+/** "Concern: Conflicting — REQ-020 and REQ-044" as "Conflict: REQ-020 and REQ-044". */
+export function titleOf(issue: Pick<Issue, "title">): string {
+  const [, category, rest] = /^Concern: (\w+) — (.+)$/.exec(issue.title) ?? [];
+  const kind = category && KIND_TEXT[category.toLowerCase()];
+  return kind ? `${kind}: ${rest}` : issue.title;
 }
 
 export const CLOSE_REASON_TEXT: Record<CloseReason, string> = {

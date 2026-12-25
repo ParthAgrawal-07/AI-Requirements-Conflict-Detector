@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { IssueList } from "../src/features/issues/IssueList";
 import { IssuePage } from "../src/features/issues/IssuePage";
 import { RaiseConcernDialog } from "../src/features/issues/RaiseConcernDialog";
-import { sourceOf, type Issue } from "../src/features/issues/api";
+import { ownLabels, severityOf, sourceOf, titleOf, type Issue } from "../src/features/issues/api";
 import { mockApi, pickMatch, renderWithProviders, screen, waitFor, within } from "./test-utils";
 
 vi.mock("../src/app/auth", async (original) => ({
@@ -78,6 +78,18 @@ describe("sourceOf", () => {
   });
 });
 
+describe("labels the app writes", () => {
+  it("are read as a severity and a kind, and leave the ones people gave", () => {
+    const mixed = issue({ labels: ["conflicting", "severity:high", "auto", "legal"] });
+    expect(severityOf(mixed)).toBe("high");
+    expect(ownLabels(mixed)).toEqual(["legal"]);
+    expect(ownLabels(issue({ auto: false, labels: ["duplicate"] }))).toEqual(["duplicate"]); // typed by a person
+    expect(severityOf(issue({ labels: [] }))).toBeNull();
+    expect(titleOf(CONCERN)).toBe("Conflict: REQ-020 and REQ-044");
+    expect(titleOf({ title: "Concern: Budget — next year" })).toBe("Concern: Budget — next year");
+  });
+});
+
 describe("IssueList", () => {
   it("shows open issues with who found them, their requirements and assignees", async () => {
     const { calls } = mockApi({
@@ -87,10 +99,15 @@ describe("IssueList", () => {
     renderWithProviders(<IssueList />, { route: LIST, path: LIST_PATH });
 
     const first = (await screen.findByText("ISS-1")).closest("li") as HTMLElement;
-    expect(within(first).getByTitle(/Found by AI analysis/)).toHaveTextContent("AI");
-    expect(within(first).getByText(/REQ-014, REQ-031 · assigned to Asha, Ravi · 1 comment/)).toBeInTheDocument();
+    expect(within(first).getByText(/^For Asha and Ravi · found by the analysis · .+ · 1 comment$/)).toBeInTheDocument();
+    expect(within(first).getByText("REQ-014 and REQ-031 set different inactivity limits.")).toBeInTheDocument();
+    expect(within(first).getByText("High severity")).toBeInTheDocument();
+    expect(within(first).queryByText(/severity:high|^auto$|^conflicting$/)).not.toBeInTheDocument(); // said in words
+    expect(within(first).queryByText("Open")).not.toBeInTheDocument(); // so are all the others on screen
     const second = screen.getByText("ISS-2").closest("li") as HTMLElement;
-    expect(within(second).getByTitle("Raised by a person")).toHaveTextContent("Person");
+    expect(within(second).getByRole("link", { name: "Conflict: REQ-020 and REQ-044" })).toBeInTheDocument();
+    expect(within(second).getByText(/raised by Me/)).toBeInTheDocument();
+    expect(screen.getByText("2 open issues, newest first")).toBeInTheDocument();
     expect(calls.find((c) => c.path.includes("/issues"))?.path).toContain("status=open");
   });
 
@@ -109,6 +126,27 @@ describe("IssueList", () => {
       expect(calls.some((c) => c.path.includes("status=closed") && c.path.includes("assignee=u-me"))).toBe(true),
     );
     expect(screen.queryByRole("button", { name: "New issue" })).not.toBeInTheDocument(); // a viewer
+  });
+
+  it("filters by kind or by a label, the one replacing the other", async () => {
+    const { calls } = mockApi({
+      "GET /api/v1/projects/p1/issues": page([issue({ auto: false, labels: ["security"], assignees: [] })]),
+      "GET /api/v1/me/permissions?project=p1": permissions(["view"]),
+    });
+    const { user } = renderWithProviders(<IssueList />, { route: `${LIST}?auto=true`, path: LIST_PATH });
+    const last = () => calls.filter((c) => c.path.startsWith("/api/v1/projects/p1/issues")).slice(-1)[0].path;
+    expect(await screen.findByLabelText("Show")).toHaveDisplayValue("Found by the analysis");
+    expect(last()).toContain("auto=true");
+    expect(await screen.findByText(/^Nobody is assigned/)).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Show"), "High severity");
+    await waitFor(() => expect(last()).toContain("label=severity%3Ahigh"));
+    expect(last()).not.toContain("auto=");
+
+    await user.click(await screen.findByRole("button", { name: "security" }));
+    await waitFor(() => expect(last()).toContain("label=security"));
+    expect(screen.getByLabelText("Show")).toHaveDisplayValue("Everything");
+    expect(screen.getByLabelText("Label")).toHaveValue("security");
   });
 
   it("goes back to the first page when 'assigned to me' changes (review B18)", async () => {
@@ -140,6 +178,7 @@ describe("IssueList", () => {
     const { user } = renderWithProviders(<IssueList />, { route: LIST, path: LIST_PATH });
 
     await user.click(await screen.findByRole("button", { name: "New issue" }));
+    await user.click(screen.getByRole("button", { name: /^A question or a decision/ }));
     await user.type(screen.getByLabelText("Title"), "Which timeout?");
     await pickMatch(user, screen.getByLabelText("Requirements it is about"), /REQ-014/);
     await pickMatch(user, screen.getByLabelText("Requirements it is about"), /REQ-031/);

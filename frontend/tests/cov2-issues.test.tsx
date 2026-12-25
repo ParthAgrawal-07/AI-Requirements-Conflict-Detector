@@ -103,11 +103,12 @@ describe("IssueList", () => {
       restoreSession: true,
     });
     expect(screen.getByRole("button", { name: "Closed" })).toHaveAttribute("aria-pressed", "true");
-    expect(await screen.findByText(/— · assigned to Meera · 1 comment · closed by hand/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/^For Meera · about an unnumbered requirement · found by a rule check · .+ · 1 comment · closed by hand$/),
+    ).toBeInTheDocument();
     expect(screen.getByText(/· 3 comments/)).toBeInTheDocument();
-    expect(screen.getByTitle("Found by a rule check")).toBeInTheDocument();
-    expect(screen.getByTitle("Raised by a person")).toBeInTheDocument();
-    expect(screen.getByText("ux")).toBeInTheDocument();
+    expect(screen.getByText(/found by the analysis/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "ux" })).toBeInTheDocument();
 
     const pages = screen.getByRole("navigation", { name: "Pages" });
     await user.click(within(pages).getByRole("button", { name: "Next" }));
@@ -145,11 +146,13 @@ describe("IssueList", () => {
       { route: LIST.route },
     );
     await user.click(await screen.findByRole("button", { name: "New issue" }));
+    await user.click(screen.getByRole("button", { name: /^A question or a decision/ }));
     const drawer = screen.getByRole("dialog", { name: "New issue" });
     await user.click(within(drawer).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "New issue" }));
+    await user.click(screen.getByRole("button", { name: /^A question or a decision/ }));
     const form = screen.getByRole("dialog", { name: "New issue" });
     await user.type(within(form).getByRole("textbox", { name: "Title" }), " Session timeouts ");
     const picker = within(form).getByRole("combobox", { name: "Requirements it is about" });
@@ -177,6 +180,7 @@ describe("IssueList", () => {
     });
     const { user } = renderWithProviders(<IssueList />, LIST);
     await user.click(await screen.findByRole("button", { name: "New issue" }));
+    await user.click(screen.getByRole("button", { name: /^A question or a decision/ }));
     const form = screen.getByRole("dialog", { name: "New issue" });
     await user.type(within(form).getByRole("textbox", { name: "Title" }), "Session timeouts");
     await pickMatch(user, within(form).getByRole("combobox"), /^REQ-1 /);
@@ -204,12 +208,14 @@ describe("IssueList", () => {
       </Routes>,
       { route: LIST.route },
     );
-    await user.click(await screen.findByRole("button", { name: "Raise a concern" }));
+    await user.click(await screen.findByRole("button", { name: "New issue" }));
+    await user.click(screen.getByRole("button", { name: /^Something is wrong/ }));
     const dialog = screen.getByRole("dialog", { name: "Raise a concern" });
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Raise a concern" }));
+    await user.click(screen.getByRole("button", { name: "New issue" }));
+    await user.click(screen.getByRole("button", { name: /^Something is wrong/ }));
     const form = screen.getByRole("dialog", { name: "Raise a concern" });
     await user.selectOptions(within(form).getByRole("combobox", { name: "What is wrong?" }), "Ambiguous");
     await pickMatch(user, within(form).getByRole("combobox", { name: "Requirement" }), /^REQ-1 /);
