@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { apiDownload } from "../../api/download";
@@ -8,7 +8,7 @@ import { EmptyState } from "../../components/EmptyState";
 import { Icon } from "../../components/Icon";
 import { Loading } from "../../components/Loading";
 import { useToast } from "../../components/Toast";
-import { ExcludedBanner } from "../srs/ExcludedBanner";
+import { ExcludedBanner, FORMATS } from "../srs/ExcludedBanner";
 import { useBaselines, useFreezeBaseline } from "./api";
 import { CompareView } from "./CompareView";
 
@@ -26,6 +26,7 @@ export function BaselineList() {
   const freeze = useFreezeBaseline(projectId);
   const [label, setLabel] = useState("");
   const [note, setNote] = useState("");
+  const compare = useRef<HTMLElement>(null);
   const [base, setBase] = useState<string | null>(null);
   const [target, setTarget] = useState<string | null>(null);
   const list = useMemo(() => baselines.data ?? [], [baselines.data]);
@@ -63,7 +64,7 @@ export function BaselineList() {
         <div>
           <h1>Baselines</h1>
           <p className="page-sub">
-            Frozen snapshots of the approved and implemented requirements. Snapshots never change.
+            Each baseline is a copy of the agreed requirements on one day. It never changes, so you can compare any two.
           </p>
         </div>
         <div className="page-actions">
@@ -75,14 +76,8 @@ export function BaselineList() {
         </div>
       </header>
 
-      <ExcludedBanner
-        openItemsPath={`/projects/${projectId}/open-items`}
-        exportPath={`/projects/${projectId}/export`}
-        name="current-baseline"
-      />
-
       {can("baseline.manage") && (
-        <form className="inline-form sheet-form" onSubmit={submit} aria-label="Freeze a baseline">
+        <form className="inline-form sheet-form freeze-form" onSubmit={submit} aria-label="Freeze a baseline">
           <label>
             Label
             <input value={label} onChange={(event) => setLabel(event.target.value)} placeholder="v1.1" maxLength={80} required />
@@ -91,7 +86,7 @@ export function BaselineList() {
             Note
             <input value={note} onChange={(event) => setNote(event.target.value)} placeholder="Sign-off with the client" />
           </label>
-          <Button variant="primary" type="submit" loading={freeze.isPending}>
+          <Button type="submit" loading={freeze.isPending}>
             Freeze baseline
           </Button>
         </form>
@@ -105,7 +100,7 @@ export function BaselineList() {
       )}
       {list.length > 0 && (
         <div className="table-wrap">
-          <table className="table">
+          <table className="table baseline-table">
             <thead>
               <tr>
                 <th scope="col">Label</th>
@@ -114,11 +109,11 @@ export function BaselineList() {
                 <th scope="col">Frozen by</th>
                 <th scope="col">When</th>
                 <th scope="col">Export</th>
-                <th scope="col">Compare</th>
+                {list.length > 1 && <th scope="col">Compare</th>}
               </tr>
             </thead>
             <tbody>
-              {list.map((row) => (
+              {list.map((row, index) => (
                 <tr key={row.id}>
                   <td>
                     <strong>{row.label}</strong>
@@ -128,40 +123,33 @@ export function BaselineList() {
                   <td>{row.baseline_revision}</td>
                   <td>{row.created_by_name ?? "—"}</td>
                   <td>{when(row.created_at)}</td>
-                  <td>
+                  <td className="nowrap">
                     {(["docx", "pdf", "md"] as const).map((format) => (
                       <Button key={format} size="sm" variant="ghost" aria-label={`Export ${row.label} as ${format.toUpperCase()}`}
                         onClick={() => exportBaseline(row.id, row.label, format)}>
-                        {format.toUpperCase()}
+                        {FORMATS[format]}
                       </Button>
                     ))}
                   </td>
-                  <td>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        setBase(row.id);
-                        if (target === row.id) setTarget(null);
-                      }}
-                      aria-pressed={base === row.id}
-                    >
-                      {base === row.id && <Icon name="check" size={13} />}
-                      {base === row.id ? "From" : "Set as from"}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        setTarget(row.id);
-                        if (base === row.id) setBase(null);
-                      }}
-                      aria-pressed={target === row.id}
-                    >
-                      {target === row.id && <Icon name="check" size={13} />}
-                      {target === row.id ? "To" : "Set as to"}
-                    </Button>
-                  </td>
+                  {list.length > 1 && (
+                    <td>
+                      {index < list.length - 1 && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-label={`What changed in ${row.label} since ${list[index + 1].label}`}
+                          aria-pressed={base === list[index + 1].id && target === row.id}
+                          onClick={() => {
+                            setBase(list[index + 1].id);
+                            setTarget(row.id);
+                            compare.current?.scrollIntoView?.({ block: "start" });
+                          }}
+                        >
+                          What changed
+                        </Button>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -170,11 +158,11 @@ export function BaselineList() {
       )}
 
       {list.length > 1 && (
-        <section aria-labelledby="compare-title" className="compare-panel">
+        <section ref={compare} aria-labelledby="compare-title" className="compare-panel">
           <h2 id="compare-title" className="section-title">Compare two baselines</h2>
           <div className="inline-form">
             <label>
-              From{" "}
+              Older{" "}
               <select value={base ?? ""} onChange={(event) => setBase(event.target.value || null)}>
                 <option value="">Choose…</option>
                 {list.map((row) => (
@@ -187,7 +175,7 @@ export function BaselineList() {
             <Button
               variant="ghost"
               size="sm"
-              aria-label="Swap from and to"
+              aria-label="Swap the two baselines"
               onClick={() => {
                 setBase(target);
                 setTarget(base);
@@ -196,7 +184,7 @@ export function BaselineList() {
               <Icon name="swap" />
             </Button>
             <label>
-              To{" "}
+              Newer{" "}
               <select value={target ?? ""} onChange={(event) => setTarget(event.target.value || null)}>
                 <option value="">Choose…</option>
                 {list.map((row) => (
@@ -210,6 +198,15 @@ export function BaselineList() {
           <CompareView base={base} target={target} />
         </section>
       )}
+
+      <section aria-labelledby="download-title" className="download-panel">
+        <h2 id="download-title" className="section-title">Download the project as it stands now</h2>
+        <ExcludedBanner
+          openItemsPath={`/projects/${projectId}/open-items`}
+          exportPath={`/projects/${projectId}/export`}
+          name="current-baseline"
+        />
+      </section>
     </div>
   );
 }

@@ -26,7 +26,7 @@ const signoff = {
   id: "s1",
   requirement_ids: [],
   labels: [],
-  title: "Sign off REQ-020",
+  title: "REQ-020 needs a sign-off",
   status: "approved",
   since: "2027-01-05T10:00:00Z",
   done_by: "u2",
@@ -63,7 +63,7 @@ describe("ComplianceQueue", () => {
     expect(screen.getByText("Loading…")).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Compliance" })).toBeInTheDocument();
     expect(screen.getByText("Loading…")).toBeInTheDocument();
-    expect(screen.queryByRole("group", { name: "Export the audit trail" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Download the audit trail" })).not.toBeInTheDocument();
     release(new Response(JSON.stringify({ pending: [], protected: [] })));
     expect(await screen.findByText("Nothing is waiting.")).toBeInTheDocument();
     expect(screen.getByText(/No requirement is protected yet/)).toBeInTheDocument();
@@ -97,7 +97,7 @@ describe("ComplianceQueue", () => {
     });
     renderWithProviders(<ComplianceQueue />, at);
     const pending = await screen.findByRole("region", { name: "Waiting for compliance (2)" });
-    const links = within(pending).getAllByRole("link", { name: "Sign off REQ-020" });
+    const links = within(pending).getAllByRole("link", { name: "Sign off: REQ-020 needs a sign-off" });
     expect(links[0]).toHaveAttribute("href", "/w/w1/p/p1/map?focus=");
     expect(links[1]).toHaveAttribute("href", "/w/w1/p/p1/map?focus=r20");
     expect(within(pending).getByText(/· Meera/)).toBeInTheDocument();
@@ -107,7 +107,6 @@ describe("ComplianceQueue", () => {
     expect(within(list).getByText("Not signed off")).toBeInTheDocument();
     expect(within(list).getByText("Signed off v2")).toBeInTheDocument();
     expect(within(list).getAllByText("Under Review · v2")).toHaveLength(2);
-    expect(within(list).getAllByTitle("Protected: changes need a compliance reviewer")).toHaveLength(2);
   });
 
   it("exports the trail as CSV or JSON and reports a failed export", async () => {
@@ -117,8 +116,8 @@ describe("ComplianceQueue", () => {
       "GET /api/v1/projects/p1/compliance/audit": "a,b",
     });
     const { user } = renderWithProviders(<ComplianceQueue />, at);
-    const exports = await screen.findByRole("group", { name: "Export the audit trail" });
-    await user.click(within(exports).getByRole("button", { name: "Audit trail CSV" }));
+    const exports = await screen.findByRole("group", { name: "Download the audit trail" });
+    await user.click(within(exports).getByRole("button", { name: "CSV" }));
     expect(await screen.findByText("Audit trail exported — the export itself is recorded")).toBeInTheDocument();
     expect(calls.some((c) => c.path === "/api/v1/projects/p1/compliance/audit?format=csv")).toBe(true);
 

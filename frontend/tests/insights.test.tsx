@@ -123,14 +123,14 @@ describe("Baselines (US-40)", () => {
     expect(screen.queryByRole("form", { name: "Freeze a baseline" })).not.toBeInTheDocument();
     const [v11, v10] = screen.getAllByRole("row").slice(1);
     // The two newest are compared on arrival; choosing the pair explicitly gives the same view.
-    await user.click(within(v10).getByRole("button", { name: /Set as from|From/ }));
-    await user.click(within(v11).getByRole("button", { name: /Set as to|To/ }));
+    expect(within(v10).queryByRole("button", { name: /What changed/ })).not.toBeInTheDocument(); // nothing before it
+    await user.click(within(v11).getByRole("button", { name: "What changed in v1.1 since v1.0" }));
     const comparison = await screen.findByRole("region", { name: "v1.0 compared with v1.1" });
     expect(comparison.querySelector("p")).toHaveTextContent("1 added · 1 changed · 1 removed · 1 unchanged");
     const diff = screen.getByLabelText("Changes to REQ-002");
     expect(diff.querySelector("del")).toHaveTextContent("7");
     expect(diff.querySelector("ins")).toHaveTextContent("10");
-    expect(screen.getByText(/now Deprecated/)).toBeInTheDocument();
+    expect(screen.getByText(/Now deprecated/)).toBeInTheDocument();
   });
 
   it("freezes a labelled snapshot for those who manage the baseline", async () => {

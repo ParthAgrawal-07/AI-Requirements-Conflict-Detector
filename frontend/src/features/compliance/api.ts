@@ -51,19 +51,6 @@ export interface Protection {
   protection_reason: string | null;
 }
 
-export const STATUS_TEXT: Record<QueueStatus, string> = {
-  awaiting_decision: "Awaiting a compliance decision",
-  awaiting_approval: "Awaiting compliance approval",
-  approved: "Approved by compliance",
-  awaiting_signoff: "Awaiting sign-off",
-};
-
-export const KIND_TEXT: Record<QueueKind, string> = {
-  finding: "Finding",
-  change_request: "Change request",
-  signoff: "Sign-off",
-};
-
 export function useComplianceQueue(projectId: string, enabled = true) {
   return useQuery({
     queryKey: ["compliance-queue", projectId],

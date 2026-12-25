@@ -76,7 +76,7 @@ describe("ChangesPanel list", () => {
 
     const filters = screen.getByRole("group", { name: "Filter changes" });
     await user.selectOptions(within(filters).getByRole("combobox", { name: "Person" }), "u1");
-    await user.selectOptions(within(filters).getByRole("combobox", { name: "Kind" }), "Merged");
+    await user.selectOptions(within(filters).getByRole("combobox", { name: "Kind of change" }), "Merged");
     fireEvent.change(within(filters).getByLabelText(/Since/), { target: { value: "2026-11-01" } });
     await waitFor(() =>
       expect(
@@ -87,13 +87,25 @@ describe("ChangesPanel list", () => {
     );
   });
 
+  it("shows eight at a time, each under its day, and offers older ones only after the last", async () => {
+    const today = new Date().toISOString();
+    const items = Array.from({ length: 10 }, (_, n) => event(String(n), n < 2 ? { at: today } : {}));
+    const { user } = renderPanel({ "GET /api/v1/projects/p1/changes": { items, next_before: "c1" } });
+    expect(await screen.findAllByRole("button", { name: /^Change \d/ })).toHaveLength(8);
+    expect(within(screen.getByRole("region", { name: "Today" })).getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Older changes" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Show more" }));
+    expect(screen.getAllByRole("button", { name: /^Change \d/ })).toHaveLength(10);
+    expect(screen.getByRole("button", { name: "Older changes" })).toBeInTheDocument();
+  });
+
   it("follows the hovered node and the slider, and says when nothing matches or loading failed", async () => {
     const first = renderPanel(
       { "GET /api/v1/projects/p1/changes": { items: [], next_before: null } },
       { hoveredNode: "r1", untilRevision: 3 },
     );
     expect(screen.getByText("Showing the changes of the requirement under the pointer.")).toBeInTheDocument();
-    expect(screen.getByText("Up to the point chosen on the time slider.")).toBeInTheDocument();
+    expect(screen.getByText("Up to the point you chose on the time slider.")).toBeInTheDocument();
     expect(await screen.findByText("No changes match.")).toBeInTheDocument();
     expect(first.calls.some((c) => c.path.includes("requirement=r1") && c.path.includes("until_revision=3"))).toBe(true);
     expect(screen.queryByRole("button", { name: "Older changes" })).not.toBeInTheDocument();
@@ -133,8 +145,8 @@ describe("ChangesPanel summary", () => {
     });
     // user-event installs its own clipboard; watch that one.
     const writeText = vi.spyOn(navigator.clipboard, "writeText");
-    await user.selectOptions(await screen.findByRole("combobox", { name: /Summarise changes since/ }), "b1");
-    await user.click(screen.getByRole("checkbox", { name: /add an AI/ }));
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Since" }), "b1");
+    await user.click(screen.getByRole("checkbox", { name: /written by AI/ }));
     await user.click(screen.getByRole("button", { name: "Summarise" }));
     expect(await screen.findByText("2 added · 1 merged", { exact: false })).toBeInTheDocument();
     expect(screen.getByText("REQ-9 merged")).toBeInTheDocument();
@@ -154,12 +166,12 @@ describe("ChangesPanel summary", () => {
       ...LIST,
       "POST /api/v1/projects/p1/changes/summary": summary({ narrative_status: "no_model" }),
     });
-    await user.selectOptions(screen.getByRole("combobox", { name: /Summarise changes since/ }), "date");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Since" }), "date");
     await user.click(screen.getByRole("button", { name: "Summarise" }));
     expect(calls.some((c) => c.method === "POST")).toBe(false);
 
     fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-11-10" } });
-    await user.click(screen.getByRole("checkbox", { name: /add an AI/ }));
+    await user.click(screen.getByRole("checkbox", { name: /written by AI/ }));
     await user.click(screen.getByRole("button", { name: "Summarise" }));
     expect(await screen.findByText(/no counted changes/)).toBeInTheDocument();
     expect(screen.getByText(/The AI paragraph was not written/)).toBeInTheDocument();

@@ -150,22 +150,22 @@ describe("ComplianceQueue", () => {
     renderWithProviders(<ComplianceQueue />, at("compliance"));
 
     const pending = await screen.findByRole("region", { name: "Waiting for compliance (2)" });
-    expect(within(pending).getByRole("link", { name: "Conflicting finding" })).toHaveAttribute(
+    expect(within(pending).getByRole("link", { name: "Decide: Conflicting finding" })).toHaveAttribute(
       "href",
       "/w/w1/p/p1/findings?finding=f1",
     );
-    expect(within(pending).getByRole("link", { name: "RCR-3: shorten sessions" })).toHaveAttribute(
+    expect(within(pending).getByRole("link", { name: "Review: RCR-3: shorten sessions" })).toHaveAttribute(
       "href",
       "/w/w1/p/p1/changes/cr1",
     );
-    expect(within(pending).getByText("Awaiting compliance approval")).toBeInTheDocument();
+    expect(within(pending).getByRole("heading", { name: /^Approve a change/ })).toBeInTheDocument();
 
     const protectedList = screen.getByRole("region", { name: "Protected requirements (1)" });
     expect(within(protectedList).getByText(/Signed off v2 — v3 needs sign-off/)).toBeInTheDocument();
     expect(within(protectedList).getByText("HIPAA §164.312")).toBeInTheDocument();
 
-    const exports = screen.getByRole("group", { name: "Export the audit trail" });
-    expect(within(exports).getByRole("button", { name: "Audit trail CSV" })).toBeInTheDocument();
+    const exports = screen.getByRole("group", { name: "Download the audit trail" });
+    expect(within(exports).getByRole("button", { name: "CSV" })).toBeInTheDocument();
   });
 
   it("explains itself to members who have no compliance permission, without loading the queue", async () => {
@@ -182,11 +182,11 @@ describe("ComplianceQueue", () => {
       "GET /api/v1/projects/p1/compliance/queue": QUEUE,
     });
     const { user } = renderWithProviders(<ComplianceQueue />, at("compliance"));
-    await screen.findByRole("link", { name: "Conflicting finding" });
+    await screen.findByRole("link", { name: "Decide: Conflicting finding" });
     await user.tab();
-    expect(screen.getByRole("link", { name: "Conflicting finding" })).toHaveFocus();
+    expect(screen.getByRole("link", { name: "Decide: Conflicting finding" })).toHaveFocus();
     await user.tab();
-    expect(screen.getByRole("link", { name: "RCR-3: shorten sessions" })).toHaveFocus();
+    expect(screen.getByRole("link", { name: "Review: RCR-3: shorten sessions" })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole("link", { name: "REQ-014" })).toHaveFocus();
   });

@@ -4,10 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent } from "@testing-library/react";
 import { ApiError } from "../src/api/client";
 import type { Baseline } from "../src/features/baselines/api";
+import { withoutLabel } from "../src/components/BeforeAfter";
 import { BaselineList } from "../src/features/baselines/BaselineList";
 import { CompareView } from "../src/features/baselines/CompareView";
 import { myPermissions } from "./cov2-fixtures";
-import { mockApi, renderWithProviders, screen, waitFor, within } from "./test-utils";
+import { mockApi, renderWithProviders, screen, within } from "./test-utils";
 
 const download = vi.hoisted(() => ({ fn: vi.fn() }));
 vi.mock("../src/api/download", () => ({ apiDownload: download.fn }));
@@ -127,7 +128,7 @@ describe("CompareView", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("The comparison could not be loaded.");
   });
 
-  it("says None for empty groups", async () => {
+  it("says that two equal baselines hold the same requirements", async () => {
     mockApi({
       "GET /api/v1/baselines/b1/compare/b2": {
         base: baseline("1"),
@@ -140,8 +141,15 @@ describe("CompareView", () => {
     });
     renderWithProviders(<CompareView base="b1" target="b2" />);
     const section = await screen.findByRole("region", { name: "v1 compared with v2" });
-    expect(within(section).getAllByText("None")).toHaveLength(3);
+    expect(within(section).getByText("v1 and v2 hold the same requirements.")).toBeInTheDocument();
+    expect(within(section).queryByRole("heading")).not.toBeInTheDocument();
     expect(within(section).getByText(/4 unchanged/)).toBeInTheDocument();
+  });
+
+  it("leaves out an ID that the text repeats", () => {
+    expect(withoutLabel("REQ-9: The system shall export.", "REQ-9")).toBe("The system shall export.");
+    expect(withoutLabel("REQ-90: The system shall export.", "REQ-9")).toBe("REQ-90: The system shall export.");
+    expect(withoutLabel("The system shall export.", null)).toBe("The system shall export.");
   });
 
   it("lists unnumbered additions, changes and removals", async () => {
@@ -159,11 +167,10 @@ describe("CompareView", () => {
       },
     });
     renderWithProviders(<CompareView base="b1" target="b2" />);
-    expect(await screen.findByText("+ Unnumbered")).toBeInTheDocument();
-    expect(screen.getByText("~ Unnumbered")).toBeInTheDocument();
+    expect(await screen.findAllByText("Unnumbered")).toHaveLength(3);
+    expect(screen.getAllByRole("heading").map((h) => h.textContent)).toEqual(["Changed", "Added", "Removed"]);
     expect(screen.getByRole("group", { name: "Changes to the requirement" })).toBeInTheDocument();
-    expect(screen.getByText("− Unnumbered")).toBeInTheDocument();
-    expect(screen.getByText(/\(now Under Review\)/)).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByText("Gone").tagName).toBe("DEL"));
+    expect(screen.getByText("Now under review.")).toBeInTheDocument();
+    expect(screen.getByText("Gone")).toBeInTheDocument();
   });
 });

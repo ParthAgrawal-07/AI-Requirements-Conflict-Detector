@@ -1,4 +1,7 @@
 import { type RefObject, useRef, useState } from "react";
+import { BeforeAfter } from "../../components/BeforeAfter";
+import { Button } from "../../components/Button";
+import { Icon } from "../../components/Icon";
 import { WordDiff } from "../../components/WordDiff";
 import type { ChangeRequest, InlineComment, Review } from "./api";
 
@@ -65,9 +68,8 @@ function QuotePicker({
           <textarea ref={box} readOnly rows={3} value={proposed} autoFocus />
         </label>
         <div className="row-actions">
-          <button
-            type="button"
-            className="link-button small"
+          <Button
+            size="sm"
             onClick={() => {
               const start = originalOffset(proposed, box.current?.selectionStart ?? 0);
               const end = originalOffset(proposed, box.current?.selectionEnd ?? 0);
@@ -82,10 +84,10 @@ function QuotePicker({
             }}
           >
             Quote the selection
-          </button>
-          <button type="button" className="link-button small" onClick={() => setKeyboard(false)}>
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setKeyboard(false)}>
             Cancel
-          </button>
+          </Button>
         </div>
         {empty && (
           <p className="field-error small" role="alert">
@@ -96,9 +98,9 @@ function QuotePicker({
     );
   }
   return (
-    <button
-      type="button"
-      className="link-button small"
+    <Button
+      size="sm"
+      variant="ghost"
       onMouseDown={(event) => event.preventDefault()} // keep the selection while clicking
       onClick={() => {
         const quote = container.current && selectedRange(container.current);
@@ -106,8 +108,9 @@ function QuotePicker({
         else setKeyboard(true); // keyboard users have no selection to give
       }}
     >
+      <Icon name="comment" size={14} />
       Comment on the selected words
-    </button>
+    </Button>
   );
 }
 
@@ -118,9 +121,16 @@ function MovedBlock({ change }: { change: DiffViewProps["change"] }) {
       <h3 className="mini-title">
         Changed underneath: v{change.base_version} → v{change.requirement.current_version}
       </h3>
-      <WordDiff before={change.base_body} after={change.current_body} label="Merged since this request was written" />
-      {change.base_body === change.current_body && (
+      {change.base_body === change.current_body ? (
         <p className="muted small">The statement reads the same; the version still moved.</p>
+      ) : (
+        <BeforeAfter
+          before={change.base_body}
+          after={change.current_body}
+          beforeTitle={`When this was written · v${change.base_version}`}
+          afterTitle={`Now · v${change.requirement.current_version}`}
+          label="Merged since this request was written"
+        />
       )}
     </div>
   );
@@ -131,7 +141,7 @@ function quoted(body: string, comment: InlineComment): string | null {
   return body.slice(comment.start_offset, comment.end_offset) || null;
 }
 
-/** The Files-changed tab (interface design §7.2): a word diff of the statement. When another
+/** What the request changes (interface design §7.2): the text now and the proposed text. When another
  *  request merged after this one was written ("needs update"), a three-way view — what changed
  *  underneath it, then what this request would change on top of the current text. */
 export function DiffView({ change, reviews = [], onQuote }: DiffViewProps) {
@@ -150,7 +160,7 @@ export function DiffView({ change, reviews = [], onQuote }: DiffViewProps) {
 
   if (change.kind === "deprecate" || change.proposed_body === null) {
     return (
-      <section className="diff-view" aria-label="Files changed">
+      <section className="diff-view" aria-label="What changes">
         {moved && <MovedBlock change={change} />}
         <p>
           <strong>Deprecate {label}</strong> — it leaves the baseline. Its text stays in the version history.
@@ -162,24 +172,21 @@ export function DiffView({ change, reviews = [], onQuote }: DiffViewProps) {
 
   const proposed = change.proposed_body;
   return (
-    <section className="diff-view" aria-label="Files changed">
+    <section className="diff-view" aria-label="What changes">
       {moved && <MovedBlock change={change} />}
-      <div className="diff-block">
-        <h3 className="mini-title">
-          {moved ? `Current v${change.requirement.current_version} → proposed` : `v${change.base_version} → proposed`}
-        </h3>
-        <WordDiff before={moved ? change.current_body : change.base_body} after={proposed} label="Proposed changes" />
-      </div>
-      <div className="diff-block">
-        <h3 className="mini-title">Proposed text</h3>
-        <p ref={proposalRef} className="requirement-quote proposal-text">
-          {proposed}
-        </p>
+      <BeforeAfter
+        before={moved ? change.current_body : change.base_body}
+        after={proposed}
+        beforeTitle={`Now · v${moved ? change.requirement.current_version : change.base_version}`}
+        afterTitle="Proposed"
+        label="Proposed changes"
+        afterRef={proposalRef}
+      >
         {onQuote && <QuotePicker proposed={proposed} container={proposalRef} onQuote={onQuote} />}
-      </div>
+      </BeforeAfter>
       {comments.length > 0 && (
         <div className="diff-block">
-          <h3 className="mini-title">Inline comments</h3>
+          <h3 className="mini-title">Comments on the wording</h3>
           <ul className="comment-list">
             {comments.map(({ comment, review, quote }, index) => (
               <li key={`${review.id}-${index}`} className={review.dismissed ? "comment dismissed" : "comment"}>

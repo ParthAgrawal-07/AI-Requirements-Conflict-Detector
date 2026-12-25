@@ -627,13 +627,13 @@ describe("ProjectSettings (US-06, US-57)", () => {
       "POST /api/v1/projects/p1/reanalyse": err(429, "Budget used up"),
     });
     const { user } = renderWithProviders(<ProjectSettings />, route);
-    await screen.findByText("Just above — compared");
+    await screen.findByText("Just above: compared");
     expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
-      "? · R-2 80% alike — Conflicting (Rule)",
-      "? · R-2 80% alike — Duplicate (Person)",
-      "? · R-2 80% alike — Ambiguous (AI)",
-      "? · R-2 80% alike",
-      "R-1 · ? 80% alike",
+      "? · R-2 80.0% alike Conflicting (Rule)",
+      "? · R-2 80.0% alike Duplicate (Person)",
+      "? · R-2 80.0% alike Ambiguous (AI)",
+      "? · R-2 80.0% alike",
+      "R-1 · ? 80.0% alike",
     ]);
     expect(screen.getByText("None")).toBeInTheDocument();
     expect(screen.getByText("Large project: the first 500 requirements.")).toBeInTheDocument();
@@ -659,8 +659,8 @@ describe("ProjectSettings (US-06, US-57)", () => {
       "POST /api/v1/projects/p1/reanalyse": { queued: 1 },
     });
     const { user } = renderWithProviders(<ProjectSettings />, route);
-    expect(await screen.findByText("0.75")).toBeInTheDocument();
-    expect(screen.getByText("0.50")).toBeInTheDocument();
+    expect(await screen.findByText("75%")).toBeInTheDocument();
+    expect(screen.getByText("50%")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save thresholds" })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "Re-analyse the project" }));
     expect(await screen.findByText("Re-analysis queued for 1 item")).toBeInTheDocument();

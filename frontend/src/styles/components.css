@@ -375,6 +375,16 @@ summary { border-radius: 4px; }
 .comment p { margin: 0; }
 .comment p + p { margin-top: 3px; }
 .comment.dismissed { color: var(--ink-faint); }
+/* Two texts to compare: each reads from start to end, with its own words marked. */
+.before-after { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); border: 1px solid var(--line); border-radius: var(--radius); overflow: clip; background: var(--paper-raised); }
+.ba-pane { min-width: 0; padding: 13px 16px; box-shadow: 0 0 0 1px var(--line); }
+.ba-title { margin: 0 0 6px !important; font-size: var(--text-sm); font-weight: 600; color: var(--ink-soft); }
+.ba-new .ba-title { color: var(--approved); }
+.ba-text { margin: 0 !important; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ba-text del { color: inherit; text-decoration: none; background: var(--conflict-soft); border-bottom: 2px dashed var(--conflict); }
+.ba-text ins { color: inherit; text-decoration: none; background: var(--approved-soft); border-bottom: 2px solid var(--approved); }
+.ba-pane > .btn, .ba-pane > .form-stack { margin-top: 10px; }
+.ba-pane > .btn-ghost { margin-left: -10px; }
 .requirement-quote { margin: 0; padding: 13px 16px; border-radius: var(--radius); background: var(--paper-sunken); white-space: pre-wrap; }
 .plain-list { list-style: none; margin: 0; padding: 0; }
 .plain-fieldset { border: none; padding: 0; margin: 0 0 var(--space-4); min-width: 0; }

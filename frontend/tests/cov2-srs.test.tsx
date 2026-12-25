@@ -348,7 +348,7 @@ describe("Published versions", () => {
     expect(screen.getByText(/SRS v1.1 published/)).toBeInTheDocument();
     expect(within(versions).getByText(/· Parth/)).toBeInTheDocument();
     expect(within(versions).getByText("—")).toBeInTheDocument();
-    expect(await within(versions).findByText(/Nothing is left out\./)).toBeInTheDocument();
+    expect(await within(versions).findByText(/Nothing is open/)).toBeInTheDocument();
 
     const rows = within(versions).getAllByRole("row");
     await user.click(within(rows[2]).getByRole("button", { name: "DOCX" }));
@@ -404,12 +404,12 @@ describe("ExcludedBanner", () => {
     const { user } = renderWithProviders(
       <ExcludedBanner openItemsPath="/baselines/b1/open-items" exportPath="/baselines/b1/export" name="srs-v1.0" />,
     );
-    expect(screen.getByText(/Counting what is left out…/)).toBeInTheDocument();
+    expect(screen.getByText(/Counting what is still open…/)).toBeInTheDocument();
     expect(
-      await screen.findByText(/Not included: 1 open issue, 2 open change requests, 4 custom_thing/),
+      await screen.findByText(/not in the specification: 1 open issue, 2 open change requests, 4 custom_thing/),
     ).toBeInTheDocument();
 
-    const template = screen.getByRole("button", { name: "Template DOCX" });
+    const template = screen.getByRole("button", { name: "Download the approved specification as Word" });
     await user.click(template);
     expect(download.fn).toHaveBeenCalledWith("/baselines/b1/export", "srs-v1.0-template.docx", { format: "docx" });
     expect(template).toBeDisabled();
@@ -417,12 +417,12 @@ describe("ExcludedBanner", () => {
     await waitFor(() => expect(template).toBeEnabled());
 
     download.fn.mockRejectedValueOnce(new ApiError(500, "boom", "Export failed on the server"));
-    await user.click(screen.getByRole("button", { name: "Open items PDF" }));
+    await user.click(screen.getByRole("button", { name: "Download the open items report as PDF" }));
     expect(download.fn).toHaveBeenCalledWith("/baselines/b1/open-items", "srs-v1.0-open-items.pdf", { format: "pdf" });
     expect(await screen.findByText("Export failed on the server")).toBeInTheDocument();
 
     download.fn.mockRejectedValueOnce(new Error("offline"));
-    await user.click(screen.getByRole("button", { name: "Open items MD" }));
+    await user.click(screen.getByRole("button", { name: "Download the open items report as Markdown" }));
     expect(await screen.findByText("The download failed")).toBeInTheDocument();
   });
 });

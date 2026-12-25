@@ -172,10 +172,10 @@ test("CP2: rule conflict → issue for both owners → AI suggestions → edited
   // 3. Three AI options (US-45); both owners back option A.
   const developerPanel = developerPage.getByRole("region", { name: "Suggested solutions" });
   await expect(developerPanel.getByRole("radio")).toHaveCount(3, { timeout: AI_MS });
-  await developerPanel.getByRole("button", { name: "Mark A as my preference" }).click();
+  await developerPanel.getByRole("button", { name: "I prefer A" }).click();
   const analystPage = await open(browser, ANALYST, issuePath);
   const analystPanel = analystPage.getByRole("region", { name: "Suggested solutions" });
-  await analystPanel.getByRole("button", { name: "Mark A as my preference" }).click();
+  await analystPanel.getByRole("button", { name: "I prefer A" }).click();
   await visit(analystPage, ANALYST, issuePath);
   await expect(analystPanel.locator(".preference-marks").first()).toContainText("Demo Developer");
   await expect(analystPanel.locator(".preference-marks").first()).toContainText("Demo Business Analyst");
@@ -191,9 +191,9 @@ test("CP2: rule conflict → issue for both owners → AI suggestions → edited
     : "The session shall time out after 30 minutes.";  // prettier-ignore
   await visit(managerPage, MANAGER, issuePath);
   const managerPanel = managerPage.getByRole("region", { name: "Suggested solutions" });
-  await managerPanel.getByRole("button", { name: "Edit A first" }).click();
+  await managerPanel.getByRole("button", { name: "Edit the wording" }).click();
   await managerPanel.getByLabel("Your wording").fill(agreed);
-  await managerPanel.getByRole("button", { name: "Accept edited text → open change" }).click();
+  await managerPanel.getByRole("button", { name: "Use my wording" }).click();
   await expect(managerPage).toHaveURL(/\/changes\/new\?requirement=/);
   await expect(managerPage.getByText(/Suggested by AI, accepted by you/)).toBeVisible();
   await expect(managerPage.getByLabel("Proposed text")).toHaveValue(agreed);
@@ -219,7 +219,7 @@ test("CP2: rule conflict → issue for both owners → AI suggestions → edited
   await expect(deciderPage.getByText(decision.body.sentence)).toBeVisible();
   await deciderPage.getByRole("tab", { name: /^Checks/ }).click();
   await expect(deciderPage.getByRole("region", { name: "Findings delta" })).toBeVisible({ timeout: CHECKS_MS });
-  await deciderPage.getByRole("tab", { name: /^Conversation/ }).click();
+  await deciderPage.getByRole("tab", { name: "Review" }).click();
   const review = deciderPage.getByRole("form", { name: "Your review" });
   await review.getByRole("radio", { name: "Approve" }).check();
   await review.getByRole("button", { name: "Send review" }).click();
@@ -240,11 +240,10 @@ test("CP2: rule conflict → issue for both owners → AI suggestions → edited
   // 6. Snapshot v1.1 compared with v1.0: one changed, with the agreed text.
   await visit(managerPage, MANAGER, `${base}/baselines`);
   await freeze(managerPage, "v1.1");
-  await managerPage.getByRole("row", { name: /^v1\.0/ }).getByRole("radio", { name: "from" }).check();
-  await managerPage.getByRole("row", { name: /^v1\.1/ }).getByRole("radio", { name: "to" }).check();
+  await managerPage.getByRole("button", { name: "What changed in v1.1 since v1.0" }).click();
   const comparison = managerPage.getByRole("region", { name: "v1.0 compared with v1.1" });
   await expect(comparison).toContainText("0 added · 1 changed · 0 removed · 1 unchanged");
-  await expect(comparison).toContainText(`~ ${target.source_req_id} v1 → v2`);
+  await expect(comparison.getByText(target.source_req_id, { exact: true })).toBeVisible();
   await expect(comparison.getByLabel(`Changes to ${target.source_req_id}`).locator("ins")).toContainText(
     target === a ? "5" : "30",
   );

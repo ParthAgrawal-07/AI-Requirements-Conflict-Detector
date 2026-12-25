@@ -21,8 +21,11 @@ const WORDS: Record<string, [string, string]> = {
   open_issues: ["open issue", "open issues"],
 };
 
-/** What an SRS export leaves out, before exporting it (Pranshu — US-59, FR-102, DR-22): the
- *  approved specification and the unresolved items are always separate documents. */
+export const FORMATS = { docx: "Word", pdf: "PDF", md: "Markdown" } as const;
+
+/** What to download, and what each file holds (Pranshu — US-59, FR-102, DR-22): the approved
+ *  specification and the unresolved items are always separate documents, and the counts of what the
+ *  specification leaves out stand beside its export. */
 export function ExcludedBanner({ openItemsPath, exportPath, name }: ExcludedBannerProps) {
   const counts = useOpenItemsCounts(openItemsPath);
   const notify = useToast();
@@ -42,35 +45,47 @@ export function ExcludedBanner({ openItemsPath, exportPath, name }: ExcludedBann
     }
   };
 
-  return (
-    <div className="excluded-banner" role="note">
-      <p className="small icon-line">
-        <Icon name="info" size={15} />
-        <span>
-        Exports contain only Approved and Implemented requirements.{" "}
-        {counts.isLoading
-          ? "Counting what is left out…"
-          : parts.length
-            ? `Not included: ${parts.join(", ")} — they are in the open-items report.`
-            : "Nothing is left out."}
-        </span>
-      </p>
-      <div className="button-row">
-        {exportPath &&
-          (["docx", "pdf", "md"] as const).map((format) => (
-            <Button key={format} size="sm" loading={busy === `${exportPath}-${format}`}
-              onClick={() => void download(exportPath, format, `${name}-template`)}>
-              <Icon name="download" size={14} />
-              Template {format.toUpperCase()}
-            </Button>
-          ))}
-        {(["pdf", "md"] as const).map((format) => (
-          <Button key={format} size="sm" variant="ghost" loading={busy === `${openItemsPath}-${format}`}
-            onClick={() => void download(openItemsPath, format, `${name}-open-items`)}>
-            Open items {format.toUpperCase()}
-          </Button>
-        ))}
-      </div>
+  const buttons = (path: string, stem: string, document: string, formats: readonly ("docx" | "pdf" | "md")[]) => (
+    <div className="button-row">
+      {formats.map((format) => (
+        <Button
+          key={format}
+          size="sm"
+          aria-label={`Download the ${document} as ${FORMATS[format]}`}
+          loading={busy === `${path}-${format}`}
+          onClick={() => void download(path, format, stem)}
+        >
+          <Icon name="download" size={14} />
+          {FORMATS[format]}
+        </Button>
+      ))}
     </div>
+  );
+
+  return (
+    <section className="downloads" aria-label="Downloads">
+      {exportPath && (
+        <div className="download-row">
+          <div>
+            <h2 className="mini-title">Approved specification</h2>
+            <p className="muted small">Only what is approved or implemented, in the standard SRS template.</p>
+          </div>
+          {buttons(exportPath, `${name}-template`, "approved specification", ["docx", "pdf", "md"])}
+        </div>
+      )}
+      <div className="download-row">
+        <div>
+          <h2 className="mini-title">Open items report</h2>
+          <p className="muted small">
+            {counts.isLoading
+              ? "Counting what is still open…"
+              : parts.length
+                ? `Still open, so not in the specification: ${parts.join(", ")}.`
+                : "Nothing is open: the specification is complete."}
+          </p>
+        </div>
+        {buttons(openItemsPath, `${name}-open-items`, "open items report", ["pdf", "md"])}
+      </div>
+    </section>
   );
 }

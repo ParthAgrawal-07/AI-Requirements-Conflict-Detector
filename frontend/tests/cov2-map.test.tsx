@@ -262,7 +262,7 @@ describe("MapPage focus, moves and panels", () => {
       ),
     );
     await user.click(screen.getByRole("button", { name: "hover" }));
-    expect(screen.getByText("until 7 hovered a")).toBeInTheDocument();
+    expect(screen.getByText("until now hovered a")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "highlight b" }));
     expect(within(canvas()).getByText("pulsing b")).toBeInTheDocument();
   });

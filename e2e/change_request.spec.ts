@@ -47,7 +47,7 @@ async function waitForChecks(page: Page) {
   await page.getByRole("tab", { name: /^Checks/ }).click();
   await expect(page.getByRole("region", { name: "Findings delta" })).toBeVisible({ timeout: CHECKS_MS });
   await expect(page.getByText("These results are out of date.")).toHaveCount(0, { timeout: CHECKS_MS });
-  await page.getByRole("tab", { name: /^Conversation/ }).click();
+  await page.getByRole("tab", { name: "Review" }).click();
 }
 
 async function approve(page: Page) {
@@ -152,7 +152,6 @@ test("change request: no self-approval, merge permission, edits dismiss approval
   // 8. The competing request now needs an update and cannot merge on the old base.
   await owner.goto(`${base}/changes/${competingId}`);
   await expect(owner.getByText(new RegExp(`${label} changed to v2 after this request was written against v1`))).toBeVisible();
-  await owner.getByRole("tab", { name: "Files changed" }).click();
   await expect(owner.getByText("Changed underneath: v1 → v2")).toBeVisible();
   const stale = await request.post(`${API}/change-requests/${competingId}/merge`, { headers: bearer(ownerToken), data: {} });
   expect(stale.status()).toBe(409);

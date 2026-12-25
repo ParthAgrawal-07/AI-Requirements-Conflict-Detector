@@ -138,7 +138,7 @@ describe("baselines compare", () => {
     expect(await screen.findByText("REQ-9", { exact: false })).toBeInTheDocument();
     expect(calls.some((c) => c.path === "/api/v1/baselines/b1/compare/b2")).toBe(true);
 
-    await user.click(screen.getByRole("button", { name: "Swap from and to" }));
+    await user.click(screen.getByRole("button", { name: "Swap the two baselines" }));
     await waitFor(() => expect(calls.some((c) => c.path === "/api/v1/baselines/b2/compare/b1")).toBe(true));
   });
 });

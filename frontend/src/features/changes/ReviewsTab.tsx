@@ -1,7 +1,8 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { ApiError } from "../../api/client";
+import { Avatar } from "../../components/Avatar";
+import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
-import { Mark } from "../../components/Mark";
 import { useToast } from "../../components/Toast";
 import { useMembers } from "../channels/api";
 import type { Quote } from "./DiffView";
@@ -23,6 +24,8 @@ export interface ReviewsTabProps {
   change: ChangeRequest;
   reviews: Reviews | undefined;
   canReview: boolean; // rcr.review, not the proposer, the request is open for review
+  /** The person looking: their own review of this revision is said above the form. */
+  userId?: string;
   pending: PendingComment[];
   onPendingChange: (pending: PendingComment[]) => void;
 }
@@ -32,16 +35,20 @@ const DECISION_TEXT: Record<ReviewDecision, string> = {
   request_changes: "requested changes",
   comment: "commented",
 };
-const DECISION_LABEL: Record<ReviewDecision, string> = {
-  approve: "Approve",
-  request_changes: "Request changes",
-  comment: "Comment only",
-};
+const DECISIONS: { value: ReviewDecision; title: string; hint: string }[] = [
+  { value: "approve", title: "Approve", hint: "The new text can go in as it is." },
+  { value: "request_changes", title: "Request changes", hint: "Something has to change first. Say what." },
+  { value: "comment", title: "Comment only", hint: "You have a remark, but no decision yet." },
+];
 const REASON_TEXT: Record<string, string> = {
-  owner: "owner",
-  direct_conflict: "owner of a conflicting requirement",
-  compliance: "compliance",
-  requested: "requested",
+  owner: "Owns this requirement",
+  direct_conflict: "Owns a conflicting requirement",
+  transitive: "Owns an affected requirement",
+  compliance: "Compliance reviewer",
+  decision_owner: "Decides under the project's rules",
+  decision_rule: "Named in the project's rules",
+  merge_quota: "Makes up the number of approvals",
+  requested: "Asked by hand",
 };
 
 function when(iso: string): string {
@@ -50,12 +57,14 @@ function when(iso: string): string {
 
 /** The conversation's review part (US-35, interface design §7.2): every review in time order —
  *  those given on an earlier revision or base version struck through as *dismissed* (FR-98) — and
- *  the review form: approve, request changes or comment, with the inline comments picked in the
- *  Files-changed tab. */
-export function ReviewsTab({ change, reviews, canReview, pending, onPendingChange }: ReviewsTabProps) {
+ *  the review form: approve, request changes or comment, with the comments picked on the new text
+ *  above it. Nothing is chosen beforehand, so no approval is sent by accident. */
+export function ReviewsTab({ change, reviews, canReview, userId, pending, onPendingChange }: ReviewsTabProps) {
   const submit = useSubmitReview(change.id);
   const notify = useToast();
-  const [decision, setDecision] = useState<ReviewDecision>("approve");
+  const [decision, setDecision] = useState<ReviewDecision | null>(null);
+  const [undecided, setUndecided] = useState(false);
+  const ids = useId();
   const [rationale, setRationale] = useState("");
   const target = { id: change.id, revision: change.proposal_revision, baseVersion: change.base_version };
   const [reviewTarget, setReviewTarget] = useState(target);
@@ -64,10 +73,14 @@ export function ReviewsTab({ change, reviews, canReview, pending, onPendingChang
   // The latest drafts, read when a send succeeds: only what was sent is cleared.
   const latest = useRef({ rationale, pending });
   latest.current = { rationale, pending };
+  const mine = (reviews?.reviews ?? [])
+    .filter((review) => !review.dismissed && review.reviewer?.id === userId && review.proposal_revision === target.revision)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
   const timeline = [...(reviews?.reviews ?? [])].sort((a, b) => a.created_at.localeCompare(b.created_at));
 
   return (
     <section aria-label="Reviews" className="reviews-tab">
+      <h2 className="mini-title">Discussion</h2>
       <ol className="comment-list">
         <li className="comment">
           <p className="muted small">
@@ -86,7 +99,7 @@ export function ReviewsTab({ change, reviews, canReview, pending, onPendingChang
             {review.rationale && <p>{review.rationale}</p>}
             {review.comments.length > 0 && (
               <p className="muted small">
-                {review.comments.length} inline comment{review.comments.length === 1 ? "" : "s"} (Files changed)
+                {review.comments.length} comment{review.comments.length === 1 ? "" : "s"} on the wording
               </p>
             )}
           </li>
@@ -115,6 +128,10 @@ export function ReviewsTab({ change, reviews, canReview, pending, onPendingChang
           onSubmit={(event) => {
             event.preventDefault();
             if (revisionChanged) return;
+            if (!decision) {
+              setUndecided(true);
+              return;
+            }
             const sent = { rationale, pending };
             submit.mutate(
               {
@@ -133,6 +150,7 @@ export function ReviewsTab({ change, reviews, canReview, pending, onPendingChang
                 onSuccess: () => {
                   // Edits made while the review was on its way are kept, not cleared with it.
                   if (latest.current.rationale === sent.rationale) setRationale("");
+                  setDecision(null);
                   onPendingChange(latest.current.pending.filter((p) => !sent.pending.includes(p)));
                   notify(`Review sent on revision ${reviewTarget.revision}`, "success");
                 },
@@ -146,7 +164,7 @@ export function ReviewsTab({ change, reviews, canReview, pending, onPendingChang
               The proposal changed. Read the current diff before starting a new review.{" "}
               <Button type="button" onClick={() => {
                 setRationale("");
-                setDecision("approve");
+                setDecision(null);
                 onPendingChange([]);
                 setReviewTarget(target);
               }}>
@@ -154,19 +172,47 @@ export function ReviewsTab({ change, reviews, canReview, pending, onPendingChang
               </Button>
             </p>
           )}
-          <fieldset className="decision" disabled={revisionChanged}>
+          <fieldset className="decision" disabled={revisionChanged} aria-describedby={undecided ? `${ids}-error` : undefined}>
             <legend>Your review of revision {reviewTarget.revision}</legend>
-            {(Object.keys(DECISION_TEXT) as ReviewDecision[]).map((value) => (
-              <label key={value} className="checkbox">
-                <input type="radio" name="decision" value={value} checked={decision === value} onChange={() => setDecision(value)} />
-                {DECISION_LABEL[value]}
-              </label>
-            ))}
+            {mine && (
+              <p className="muted small">
+                You {DECISION_TEXT[mine.decision]} this revision. Send another review only if you changed your mind.
+              </p>
+            )}
+            <div className="decision-options">
+              {DECISIONS.map(({ value, title, hint }) => (
+                <label key={value} className="decision-option">
+                  <input
+                    type="radio"
+                    name="decision"
+                    value={value}
+                    checked={decision === value}
+                    aria-labelledby={`${ids}-${value}`}
+                    aria-describedby={`${ids}-${value}-hint`}
+                    onChange={() => {
+                      setDecision(value);
+                      setUndecided(false);
+                    }}
+                  />
+                  <span>
+                    <strong id={`${ids}-${value}`}>{title}</strong>
+                    <span id={`${ids}-${value}-hint`} className="muted small">
+                      {hint}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+            {undecided && (
+              <p id={`${ids}-error`} className="field-error" role="alert">
+                Choose one of the three first.
+              </p>
+            )}
           </fieldset>
           <label>
             {decision === "request_changes" ? "What should change?" : "Note (optional)"}
             <textarea
-              rows={3}
+              rows={2}
               maxLength={4000}
               value={rationale}
               required={decision === "request_changes"}
@@ -181,6 +227,7 @@ export function ReviewsTab({ change, reviews, canReview, pending, onPendingChang
                   rows={2}
                   maxLength={2000}
                   required
+                  autoFocus={!comment.body}
                   value={comment.body}
                   onChange={(e) =>
                     onPendingChange(pending.map((p, i) => (i === index ? { ...p, body: e.target.value } : p)))
@@ -193,7 +240,7 @@ export function ReviewsTab({ change, reviews, canReview, pending, onPendingChang
             </div>
           ))}
           {pending.length === 0 && (
-            <p className="muted small">Select words in Files changed to comment on them.</p>
+            <p className="muted small">To comment on a phrase, select it in the proposed text above.</p>
           )}
           <div className="row-actions">
             <Button type="submit" variant="primary" disabled={revisionChanged} loading={submit.isPending}>
@@ -223,24 +270,32 @@ export function ReviewerList({ change, requests, workspaceId, canAdd }: Reviewer
   const asked = new Set(requests.map((r) => r.reviewer?.id));
   const candidates = (members.data ?? []).filter((m) => !asked.has(m.user.id) && m.user.id !== change.proposer?.id);
 
+  const groups = [
+    { title: "Must approve", rows: requests.filter((r) => r.required) },
+    { title: "Can also review", rows: requests.filter((r) => !r.required) },
+  ].filter((group) => group.rows.length > 0);
+
   return (
     <section aria-label="Reviewers" className="reviewer-list">
       <h2 className="mini-title">Reviewers</h2>
       {requests.length === 0 && <p className="muted small">Nobody asked yet.</p>}
-      <ul className="readiness">
-        {requests.map((request, index) => (
-          <li key={request.reviewer?.id ?? index}>
-            <Mark state={request.approved ? "ok" : "wait"} words="" />
-            <span>
-              {request.reviewer?.full_name ?? "A former member"}{" "}
-              <span className="muted small">
-                {request.approved ? "approved" : "requested"} · {REASON_TEXT[request.reason] ?? request.reason}
-                {request.required ? ", required" : ", optional"}
-              </span>
-            </span>
-          </li>
-        ))}
-      </ul>
+      {groups.map((group) => (
+        <div key={group.title}>
+          <h3 className="reviewer-group">{group.title}</h3>
+          <ul className="reviewer-rows">
+            {group.rows.map((request, index) => (
+              <li key={request.reviewer?.id ?? index}>
+                <Avatar name={request.reviewer?.full_name} />
+                <span>
+                  {request.reviewer?.full_name ?? "A former member"}
+                  <span className="muted small">{REASON_TEXT[request.reason] ?? request.reason}</span>
+                </span>
+                {request.approved ? <Badge tone="approved">Approved</Badge> : <Badge tone="neutral">Waiting</Badge>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
       {canAdd && ACTIVE.has(change.status) && (
         <form
           className="inline-form"
