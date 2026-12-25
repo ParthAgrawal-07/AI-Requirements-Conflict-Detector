@@ -25,14 +25,15 @@ The full set, with exact versions, is in [`backend/requirements.lock`](backend/r
 |---|---|
 | LGPL with exceptions | psycopg2-binary |
 | MIT | FastAPI, Pydantic, pydantic-settings, PyJWT, argon2-cffi, SQLAlchemy, Alembic, pgvector, redis-py, sentry-sdk, azure-storage-blob, python-docx, spaCy |
-| BSD-3-Clause | Uvicorn, Celery, WeasyPrint (writes PDF exports) |
-| Apache-2.0 | python-multipart, google-genai, groq, sentence-transformers |
-| Several permissive licenses | PyTorch (Apache-2.0, BSD, MIT and others), cryptography (Apache-2.0 or BSD-3-Clause), pypdfium2 with PDFium (BSD-3-Clause and Apache-2.0; reads uploaded PDFs), prometheus-client (Apache-2.0 and BSD-2-Clause) |
+| BSD-3-Clause | Uvicorn, Celery |
+| Apache-2.0 | python-multipart, google-genai, groq, sentence-transformers, Typst (writes PDF exports) |
+| Several permissive licenses | PyTorch (Apache-2.0, BSD, MIT and others), cryptography (Apache-2.0 or BSD-3-Clause), PDF Oxide (MIT or Apache-2.0; reads uploaded PDFs), prometheus-client (Apache-2.0 and BSD-2-Clause) |
 | Unlicense | email-validator |
 
-The server's Docker image also installs the Pango library (LGPL) and the Liberation, Noto and Droid Fallback
-fonts (SIL Open Font License 1.1 and Apache-2.0) from Debian. Pyphen, which comes with WeasyPrint, is used
-under the Mozilla Public License 1.1.
+Typst brings its own fonts (Libertinus and New Computer Modern among them, under the SIL Open Font License 1.1
+and the GUST Font License) and one small library under the Mozilla Public License 2.0, `option-ext`. PDF Oxide
+brings character tables from Adobe (BSD-3-Clause). The server's Docker image also installs the Liberation, Noto
+and Droid Fallback fonts (SIL Open Font License 1.1 and Apache-2.0) from Debian.
 
 ## AI models
 
