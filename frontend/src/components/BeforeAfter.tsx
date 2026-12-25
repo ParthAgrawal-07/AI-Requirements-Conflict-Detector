@@ -27,6 +27,23 @@ function Marked({ as: Tag, text, decorate }: { as: "del" | "ins"; text: string; 
   );
 }
 
+/** One of the two texts on its own, with only its own words marked. */
+export function DiffSide({ before, after, side }: { before: string; after: string; side: "before" | "after" }) {
+  const parts = useMemo(() => wordDiff(before, after), [before, after]);
+  const [other, own] = side === "before" ? (["added", "del"] as const) : (["removed", "ins"] as const);
+  return (
+    <>
+      {parts.map((part, index) =>
+        part.kind === other ? null : part.kind === "same" ? (
+          <span key={index}>{part.text}</span>
+        ) : (
+          <Marked key={index} as={own} text={part.text} />
+        ),
+      )}
+    </>
+  );
+}
+
 /** Two texts side by side, each readable from start to end: what left is marked in the old one, what
  *  came in the new one. One text with both struck and added words in it has to be untangled first. */
 export function BeforeAfter({
@@ -39,13 +56,7 @@ export function BeforeAfter({
       <div className="ba-pane">
         <p className="ba-title">{beforeTitle}</p>
         <p className="ba-text">
-          {parts.map((part, index) =>
-            part.kind === "added" ? null : part.kind === "removed" ? (
-              <Marked key={index} as="del" text={part.text} />
-            ) : (
-              <span key={index}>{part.text}</span>
-            ),
-          )}
+          <DiffSide before={before} after={after} side="before" />
         </p>
       </div>
       <div className="ba-pane ba-new">

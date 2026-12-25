@@ -44,7 +44,10 @@ const TOPICS: Topic[] = [
           <strong>Concern</strong> — you noticed a problem between requirements that the analysis did not report. It is
           recorded as a finding under your name (a Person badge) <em>and</em> opens an issue for the owners.
         </p>
-        <p className="muted">Rule of thumb: “let’s talk about this” is an issue; “this is wrong, the tool missed it” is a concern.</p>
+        <p className="muted">
+          Rule of thumb: “let’s talk about this” is an issue; “this is wrong, the tool missed it” is a concern.{" "}
+          <strong>New issue</strong> asks which of the two it is.
+        </p>
       </>
     ),
   },
@@ -60,12 +63,11 @@ const TOPICS: Topic[] = [
         </p>
         <p>
           Reviewers are asked automatically (the owner, people whose requirements conflict, compliance for protected
-          ones). When your review is needed you see an orange <span className="badge badge-you">Your review is required</span> tag in the list, on the
-          change request and in your inbox. Approve, request changes, or comment.
+          ones). When your review is needed, the request stands first in the list, under <strong>Waiting for your review</strong>, and
+          in your inbox. Approve, request changes, or comment.
         </p>
         <p>
-          Beside its status, each one says what it waits for: <em>Awaiting review</em>, <em>Changes requested</em> or{" "}
-          <em>Ready to merge</em>.
+          The list is ordered by who has to act next: you, whoever merges the approved ones, or someone else.
         </p>
       </>
     ),

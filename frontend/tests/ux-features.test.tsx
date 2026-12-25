@@ -64,9 +64,8 @@ describe("inbox", () => {
 });
 
 describe("review tags", () => {
-  it("shows that your review is required next to the status", () => {
-    renderWithProviders(<ReviewTag status="open" mine />);
-    expect(screen.getByText(/Your review is required/)).toBeInTheDocument();
+  it("says what a request waits for next to its status", () => {
+    renderWithProviders(<ReviewTag status="open" />);
     expect(screen.getByText("Awaiting review")).toBeInTheDocument();
   });
 });

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { WatchButton } from "../discussion/WatchButton";
 import { SuggestionPanel } from "../findings/SuggestionPanel";
+import { SeverityBadge } from "../findings/SeverityBadge";
 import { DecisionOwner } from "../members/DecisionOwner";
 import { Link, useParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
@@ -15,7 +16,10 @@ import { useToast } from "../../components/Toast";
 import { useMembers } from "../channels/api";
 import {
   CLOSE_REASON_TEXT,
+  ownLabels,
+  severityOf,
   sourceOf,
+  titleOf,
   useAddComment,
   useIssue,
   useIssueComments,
@@ -44,6 +48,7 @@ function IssueDetail({ issue, workspaceId, projectId }: { issue: Issue; workspac
   const notify = useToast();
   const update = useUpdateIssue(issue.id, projectId);
   const source = sourceOf(issue);
+  const severity = severityOf(issue);
   const base = `/w/${workspaceId}/p/${projectId}`;
   const fail = (error: unknown) => notify(error instanceof ApiError ? error.message : "Something went wrong", "error");
 
@@ -52,7 +57,7 @@ function IssueDetail({ issue, workspaceId, projectId }: { issue: Issue; workspac
       <BackLink to={`${base}/issues`}>Issues</BackLink>
       <header className="page-header">
         <h1>
-          <span className="title-key">{issue.key}</span> {issue.title}
+          <span className="title-key">{issue.key}</span> {titleOf(issue)}
         </h1>
         <WatchButton subject="issues" id={issue.id} />
       </header>
@@ -61,6 +66,7 @@ function IssueDetail({ issue, workspaceId, projectId }: { issue: Issue; workspac
           {issue.status === "open" ? "Open" : "Closed"}
         </Badge>
         {source && <SourceBadge source={source} />}
+        {severity && <SeverityBadge finding={{ severity, severity_source: null }} />}
         <span className="muted small">
           {issue.author ? `Opened by ${issue.author.full_name}` : "Opened automatically"} · {when(issue.created_at)}
           {issue.close_reason && ` · Closed: ${CLOSE_REASON_TEXT[issue.close_reason]}`}
@@ -140,9 +146,9 @@ function People({
           <span className="muted">Assigned to:</span>{" "}
           {issue.assignees.length ? issue.assignees.map((a) => a.full_name).join(", ") : "nobody"}
         </p>
-        {issue.labels.length > 0 && (
+        {ownLabels(issue).length > 0 && (
           <p className="issue-labels">
-            {issue.labels.map((l) => (
+            {ownLabels(issue).map((l) => (
               <span key={l} className="label-chip">
                 {l}
               </span>

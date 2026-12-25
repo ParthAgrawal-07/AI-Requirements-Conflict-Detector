@@ -339,12 +339,6 @@ a.avatar:hover, .avatar.active { outline: 2px solid var(--accent); outline-offse
 .banner ul { flex-basis: 100%; margin: 0; }
 .banner-you { background: color-mix(in srgb, var(--attention) 13%, var(--paper-raised)); }
 .banner .btn-ghost { color: var(--accent); }
-.explainer { margin: 0 0 var(--space-4); font-size: var(--text-ui); }
-.explainer summary { display: inline-block; cursor: pointer; font-weight: 560; color: var(--accent); }
-.explainer-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-5); max-width: 940px; padding-top: 6px; }
-.explainer-grid p { margin: 6px 0 0; color: var(--ink-soft); }
-.explainer-grid strong { color: var(--ink); }
-@media (max-width: 720px) { .explainer-grid { grid-template-columns: 1fr; gap: 6px; } }
 summary { border-radius: 4px; }
 
 /* Lines with a mark: conditions, reviewers, checks. */
@@ -381,8 +375,8 @@ summary { border-radius: 4px; }
 .ba-title { margin: 0 0 6px !important; font-size: var(--text-sm); font-weight: 600; color: var(--ink-soft); }
 .ba-new .ba-title { color: var(--approved); }
 .ba-text { margin: 0 !important; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
-.ba-text del { color: inherit; text-decoration: none; background: var(--conflict-soft); border-bottom: 2px dashed var(--conflict); }
-.ba-text ins { color: inherit; text-decoration: none; background: var(--approved-soft); border-bottom: 2px solid var(--approved); }
+:is(.ba-text, .change-wording) del { color: inherit; text-decoration: none; background: var(--conflict-soft); border-bottom: 2px dashed var(--conflict); }
+:is(.ba-text, .change-wording) ins { color: inherit; text-decoration: none; background: var(--approved-soft); border-bottom: 2px solid var(--approved); }
 .ba-pane > .btn, .ba-pane > .form-stack { margin-top: 10px; }
 .ba-pane > .btn-ghost { margin-left: -10px; }
 .requirement-quote { margin: 0; padding: 13px 16px; border-radius: var(--radius); background: var(--paper-sunken); white-space: pre-wrap; }

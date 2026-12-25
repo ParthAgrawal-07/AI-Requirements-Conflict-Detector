@@ -5,7 +5,7 @@
 // ["change-request", id, "reviews" | "agreement" | "checks"] for one, so a change_request.* event
 // refreshes all of it with one prefix (app/socket.ts).
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { ApiError, apiFetch } from "../../api/client";
 import { fetchAllPages } from "../../api/pages";
 import type { Page, RequirementState, UUID } from "../../api/types";
@@ -239,6 +239,21 @@ export function useReviews(id: string) {
     queryKey: ["change-request", id, "reviews"],
     queryFn: () => apiFetch<Reviews>(`/change-requests/${id}/reviews`),
   });
+}
+
+/** The review requests of several change requests: who each one still waits for. One that could not
+ *  be read has no entry. */
+export function useReviewRequests(ids: UUID[]) {
+  const all = useQueries({
+    queries: ids.map((id) => ({
+      queryKey: ["change-request", id, "reviews"],
+      queryFn: () => apiFetch<Reviews>(`/change-requests/${id}/reviews`),
+    })),
+  });
+  return {
+    loading: all.some((one) => one.isLoading),
+    requests: new Map(ids.flatMap((id, index) => (all[index].data ? [[id, all[index].data.requests] as const] : []))),
+  };
 }
 
 export function useAgreement(id: string, enabled = true) {
