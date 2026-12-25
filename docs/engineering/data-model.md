@@ -49,7 +49,7 @@ columns are gone. See `roles-and-access.md` for how they are used.
 | llm_budget_monthly_calls | int ≥ 0 | Default 2000 |
 | chat_detection_enabled | bool, default false | Chat text reaches the LLM only if a manager enables it (SX-04) |
 | ai_external_enabled | bool, default true | false = local only: no text goes to an AI provider (ADR-42, 0018) |
-| ai_providers | jsonb, nullable | Allowed providers (`gemini`, `groq`); null = every configured one (0018) |
+| ai_providers | jsonb, nullable | Allowed providers (`gemini`, `groq`); null = all (0018). The app calls Groq only (ADR-57): a list without `groq` switches external AI off |
 | ai_redaction_enabled, ai_redacted_terms | bool, default true; jsonb list | Confidential details, and the project's own terms, are replaced before sending (0018) |
 | document_retention_days | int 1–3650, nullable | Uploaded files are deleted after this many days; null = kept (0018) |
 | required_approvals | int 1–3 | Default 1 |
@@ -308,6 +308,19 @@ One message to one webhook, written with the event it announces. Deleted 30 days
 Open sign-up stores the request here and e-mails a link; no `users` row exists until the link is used. Verifying
 creates the user, a workspace and the Owner membership in one transaction and deletes every row for that address.
 Expired rows are deleted on the next registration. Nothing references this table.
+
+### user_ai_keys (migration 0024, ADR-57)
+
+| Column | Type | Notes |
+|---|---|---|
+| user_id | UUID (PK, FK -> users, CASCADE) | One Groq key per person |
+| sealed_key | text | Encrypted under a key derived from `JOIN_CODE_PEPPER`; read by `app/services/ai_keys.py` only |
+| added_at, last_used_at | timestamptz, the second nullable | `last_used_at` moves at most once a minute |
+| problem | varchar, nullable | `rejected` / `blocked` / `no_model`: what Groq answered last. Such a key is not used until it is replaced or tested |
+| limited_until | timestamptz, nullable | Groq asked for a pause until then |
+
+`analysis_runs.started_by` and `background_jobs.requested_by` (UUID, FK -> users, SET NULL; 0024) say whose key the work
+runs on.
 
 ## 3. Indexing Notes
 

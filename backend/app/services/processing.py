@@ -248,7 +248,12 @@ def _persist(db: Session, document: Document, result: SegmentationResult) -> Non
         document.progress_percent = PROGRESS_DONE
         # In this transaction, so a processed document can never miss its analysis (ADR-39).
         jobs.enqueue(
-            db, task=jobs.RUN_DOCUMENT, subject_id=document.id, project_id=document.project_id
+            db,
+            task=jobs.RUN_DOCUMENT,
+            subject_id=document.id,
+            project_id=document.project_id,
+            requested_by=jobs.requester(db, jobs.PROCESS_DOCUMENT, document.id)
+            or document.uploaded_by,
         )
         db.commit()
     except _StageFailure:
@@ -318,7 +323,11 @@ def _draft_project_context(
             db,
             project_id=project.id,
             sections=sections,
-            drafter=get_brief_drafter(project_id=project.id),
+            drafter=get_brief_drafter(
+                user_id=jobs.requester(db, jobs.PROCESS_DOCUMENT, document.id)
+                or document.uploaded_by,
+                project_id=project.id,
+            ),
             document=document,
         )
     except Exception:

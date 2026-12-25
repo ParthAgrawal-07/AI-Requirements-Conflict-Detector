@@ -319,7 +319,7 @@ def open_change_request(
         logger.exception("Announcing %s failed", key(change_request))
     if change_request.status == OPEN:
         ReviewPolicy(db).request(change_request)  # Parth (US-35): the reviewers it needs
-        consequence_tasks.queue_checks(change_request.id)  # Madhav (US-34)
+        consequence_tasks.queue_checks(change_request.id, ctx.user.id)  # Madhav (US-34)
     return change_request
 
 

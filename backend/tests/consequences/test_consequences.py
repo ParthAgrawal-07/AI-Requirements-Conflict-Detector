@@ -237,7 +237,7 @@ def test_without_a_model_nothing_pretends_to_have_run(g: Graph) -> None:
     checks = checks_of(report)
     assert checks["new_conflicts"] == (
         "info",
-        "No analysis model is configured, so this was not checked",
+        "Not checked: it needs a working Groq key on the account of whoever runs the checks",
     )
     assert checks["wording"][0] == "info"
     delta = delta_of(report)
@@ -331,7 +331,7 @@ def test_opening_queues_the_checks_and_the_page_reads_them(
         json={"proposed_body": PROPOSED, "reason": "The bank asks for 5 minutes"},
         headers=headers_for(g.ravi),
     ).json()
-    draft = client.post(
+    client.post(
         f"/api/v1/requirements/{g.r31.id}/change-requests",
         json={"proposed_body": "Changed.", "reason": "Later", "draft": True},
         headers=headers_for(g.ravi),
@@ -343,8 +343,8 @@ def test_opening_queues_the_checks_and_the_page_reads_them(
     done = client.get(url, headers=headers_for(g.ravi)).json()
     rerun = client.post(f"{url}/rerun", headers=headers_for(g.ravi))
 
-    assert followups.count(("consequence.build", [opened["id"]])) == 2  # opened, then re-run
-    assert ("consequence.build", [draft["id"]]) not in followups
+    built = [args[0] for name, args in followups if name == "consequence.build"]
+    assert built == [opened["id"]] * 2  # opened, then re-run; not the draft
     assert pending == {"state": "pending", "stale_reasons": [], "report": None}
     assert done["state"] == "done" and done["report"]["risk_level"] == "medium"
     assert {c["key"] for c in done["report"]["checks"]} == {

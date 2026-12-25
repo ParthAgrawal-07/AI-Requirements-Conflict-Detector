@@ -2,9 +2,9 @@
 
 ``POST /projects/{project_id}/changes/summary`` (``view``) — the same counts, important changes
 and Markdown as ``GET …/changes/summary`` (Dhavni), plus, when ``narrative`` is true and a model
-is configured, one paragraph written by the LLM from that data only and labelled AI
+the caller's Groq key works (ADR-57), one paragraph written by the LLM from that data only and labelled AI
 (``app.classification.change_summary``). A POST because it may spend the project's LLM budget;
-it changes no data. Rate-limited per member; without a model or budget the paragraph is simply
+it changes no data. Rate-limited per member; without a key or budget the paragraph is simply
 absent and the reply says why.
 """
 
@@ -15,13 +15,13 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict
 
-from app.api.deps import DbSession, requires
+from app.api.deps import CallerLLM, DbSession, requires
 from app.classification import change_summary
-from app.classification.llm_client import LLMClient, get_llm_client
 from app.core.rate_limit import RateLimiter, enforce, get_rate_limiter
 from app.graph import changelog
 from app.graph.changes_api import NarrativeRead, SummaryRead, summary_read, window
 from app.schemas.common import ErrorResponse
+from app.services import ai_keys
 from app.services.access import AccessContext
 
 router = APIRouter(tags=["changes"])
@@ -40,7 +40,8 @@ class SummaryRequest(BaseModel):
 
 
 class SummaryWithNarrative(SummaryRead):
-    # Why there is no paragraph, when there is none: "not_requested", "no_model", "unavailable".
+    # Why there is no paragraph, when there is none: "not_requested", "no_model" (the caller's key
+    # does not work, ``GET /me/groq-key`` says why) or "unavailable".
     narrative_status: str = "ok"
 
 
@@ -61,7 +62,7 @@ def summarise(
     ctx: Annotated[AccessContext, requires("view")],
     db: DbSession,
     limiter: Annotated[RateLimiter, Depends(get_rate_limiter)],
-    llm: Annotated[LLMClient | None, Depends(get_llm_client)],
+    llm: CallerLLM,
 ) -> SummaryWithNarrative:
     start = window(
         db,
@@ -94,7 +95,8 @@ def summarise(
     )
     narrative = change_summary.write(result, llm=llm, project_id=project_id)
     if narrative is None:
-        reply.narrative_status = "unavailable"
+        state = ai_keys.state_for(db, ctx.user.id, project_id)
+        reply.narrative_status = "unavailable" if state is ai_keys.State.READY else "no_model"
         return reply
     reply.narrative = NarrativeRead(
         text=narrative.text, provider=narrative.provider, model=narrative.model

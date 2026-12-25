@@ -8,8 +8,9 @@
 =====================================  =========================================================
 
 Nothing here stores anything. The two AI routes need an active project (the ContextGate: no
-analysis before the context is confirmed), are rate-limited per member, and spend the project's
-LLM budget through its ``BudgetGuard``; an exhausted budget is a 429 ``budget_exhausted`` that
+analysis before the context is confirmed), run on the caller's own Groq key (ADR-57: ``409
+ai_key_missing`` and the like say what is wrong with it), are rate-limited per member, and spend
+the project's LLM budget through its ``BudgetGuard``; an exhausted budget is a 429 ``budget_exhausted`` that
 says so, never a silent empty answer.
 """
 
@@ -19,11 +20,11 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from app.api.deps import Authenticated, DbSession, requires
+from app.api.deps import Authenticated, CallerLLM, DbSession, requires
 from app.classification import preflight, wording
 from app.classification.budget import BudgetExceededError, BudgetGuard, get_budget_guard
 from app.classification.context_pack import ContextPackBuilder
-from app.classification.llm_client import LLMClient, get_llm_client
+from app.classification.llm_client import AIKeyError, LLMRateLimitedError
 from app.core.config import get_settings
 from app.core.errors import AppError, NotFoundError
 from app.core.rate_limit import RateLimiter, enforce, get_rate_limiter
@@ -31,7 +32,9 @@ from app.embeddings.model import Embedder, get_embedder
 from app.lint import engine
 from app.models import Project
 from app.schemas.common import ErrorResponse
+from app.services import ai_keys
 from app.services.access import AccessContext
+from app.services.ai_keys import AIKeyProblemError, State
 from app.services.projects import ensure_project_active
 
 router = APIRouter(tags=["composer"])
@@ -51,14 +54,6 @@ class BudgetExhaustedError(AppError):
 
     def __init__(self) -> None:
         super().__init__("This project's AI budget for the month is used up")
-
-
-class AiUnavailableError(AppError):
-    status_code = 503
-    code = "ai_unavailable"
-
-    def __init__(self) -> None:
-        super().__init__("No AI model is configured")
 
 
 class TextIn(BaseModel):
@@ -172,7 +167,7 @@ def post_preflight(
     db: DbSession,
     limiter: Annotated[RateLimiter, Depends(get_rate_limiter)],
     embedder: Annotated[Embedder, Depends(get_embedder)],
-    llm: Annotated[LLMClient | None, Depends(get_llm_client)],
+    llm: CallerLLM,
     budget: Annotated[BudgetGuard, Depends(get_budget_guard)],
 ) -> PreflightOut:
     project = _active_project(db, project_id)
@@ -205,7 +200,7 @@ def post_preflight(
     "/projects/{project_id}/improve-wording",
     response_model=WordingOut,
     summary="Suggest an EARS rewrite (AI, shown as a diff, never applied here)",
-    responses={**_ERRORS, 422: {"model": ErrorResponse}, 503: {"model": ErrorResponse}},
+    responses={**_ERRORS, 422: {"model": ErrorResponse}},
 )
 def post_improve_wording(
     project_id: uuid.UUID,
@@ -213,7 +208,7 @@ def post_improve_wording(
     ctx: Annotated[AccessContext, requires("req.propose")],
     db: DbSession,
     limiter: Annotated[RateLimiter, Depends(get_rate_limiter)],
-    llm: Annotated[LLMClient | None, Depends(get_llm_client)],
+    llm: CallerLLM,
 ) -> WordingOut:
     project = _active_project(db, project_id)
     enforce(
@@ -223,12 +218,16 @@ def post_improve_wording(
         window_seconds=60,
     )
     if llm is None:
-        raise AiUnavailableError()
+        raise AIKeyProblemError(ai_keys.state_for(db, ctx.user.id, project.id))
     pack = ContextPackBuilder(db).build(project, query_text=body.text)
     try:
         suggestion, _ = wording.improve(body.text, llm=llm, pack=pack, project_id=project.id)
     except BudgetExceededError:
         raise BudgetExhaustedError() from None
+    except LLMRateLimitedError:
+        raise AIKeyProblemError(State.LIMITED) from None
+    except AIKeyError as error:
+        raise AIKeyProblemError(State(error.state)) from None
     if suggestion is None:
         raise AppError(
             "The AI could not suggest a wording that keeps the meaning; try again or edit it "

@@ -477,7 +477,10 @@ def test_unpublished_posted_question_can_be_redispatched(
         f"/api/v1/findings/{finding.id}/clarification", headers=headers_for(user)
     )
     assert response.status_code == 202
-    assert (clarification_tasks.GENERATE_FOR_FINDING, [str(finding.id)]) in followups
+    assert (
+        clarification_tasks.GENERATE_FOR_FINDING,
+        [str(finding.id), str(user.id)],
+    ) in followups
 
 
 def test_pair_with_endpoint_outside_finding_project_is_rejected(

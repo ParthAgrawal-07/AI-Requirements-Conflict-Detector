@@ -133,7 +133,9 @@ def test_checks_rerun_for_a_change_request_whose_project_vanished(
 ) -> None:
     change_request = SimpleNamespace(id=uuid.uuid4(), status="open", project_id=uuid.uuid4())
     queued: list[uuid.UUID] = []
-    monkeypatch.setattr(consequences.consequence_tasks, "queue_checks", queued.append)
+    monkeypatch.setattr(
+        consequences.consequence_tasks, "queue_checks", lambda subject, _by: queued.append(subject)
+    )
 
     def no_gate(*_args: object) -> None:
         raise AssertionError("no project, no ContextGate")

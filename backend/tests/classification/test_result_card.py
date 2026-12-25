@@ -191,7 +191,7 @@ def test_without_a_model_the_card_gives_a_readable_reason(
     orchestrator.after_run(db_session, run.id)
 
     (card,) = cards(db_session)
-    assert "Analysis could not finish: No LLM is configured" in card.body
+    assert "Analysis could not finish: The AI checks did not run" in card.body
     assert CLEAN not in card.body  # nothing was checked, so it must not look clean
 
 

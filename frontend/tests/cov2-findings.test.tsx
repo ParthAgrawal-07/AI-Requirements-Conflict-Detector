@@ -362,8 +362,11 @@ describe("SuggestionPanel", () => {
     const first = renderPanel(suggestion({ status: "waiting_budget" }), []);
     expect(await screen.findByText("Waiting for this month's AI budget.")).toBeInTheDocument();
     first.unmount();
-    renderPanel(suggestion({ status: "failed" }), []);
+    const second = renderPanel(suggestion({ status: "failed" }), []);
     expect(await screen.findByText(/could not suggest a resolution/)).toBeInTheDocument();
+    second.unmount();
+    renderPanel(suggestion({ status: "failed", error: "ai_key_missing" }), []);
+    expect(await screen.findByText(/problem with the Groq key/)).toBeInTheDocument();
   });
 
   it("shows options read-only to a viewer, with placeholders, a link option and past preferences", async () => {

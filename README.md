@@ -110,8 +110,9 @@ flowchart TD
   for something a human approved.
 - **The model sees the project.** Each prompt carries a short context pack: the project brief,
   glossary and the related requirements.
-- **Two providers.** Google Gemini first, Groq if Gemini is unavailable. Replies are validated
-  against a schema. Without an API key the app still runs extraction, candidates and rule checks.
+- **Your own AI key.** The AI runs on the Groq key each person adds to their account, never on
+  somebody else's. Replies are validated against a schema. Without a key the app still runs
+  extraction, candidates and rule checks.
  
 ### Architecture
  
@@ -123,7 +124,7 @@ flowchart LR
     A -- "jobs" --> RD[("Redis 7")]
     RD --> W["Celery worker<br/>parsing, embeddings,<br/>analysis, SRS drafts"]
     W --> PG
-    W --> L["Gemini / Groq"]
+    W --> L["Groq"]
     W -- "events" --> RD
     RD -- "pub/sub" --> A
 ```
@@ -158,7 +159,7 @@ Still weak: precision is 0.75 because the wider net also flags pairs nobody labe
 |---|---|
 | Frontend | React 18, TypeScript, Vite, TanStack Query, Cytoscape.js (map), CSS design tokens |
 | Backend | Python 3.11, FastAPI, Pydantic, SQLAlchemy 2, Alembic, Celery, Redis |
-| AI and NLP | Google Gemini, Groq, Sentence-Transformers (`all-MiniLM-L6-v2`), pgvector, spaCy |
+| AI and NLP | Groq, Sentence-Transformers (`all-MiniLM-L6-v2`), pgvector, spaCy |
 | Documents | PyMuPDF and python-docx to read SRS files; DOCX, PDF and Markdown export |
 | Data | PostgreSQL 16 with pgvector |
 | Testing | pytest, Vitest + React Testing Library, Playwright, k6 ([latest results](docs/testing/README.md)) |
@@ -168,17 +169,18 @@ Still weak: precision is 0.75 because the wider net also flags pairs nobody labe
  
 The [live demo](https://rcd-demo.indiasouthcentral.cloudapp.azure.com/) is open for sign-up: create
 an account with your email, confirm it, and you get your own workspace. Create a project and upload an SRS.
-If you don't have one, use [`srs_planted.docx`](eval/benchmark_v2/srs_planted.docx), our benchmark SRS with problems
+For the AI checks, add a Groq key on your account page first.
+If you don't have an SRS, use [`srs_planted.docx`](eval/benchmark_v2/srs_planted.docx), our benchmark SRS with problems
 planted on purpose.
  
 ## Run it locally
  
-You need **Docker** with Compose v2. A Gemini or Groq API key is optional.
+You need **Docker** with Compose v2. A Groq API key is optional: add it on your account page once you are signed in.
  
 ```bash
 git clone https://github.com/ParthAgrawal-07/AI-Requirements-Conflict-Detector.git
 cd AI-Requirements-Conflict-Detector
-cp .env.example .env            # add GEMINI_API_KEY and/or GROQ_API_KEY if you have them
+cp .env.example .env
 docker compose up --build       # or: make up (runs in the background; make logs to follow)
 ```
  

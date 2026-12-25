@@ -7,6 +7,7 @@ import { Button } from "../../components/Button";
 import { Drawer } from "../../components/Drawer";
 import { Icon } from "../../components/Icon";
 import { useToast } from "../../components/Toast";
+import { AiKeyNotice } from "../auth/AiKeyNotice";
 import { useUploadDocument } from "./api";
 
 const ACCEPT = ".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -80,6 +81,7 @@ export function UploadDialog({ projectId, open, onClose }: UploadDialogProps) {
         </>
       }
     >
+      <AiKeyNotice>Until then you can still upload: the requirements are extracted, and checked without AI.</AiKeyNotice>
       <form id="upload-form" onSubmit={submit}>
         {error && (
           <p className="form-error" role="alert">

@@ -6,8 +6,8 @@ import { expect, test, type APIRequestContext, type Browser, type Page } from "@
 // both owners mark a preference; the manager edits one and accepts it into a pre-filled change
 // request; the decision owner approves; it merges; snapshot v1.1 is compared with v1.0.
 //
-// Needs `python -m app.cli seed-demo`, a worker and a model key on the stack (E2E_LLM=1): without
-// one a requirement can never be approved (its single checks need the model) and suggestions
+// Needs `python -m app.cli seed-demo`, a worker and a Groq key in E2E_GROQ_KEY, which each person of
+// the story gets on their account (ADR-57): without one a requirement can never be approved (its single checks need the model) and suggestions
 // stay pending, so the loop cannot run. Each run makes its own project, so earlier runs and the
 // demo project never interfere; its similarity threshold is 0.95 so the AI never also classifies
 // the pair and the rule finding is the only one.
@@ -29,7 +29,16 @@ const B_TEXT = "The session shall time out after 5 minutes.";
 const AI_MS = 120_000;
 const CHECKS_MS = 60_000;
 
-test.skip(!process.env.E2E_LLM, "CP2 needs a model key on the stack (set E2E_LLM=1 once it has one)");
+const GROQ_KEY = process.env.E2E_GROQ_KEY;
+
+test.skip(!GROQ_KEY, "CP2 needs a Groq key (E2E_GROQ_KEY)");
+
+test.beforeAll(async ({ request }) => {
+  for (const email of [OWNER, ANALYST, DEVELOPER, MANAGER]) {
+    const saved = await call(request, await token(request, email), "PUT", "/me/groq-key", { key: GROQ_KEY });
+    expect(saved.status).toBe(200);
+  }
+});
 
 const bearer = (value: string) => ({ Authorization: `Bearer ${value}` });
 

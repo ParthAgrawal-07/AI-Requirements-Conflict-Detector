@@ -89,14 +89,15 @@ def test_readiness_without_requirements_has_nothing_to_block() -> None:
 # ── Celery wrappers ─────────────────────────────────────────────────────────────────────────
 @pytest.fixture
 def session(monkeypatch: pytest.MonkeyPatch) -> object:
-    fake = object()
+    row = SimpleNamespace(created_by="author", project_id="project")
+    fake = SimpleNamespace(get=lambda *_: row, rollback=lambda: None)
 
     @contextmanager
     def scope() -> Iterator[object]:
         yield fake
 
     monkeypatch.setattr(tasks, "session_scope", scope)
-    monkeypatch.setattr(tasks, "get_llm_client", lambda: "llm")
+    monkeypatch.setattr(tasks, "get_llm_client", lambda *who: who)
     return fake
 
 
@@ -106,7 +107,7 @@ def test_generate_task_returns_the_status_or_none(
     srs_id = uuid.uuid4()
     seen: list[tuple[object, uuid.UUID, object]] = []
 
-    def generate(db: object, given: uuid.UUID, llm: object) -> object:
+    def generate(db: object, given: uuid.UUID, llm: object, *, patient: bool) -> object:
         seen.append((db, given, llm))
         return SimpleNamespace(status="draft") if len(seen) == 1 else None
 
@@ -114,21 +115,22 @@ def test_generate_task_returns_the_status_or_none(
 
     assert tasks.generate_task.run(str(srs_id)) == "draft"
     assert tasks.generate_task.run(str(srs_id)) is None
-    assert seen[0] == (session, srs_id, "llm")
+    assert seen[0] == (session, srs_id, ("author", "project"))
 
 
 def test_regenerate_task_returns_the_section_status_or_none(
     session: object, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    srs_id = uuid.uuid4()
+    srs_id, asker = uuid.uuid4(), uuid.uuid4()
     seen: list[tuple[object, uuid.UUID, str, object]] = []
 
-    def regenerate(db: object, given: uuid.UUID, key: str, llm: object) -> object:
+    def regenerate(db: object, given: uuid.UUID, key: str, llm: object, *, patient: bool) -> object:
         seen.append((db, given, key, llm))
         return SimpleNamespace(status="pending") if len(seen) == 1 else None
 
     monkeypatch.setattr(tasks.service, "regenerate", regenerate)
 
-    assert tasks.regenerate_task.run(str(srs_id), "1.1_purpose") == "pending"
+    assert tasks.regenerate_task.run(str(srs_id), "1.1_purpose", str(asker)) == "pending"
     assert tasks.regenerate_task.run(str(srs_id), "1.1_purpose") is None
-    assert seen[0] == (session, srs_id, "1.1_purpose", "llm")
+    assert seen[0] == (session, srs_id, "1.1_purpose", (asker, "project"))
+    assert seen[1][3] is None  # nobody's key: queued by an older release

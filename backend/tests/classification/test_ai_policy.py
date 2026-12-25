@@ -181,10 +181,10 @@ def test_the_production_client_applies_the_stored_policy(monkeypatch: pytest.Mon
 
     monkeypatch.setattr(get_settings(), "gemini_api_key", SecretStr("k"))
     monkeypatch.setattr(get_settings(), "groq_api_key", None)
-    llm_client.get_llm_client.cache_clear()
+    llm_client.get_benchmark_client.cache_clear()
     try:
-        made = llm_client.get_llm_client()
+        made = llm_client.get_benchmark_client()
         assert made is not None
         assert made._policy is ai_policy.load_policy
     finally:
-        llm_client.get_llm_client.cache_clear()
+        llm_client.get_benchmark_client.cache_clear()

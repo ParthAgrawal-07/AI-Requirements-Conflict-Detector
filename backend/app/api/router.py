@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends
 
 from app.api import (
     ai_feedback,
+    ai_key,
     analysis_runs,
     analytics,
     auth,
@@ -77,6 +78,7 @@ _unauthorized: dict[int | str, dict[str, Any]] = {401: {"model": ErrorResponse}}
 
 for _router in (
     me.router,
+    ai_key.router,
     workspaces.router,
     roles.router,
     projects.router,

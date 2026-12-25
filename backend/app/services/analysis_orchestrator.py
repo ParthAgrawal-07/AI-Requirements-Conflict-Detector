@@ -19,7 +19,8 @@ After extraction (``documents.process``) a document goes through:
 4. An exhausted LLM budget parks the run as ``waiting_budget`` (the item stays pending). Celery
    beat runs :func:`resume_waiting` every few minutes: once the project has budget again (a new
    month, or a manager raised the cap) the run resumes with only what is still pending.
-   No LLM configured: the run ends after candidates, saying so.
+   When the person who started the run has no working Groq key (ADR-57), it ends after candidates
+   and says so. A pause Groq asks for puts items back for later (:func:`defer`).
 5. When a run closes (or parks for budget) ``analysis.after_run`` does the follow-ups outside the
    classification tasks: the live-map delta (Dhavni, US-14) and — added by later stages — the
    result card and clarification questions.
@@ -43,7 +44,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from sqlalchemy import Row, or_, select, update
 from sqlalchemy.orm import Session
 
-from app.classification.ai_policy import external_ai_allowed
+from app.classification.ai_policy import external_ai_allowed, policy_of
 from app.classification.grouping import PairGroup, plan_groups
 from app.core.celery_app import celery_app
 from app.core.config import get_settings
@@ -64,7 +65,8 @@ from app.models import (
 from app.models.analysis import AnalysisWorkItem
 from app.realtime import bus
 from app.realtime.events import analysis_completed
-from app.services import jobs
+from app.services import ai_keys, jobs
+from app.services.ai_keys import USABLE, State, reason
 
 if TYPE_CHECKING:
     from app.classification.budget import BudgetGuard
@@ -87,11 +89,18 @@ CLOSED = "closed"
 PARKED = "parked"
 NOT_ANALYSED = (RequirementState.REJECTED, RequirementState.DEPRECATED)
 DELIVERY_LEASE = timedelta(minutes=25)
+# Groq's per-minute limits pass while a run goes on. One that has not finished after this long is
+# not waiting for a minute but for a day's allowance: it closes, says so and can be started again.
+RATE_LIMIT_PATIENCE = timedelta(minutes=45)
+LONG_PAUSE = timedelta(minutes=10)
 LOCAL_ONLY = (
     "External AI is switched off for this project: rules checked it, and candidate pairs were found "
     "but not classified."
 )
-NO_LLM = "No LLM is configured: candidate pairs were found but not classified."
+GROQ_NOT_ALLOWED = (
+    "This project does not allow Groq, the AI provider this app uses: rules checked it, and "
+    "candidate pairs were found but not classified."
+)
 
 
 def send(name: str, args: list[str]) -> bool:
@@ -104,9 +113,41 @@ def send(name: str, args: list[str]) -> bool:
     return True
 
 
-def analyse_project(db: Session, project_id: uuid.UUID, dispatch: Dispatch = send) -> int:
+def _without_ai(state: State) -> str:
+    """Why a run did its rule checks only, for everyone who reads the run."""
+    return (
+        f"The AI checks did not run because {reason(state) or 'no AI was available'}. "
+        "Add or fix the key on the account page, then analyse again."
+    )
+
+
+def _cut_short(state: State) -> str:
+    return (
+        f"Not everything was checked because {reason(state) or 'the AI did not answer'}. "
+        "What is left is checked when the analysis runs again."
+    )
+
+
+def ai_state(db: Session, run: AnalysisRun) -> State:
+    """Whether the key of the person who started the run works (ADR-57)."""
+    return ai_keys.state_for(db, run.started_by, run.project_id)
+
+
+def _has_ai(db: Session, run: AnalysisRun, llm_configured: bool | None) -> bool:
+    return ai_state(db, run) in USABLE if llm_configured is None else llm_configured
+
+
+def analyse_project(
+    db: Session,
+    project_id: uuid.UUID,
+    dispatch: Dispatch = send,
+    *,
+    started_by: uuid.UUID,
+) -> int:
     """Queue the analysis of every processed document of a project, and of every requirement
-    posted while it was in Setup (e.g. when it becomes active). Returns how many were queued."""
+    posted while it was in Setup (e.g. when it becomes active) or that the AI has not finished,
+    say because its author had no key (ADR-57). Returns how many were queued.
+    All of it is ``started_by``'s work: it runs on that person's key, whoever uploaded."""
     documents = list(
         db.scalars(
             select(Document.id)
@@ -115,9 +156,26 @@ def analyse_project(db: Session, project_id: uuid.UUID, dispatch: Dispatch = sen
         )
     )
     analyses = [
-        jobs.enqueue(db, task=RUN_DOCUMENT, subject_id=document_id, project_id=project_id)
+        jobs.enqueue(
+            db,
+            task=RUN_DOCUMENT,
+            subject_id=document_id,
+            project_id=project_id,
+            requested_by=started_by,
+        )
         for document_id in documents
     ]
+    db.execute(
+        update(AnalysisRun)
+        .where(
+            AnalysisRun.project_id == project_id,
+            AnalysisRun.scope == AnalysisScope.REQUIREMENT,
+            AnalysisRun.status == AnalysisRunStatus.QUEUED,
+        )
+        .values(started_by=started_by)
+    )
+    for requirement in _posts_the_ai_has_not_finished(db, project_id):
+        queue_requirement_run(db, requirement, started_by=started_by)
     db.commit()  # recorded first: a broker outage delays the analysis, never loses it (ADR-39)
     for job in analyses:
         jobs.deliver(db, job, dispatch=dispatch)
@@ -137,7 +195,45 @@ def analyse_project(db: Session, project_id: uuid.UUID, dispatch: Dispatch = sen
     return len(documents) + len(queued)
 
 
-def queue_requirement_run(db: Session, requirement: Requirement) -> AnalysisRun:
+def _posts_the_ai_has_not_finished(db: Session, project_id: uuid.UUID) -> list[Requirement]:
+    """Requirements that belong to no document, so that no document's analysis covers them, and
+    that could not be approved for want of the AI (``lifecycle.readiness``). One whose analysis is
+    still open is left to it."""
+    behind = (
+        select(CandidatePair.id)
+        .join(Project, Project.id == project_id)
+        .where(
+            CandidatePair.is_active,
+            CandidatePair.classification_status != ClassificationStatus.DONE,
+            CandidatePair.similarity_score >= Project.similarity_threshold,
+            (CandidatePair.requirement_a_id == Requirement.id)
+            | (CandidatePair.requirement_b_id == Requirement.id),
+        )
+    )
+    open_run = select(AnalysisRun.id).where(
+        AnalysisRun.scope == AnalysisScope.REQUIREMENT,
+        AnalysisRun.subject_id == Requirement.id,
+        AnalysisRun.status.not_in((AnalysisRunStatus.DONE, AnalysisRunStatus.FAILED)),
+    )
+    return list(
+        db.scalars(
+            select(Requirement)
+            .where(
+                Requirement.project_id == project_id,
+                Requirement.document_id.is_(None),
+                Requirement.state.not_in(NOT_ANALYSED),
+                Requirement.single_checked_version.is_distinct_from(Requirement.current_version)
+                | behind.exists(),
+                ~open_run.exists(),
+            )
+            .order_by(Requirement.created_at)
+        )
+    )
+
+
+def queue_requirement_run(
+    db: Session, requirement: Requirement, *, started_by: uuid.UUID
+) -> AnalysisRun:
     """A queued run for a posted (or changed) requirement, **in the caller's transaction** — the
     post, its message and its run commit together (US-31). Dispatch it after the commit with
     :func:`dispatch_requirement_run`."""
@@ -145,6 +241,7 @@ def queue_requirement_run(db: Session, requirement: Requirement) -> AnalysisRun:
         project_id=requirement.project_id,
         scope=AnalysisScope.REQUIREMENT,
         subject_id=requirement.id,
+        started_by=started_by,
         status=AnalysisRunStatus.QUEUED,
     )
     db.add(run)
@@ -160,7 +257,7 @@ def start_requirement_run(
     db: Session,
     run_id: uuid.UUID,
     *,
-    llm_configured: bool,
+    llm_configured: bool | None = None,
     embedder: "Embedder",
     dispatch: Dispatch = send,
 ) -> AnalysisRun | None:
@@ -182,6 +279,7 @@ def start_requirement_run(
         db.rollback()
         logger.info("Analysis of requirement %s waits: the project is not active", requirement.id)
         return None
+    llm_configured = _has_ai(db, run, llm_configured)
     run.status = AnalysisRunStatus.RUNNING  # claims the run before the slow part
     run.started_at = datetime.now(UTC)
     db.commit()
@@ -223,7 +321,12 @@ def start_requirement_run(
 
 
 def start_document_run(
-    db: Session, document_id: uuid.UUID, *, llm_configured: bool, dispatch: Dispatch = send
+    db: Session,
+    document_id: uuid.UUID,
+    *,
+    started_by: uuid.UUID | None = None,
+    llm_configured: bool | None = None,
+    dispatch: Dispatch = send,
 ) -> AnalysisRun | None:
     """Candidates for a processed (and embedded) document, then fan out. ``None`` while the
     project is in Setup or the document is gone."""
@@ -257,12 +360,14 @@ def start_document_run(
         project_id=project.id,
         scope=AnalysisScope.DOCUMENT,
         subject_id=document.id,
+        started_by=started_by,
         status=AnalysisRunStatus.RUNNING,
         pairs_total=len(candidates.pending),
         checks_total=len(to_check),
         started_at=datetime.now(UTC),
     )
     db.add(run)
+    llm_configured = _has_ai(db, run, llm_configured)
     _save_work(db, run, candidates.pending, to_check, rank=llm_configured)
     _fan_out(
         db,
@@ -310,8 +415,13 @@ def _fan_out(
 ) -> None:
     allowed = external_ai_allowed(db, run.project_id)
     if not llm_configured or not allowed or not has_work:
-        reason = LOCAL_ONLY if llm_configured else NO_LLM
-        _close(db, run, error=None if llm_configured and allowed or not has_work else reason)
+        why = None
+        if has_work and not allowed:
+            policy = policy_of(db, run.project_id)
+            why = GROQ_NOT_ALLOWED if policy.external else LOCAL_ONLY
+        elif has_work:
+            why = _without_ai(ai_state(db, run))
+        _close(db, run, error=why)
         return
     dispatch_due_work(db, dispatch=dispatch, run_id=run.id)
 
@@ -591,7 +701,39 @@ def record(
         db.commit()
 
 
+def defer(
+    db: Session, run_id: uuid.UUID, kind: WorkKind, subject_ids: list[uuid.UUID], seconds: float
+) -> bool:
+    """Groq asked for a pause: put the items back and send them again after it
+    (:func:`dispatch_due_work`, every minute), so that no worker waits meanwhile. ``False`` when
+    waiting is no use: the pause is long, or the run has been going on for too long."""
+    run = db.get(AnalysisRun, run_id, populate_existing=True)
+    now = datetime.now(UTC)
+    if (
+        run is None
+        or seconds > LONG_PAUSE.total_seconds()
+        or now - (run.started_at or now) > RATE_LIMIT_PATIENCE
+    ):
+        return False
+    db.execute(
+        update(AnalysisWorkItem)
+        .where(
+            AnalysisWorkItem.run_id == run_id,
+            AnalysisWorkItem.kind == kind,
+            AnalysisWorkItem.subject_id.in_(subject_ids),
+            AnalysisWorkItem.outcome.is_(None),
+        )
+        .values(next_dispatch_at=now + timedelta(seconds=seconds))
+    )
+    db.commit()
+    return True
+
+
 def _close(db: Session, run: AnalysisRun, *, error: str | None = None) -> None:
+    if error is None and run.pairs_failed + run.checks_failed > 0:
+        state = ai_state(db, run)
+        if state is not State.READY and run.started_by is not None:
+            error = _cut_short(state)
     closed = db.execute(
         update(AnalysisRun)
         .where(AnalysisRun.id == run.id, AnalysisRun.finished_at.is_(None))
@@ -629,7 +771,7 @@ def after_run(db: Session, run_id: uuid.UUID, transition: str = CLOSED) -> None:
             from app.classification.llm_client import get_llm_client
             from app.search import rule_checker
 
-            rule_checker.on_run(db, run, llm=get_llm_client())
+            rule_checker.on_run(db, run, llm=get_llm_client(run.started_by, run.project_id))
         except Exception:
             db.rollback()
             logger.exception("Rule checks for run %s failed", run_id)
@@ -643,7 +785,8 @@ def after_run(db: Session, run_id: uuid.UUID, transition: str = CLOSED) -> None:
         except Exception:
             db.rollback()
             logger.exception("Map delta for run %s failed", run_id)
-        if run.error_message is None:  # Madhav (US-09): questions for its findings, queued
+        # Madhav (US-09): questions for its findings, queued; none when the AI never ran.
+        if run.error_message is None or run.pairs_done + run.checks_done > 0:
             send(CLARIFY_RUN, [str(run.id)])
         try:  # Madhav (US-45, US-38): suggestions queued; owners told what was found
             from app.notifications import hooks
@@ -671,7 +814,11 @@ def after_run(db: Session, run_id: uuid.UUID, transition: str = CLOSED) -> None:
 
 
 def resume_waiting(
-    db: Session, *, budget: "BudgetGuard", llm_configured: bool, dispatch: Dispatch = send
+    db: Session,
+    *,
+    budget: "BudgetGuard",
+    llm_configured: bool | None = None,
+    dispatch: Dispatch = send,
 ) -> list[uuid.UUID]:
     """Resume every run parked for budget whose project has calls left again (Celery beat).
     Oldest first, so posts are answered in the order they were made. Returns the runs resumed."""
@@ -693,7 +840,11 @@ def resume_waiting(
 
 
 def resume_run(
-    db: Session, run_id: uuid.UUID, *, llm_configured: bool, dispatch: Dispatch = send
+    db: Session,
+    run_id: uuid.UUID,
+    *,
+    llm_configured: bool | None = None,
+    dispatch: Dispatch = send,
 ) -> bool:
     """Put a parked run back to work on what is still pending; done and failed items keep their
     counts. ``False`` when it was not waiting (someone else resumed it). Without an LLM the run
@@ -714,8 +865,9 @@ def resume_run(
 
 
 def _resume_work(
-    db: Session, run: AnalysisRun, *, llm_configured: bool, dispatch: Dispatch
+    db: Session, run: AnalysisRun, *, llm_configured: bool | None, dispatch: Dispatch
 ) -> None:
+    llm_configured = _has_ai(db, run, llm_configured)
     run.status = AnalysisRunStatus.RUNNING
     items = list(db.scalars(select(AnalysisWorkItem).where(AnalysisWorkItem.run_id == run.id)))
     if items:
@@ -734,7 +886,9 @@ def _resume_work(
     _fan_out(db, run, has_work=has_work, llm_configured=llm_configured, dispatch=dispatch)
 
 
-def recover_analysis(db: Session, *, llm_configured: bool, dispatch: Dispatch = send) -> None:
+def recover_analysis(
+    db: Session, *, llm_configured: bool | None = None, dispatch: Dispatch = send
+) -> None:
     """Recover unpublished work and interrupted claims after queue or worker outages."""
     dispatch_due_work(db, dispatch=dispatch)
     cutoff = datetime.now(UTC) - DELIVERY_LEASE

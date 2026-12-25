@@ -4,6 +4,7 @@ suggestion, anonymous preferences, prefill refusals, feedback validation and reg
 
 import uuid
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -106,8 +107,16 @@ def test_a_stale_finding_fails_its_suggestion(db_session: Session, finding: Find
     assert (row.status, row.error) == (FAILED, "finding_gone")
 
 
-def test_a_failed_suggestion_is_asked_for_again(db_session: Session, finding: Finding) -> None:
+@pytest.mark.usefixtures("keys_work")
+def test_a_failed_suggestion_is_asked_for_again_later(
+    db_session: Session, finding: Finding
+) -> None:
     old = suggestion_for(db_session, finding, status=FAILED)
+    # An open page asks every few seconds, and every try costs the reader's own quota (ADR-57).
+    assert service.request(db_session, finding) == (old, False)
+
+    old.updated_at = datetime.now(UTC) - 2 * service.RETRY_AFTER
+    db_session.commit()
     new, created = service.request(db_session, finding)
     assert created and new.id != old.id and old.status == SUPERSEDED
 
@@ -204,6 +213,7 @@ def test_an_option_whose_target_is_gone_cannot_be_accepted(
 
 
 # ── regeneration and stats ──────────────────────────────────────────────────────────────────
+@pytest.mark.usefixtures("keys_work")
 def test_regenerating_supersedes_and_is_counted(
     db_session: Session, project: Project, finding: Finding, user: User
 ) -> None:

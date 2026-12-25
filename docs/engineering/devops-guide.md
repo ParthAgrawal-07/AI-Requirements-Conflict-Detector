@@ -77,10 +77,10 @@ lint, typecheck, migrations).
 | `REFRESH_TOKEN_EXPIRE_DAYS` | How long a session may stay idle before signing in again (rotating refresh cookie, US-19), default 14 |
 | `REFRESH_COOKIE_SAMESITE` | `lax` (default: SPA and API on one site, e.g. localhost) or `none` when they are on different sites (e.g. Vercel + Render); `none` requires `Secure` |
 | `REFRESH_COOKIE_SECURE` | Unset = `Secure` everywhere except development/test |
-| `LLM_PROVIDER` / `LLM_FALLBACK_PROVIDER` | `gemini` / `groq` (ADR-31, [`ai-providers.md`](ai-providers.md) §5) |
+| `LLM_PROVIDER` / `LLM_FALLBACK_PROVIDER` | `gemini` / `groq`, for the benchmark in `eval/` only ([`ai-providers.md`](ai-providers.md) §5). In the app each person adds their own Groq key (ADR-57) |
 | `LLM_OUTPUT_RETRIES` | Re-asks after a reply fails schema validation before the pair is marked failed (US-05), default 3 |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | Google Gemini API key and model — never exposed client-side (NFR-12) |
-| `GROQ_API_KEY`, `GROQ_MODEL` | Groq API key and model, used only when Gemini is unavailable |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Gemini key and model for the benchmark |
+| `GROQ_API_KEY`, `GROQ_MODEL` | Groq key for the benchmark; `GROQ_MODEL` is also the model the app calls on people's own keys |
 | `SIMILARITY_THRESHOLD_DEFAULT` | Default embedding pre-filter threshold (FR-10), overridable per workspace |
 | `CANDIDATE_TOP_K` | Nearest neighbours per requirement kept as candidate pairs (US-05), default 10, range 1–50 |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated frontend origin(s) allowed to call the API |
@@ -126,7 +126,7 @@ the refresh cookie stays `SameSite=lax`. All services share one disk, so the `up
    public DNS label, and open ports 80 and 443. Install Docker (Compose >= 2.24.4).
 2. Clone the repo and write `.env` with `ENVIRONMENT=production`, a fresh `JWT_SECRET` and `JOIN_CODE_PEPPER`, a strong
    `POSTGRES_PASSWORD` (also in `DATABASE_URL`), `SITE_ADDRESS=<host>`,
-   `CORS_ALLOWED_ORIGINS=https://<host>`, `TRUSTED_PROXY_HOPS=1` (Caddy) and the Gemini/Groq keys.
+   `CORS_ALLOWED_ORIGINS=https://<host>`, `TRUSTED_PROXY_HOPS=1` (Caddy). AI needs no key here: people add their own (ADR-57).
 3. `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build`. The `migrate` service applies
    migrations first, as in development.
 4. Create the first administrator:
@@ -221,8 +221,8 @@ the Azure Key Vault mounts produce. An environment variable wins over a file, so
 | Secret | Changing it |
 |---|---|
 | `JWT_SECRET` | Everyone signs in again |
-| `JOIN_CODE_PEPPER` | Open join codes stop working; create new ones. Alerts to other apps need their address entered again, and a new signing secret. Authenticator apps stop working: people sign in with a recovery code and set the app up again, or run `reset-two-step` for them |
-| `GEMINI_API_KEY`, `GROQ_API_KEY` | Create the new key, deploy, delete the old one |
+| `JOIN_CODE_PEPPER` | Open join codes stop working; create new ones. Alerts to other apps need their address entered again, and a new signing secret. Authenticator apps stop working: people sign in with a recovery code and set the app up again, or run `reset-two-step` for them. Everybody enters their Groq key again |
+| `GEMINI_API_KEY`, `GROQ_API_KEY` | Used by the benchmark only: replace it where the benchmark runs |
 | `AZURE_STORAGE_CONNECTION_STRING`, storage keys in `.env.backup` | The account has two keys: switch to the second, then renew the first |
 | `BACKUP_PASSPHRASE` | **Do not change it in place**: older backups need the old one. Start a new repository path |
 

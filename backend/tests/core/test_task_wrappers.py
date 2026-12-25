@@ -23,7 +23,7 @@ from app.core import tasks
 from app.core.errors import ConflictError
 from app.embeddings import model as model_module
 from app.embeddings import store as store_module
-from app.models import ClassificationStatus
+from app.models import AnalysisRun, ClassificationStatus
 from app.services import analysis_orchestrator as orchestrator
 from app.services import jobs
 from app.services import join_codes as join_codes_module
@@ -33,6 +33,7 @@ pytestmark = pytest.mark.unit
 RUN = str(uuid.uuid4())
 PAIR = str(uuid.uuid4())
 REQ = str(uuid.uuid4())
+STARTER, PROJECT = uuid.uuid4(), uuid.uuid4()
 
 
 class FakeSession:
@@ -47,7 +48,9 @@ class FakeSession:
     def commit(self) -> None:
         self.commits += 1
 
-    def get(self, _model: type, _id: uuid.UUID, **_options: Any) -> Any:
+    def get(self, model: type, _id: uuid.UUID, **_options: Any) -> Any:
+        if model is AnalysisRun:
+            return SimpleNamespace(started_by=STARTER, project_id=PROJECT)
         return self.pair
 
 
@@ -80,7 +83,9 @@ def recorded(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str, str, str]]
 
 
 def _llm(monkeypatch: pytest.MonkeyPatch, configured: bool) -> None:
-    monkeypatch.setattr(llm_module, "get_llm_client", lambda: object() if configured else None)
+    """The AI is asked for the person who started the run, in the run's project (ADR-57)."""
+    clients = {(STARTER, PROJECT): object()} if configured else {}
+    monkeypatch.setattr(llm_module, "get_llm_client", lambda *who: clients.get(who))
 
 
 def _raise(exc: BaseException) -> Any:
@@ -114,6 +119,7 @@ class TestRunDocument:
     @pytest.fixture(autouse=True)
     def _no_job_row(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(jobs, "begin", lambda *_: None)
+        monkeypatch.setattr(jobs, "requester", lambda *_: STARTER)
 
     @pytest.mark.parametrize(("run", "expected"), [(SimpleNamespace(id="r1"), "r1"), (None, None)])
     def test_embeds_then_starts_a_run(
@@ -127,15 +133,15 @@ class TestRunDocument:
             store_module, "embed_document", lambda _db, doc_id, _e: embedded.append(doc_id)
         )
 
-        def start(_db: Any, doc_id: uuid.UUID, *, llm_configured: bool) -> Any:
-            seen["llm"] = llm_configured
+        def start(_db: Any, doc_id: uuid.UUID, *, started_by: uuid.UUID) -> Any:
+            seen["by"] = started_by
             return run
 
         monkeypatch.setattr(orchestrator, "start_document_run", start)
         doc = str(uuid.uuid4())
         assert tasks.run_document_task.run(doc) == expected
         assert embedded == [uuid.UUID(doc)]
-        assert seen["llm"] is False
+        assert seen["by"] == STARTER
 
 
 class TestRunRequirement:
@@ -147,13 +153,13 @@ class TestRunRequirement:
         monkeypatch.setattr(model_module, "get_embedder", lambda: "embedder")
         seen: dict[str, Any] = {}
 
-        def start(_db: Any, run_id: uuid.UUID, *, llm_configured: bool, embedder: Any) -> Any:
-            seen.update(run_id=run_id, llm=llm_configured, embedder=embedder)
+        def start(_db: Any, run_id: uuid.UUID, *, embedder: Any) -> Any:
+            seen.update(run_id=run_id, embedder=embedder)
             return run
 
         monkeypatch.setattr(orchestrator, "start_requirement_run", start)
         assert tasks.run_requirement_task.run(RUN) == expected
-        assert seen == {"run_id": uuid.UUID(RUN), "llm": True, "embedder": "embedder"}
+        assert seen == {"run_id": uuid.UUID(RUN), "embedder": "embedder"}
 
 
 def test_after_run(db: FakeSession, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -170,9 +176,7 @@ def test_resume_waiting(db: FakeSession, monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.setattr(
         orchestrator,
         "resume_waiting",
-        lambda _db, *, budget, llm_configured: (
-            resumed if budget == "guard" and llm_configured else []
-        ),
+        lambda _db, *, budget: resumed if budget == "guard" else [],
     )
     assert tasks.resume_waiting_task.run() == [str(r) for r in resumed]
 

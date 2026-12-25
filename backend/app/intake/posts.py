@@ -149,7 +149,7 @@ def post_requirement(
     )
     if old is not None:  # Bansil (US-45): the new post replaces the member's own proposal
         from_suggestion.supersede(db, old, requirement, author, project.workspace_id)
-    run = orchestrator.queue_requirement_run(db, requirement)
+    run = orchestrator.queue_requirement_run(db, requirement, started_by=author.id)
     if draft is not None:
         draft_service.delete_draft(db, draft, commit=False)
     db.commit()

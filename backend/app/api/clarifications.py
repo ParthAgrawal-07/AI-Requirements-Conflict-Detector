@@ -32,7 +32,7 @@ from app.models import (
 )
 from app.schemas.common import ErrorResponse
 from app.schemas.findings import ClarificationRead
-from app.services import issues
+from app.services import ai_keys, issues
 from app.services.access import AccessContext, Scope, register_scope_resolver
 from app.services.findings import get_finding, involved_requirements
 
@@ -110,8 +110,10 @@ def request_clarification(
     needs_reply = posted_subject(db, finding) is not None
     if finding.clarification is not None and not needs_reply:
         raise ConflictError("This finding already has a question", code="already_asked")
+    if finding.clarification is None:
+        ai_keys.require(db, ctx.user.id, finding.project_id)
     try:
-        celery_app.send_task(GENERATE_FOR_FINDING, args=[str(finding.id)])
+        celery_app.send_task(GENERATE_FOR_FINDING, args=[str(finding.id), str(ctx.user.id)])
     except Exception as error:
         raise AppError(
             "Question generation could not be queued; please retry",

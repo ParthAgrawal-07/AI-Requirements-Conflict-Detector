@@ -18,6 +18,7 @@ import logging
 import sys
 import uuid
 
+from celery import Task
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
@@ -28,10 +29,12 @@ from app.classification.budget import BudgetExceededError
 from app.classification.llm_client import (
     LLMClient,
     LLMOutputError,
+    LLMRateLimitedError,
     LLMRefusedError,
     LLMUnavailableError,
     get_llm_client,
 )
+from app.classification.own_key import come_back
 from app.core.celery_app import celery_app
 from app.core.database import session_scope
 from app.core.errors import NotFoundError
@@ -165,10 +168,9 @@ def _claimed_question(db: Session, llm: LLMClient | None, finding: Finding) -> C
         )
         newly_created = clarification is None
         if clarification is None:
-            client = llm or get_llm_client()
-            if client is None:
+            if llm is None:
                 return None
-            clarification = generate(db, client, finding)
+            clarification = generate(db, llm, finding)
     except BudgetExceededError:
         db.rollback()
         raise
@@ -230,18 +232,30 @@ def post_in_thread(db: Session, clarification: Clarification, finding: Finding) 
 
 @celery_app.task(
     name=GENERATE_FOR_RUN,
+    bind=True,
     autoretry_for=(LLMUnavailableError,),
     retry_backoff=True,
     retry_backoff_max=300,
     max_retries=5,
 )
-def generate_for_run_task(run_id: str) -> int:
+def generate_for_run_task(self: Task, run_id: str) -> int:
+    """On the key of the person who started the run (ADR-57)."""
     with session_scope() as db:
-        return len(questions_for_run(db, uuid.UUID(run_id), None))
+        run = db.get(AnalysisRun, uuid.UUID(run_id))
+        if run is None:
+            return 0
+        llm = get_llm_client(run.started_by, run.project_id)
+        try:
+            return len(questions_for_run(db, run.id, llm))
+        except LLMRateLimitedError as error:
+            db.rollback()
+            come_back(self, error)
+            return 0  # the rest on request from the finding
 
 
 @celery_app.task(
     name=GENERATE_FOR_FINDING,
+    bind=True,
     # A transient database error (e.g. while refreshing the result card after the reply was
     # committed) retries too: the task is idempotent — the stored, linked question is reused and
     # only the card is published again (FR-57).
@@ -250,7 +264,20 @@ def generate_for_run_task(run_id: str) -> int:
     retry_backoff_max=300,
     max_retries=5,
 )
-def generate_for_finding_task(finding_id: str) -> str | None:
+def generate_for_finding_task(
+    self: Task, finding_id: str, asked_by: str | None = None
+) -> str | None:
+    """On the key of ``asked_by`` (ADR-57)."""
+    subject = uuid.UUID(finding_id)
     with session_scope() as db:
-        clarification = question_for_finding(db, uuid.UUID(finding_id), None)
+        finding = db.get(Finding, subject)
+        llm = None
+        if finding is not None and asked_by is not None:
+            llm = get_llm_client(uuid.UUID(asked_by), finding.project_id)
+        try:
+            clarification = question_for_finding(db, subject, llm)
+        except LLMRateLimitedError as error:
+            db.rollback()
+            come_back(self, error)
+            return None
         return str(clarification.id) if clarification else None

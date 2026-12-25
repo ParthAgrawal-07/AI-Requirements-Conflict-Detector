@@ -233,5 +233,7 @@ def post_reanalyse(
     project = _project(db, project_id)
     ensure_project_active(project)
     # ``send`` looked up now, not bound as the default: tests replace it.
-    queued = analysis_orchestrator.analyse_project(db, project.id, analysis_orchestrator.send)
+    queued = analysis_orchestrator.analyse_project(
+        db, project.id, analysis_orchestrator.send, started_by=ctx.user.id
+    )
     return ReanalyseOut(queued=queued)

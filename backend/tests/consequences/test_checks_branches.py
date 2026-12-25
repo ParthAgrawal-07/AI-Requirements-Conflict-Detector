@@ -357,7 +357,7 @@ def test_new_conflicts_and_duplicates_name_only_requirements_without_an_open_fin
     ("states", "status", "message"),
     [
         (["failed", "budget"], "pending", "Waiting for analysis budget"),
-        (["failed", "unavailable"], "info", "No analysis model is configured"),
+        (["failed", "unavailable"], "info", "it needs a working Groq key"),
         (["done", "failed"], "info", "could not answer for some requirements"),
     ],
 )
@@ -381,7 +381,7 @@ def test_comparisons_that_did_not_run_are_never_reported_as_passing(
     [
         (None, "info", "could not answer"),
         (Outcome(None, None, "budget"), "pending", "Waiting for analysis budget"),
-        (Outcome(None, None, "unavailable"), "info", "No analysis model"),
+        (Outcome(None, None, "unavailable"), "info", "it needs a working Groq key"),
     ],
 )
 def test_a_wording_probe_that_did_not_run(

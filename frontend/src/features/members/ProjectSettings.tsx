@@ -6,6 +6,7 @@ import { usePermissions } from "../../app/usePermissions";
 import { Button } from "../../components/Button";
 import { Tabs } from "../../components/Tabs";
 import { useToast } from "../../components/Toast";
+import { AiKeyNotice } from "../auth/AiKeyNotice";
 import { useProject } from "../projects/api";
 import { AlertsTab } from "./AlertsTab";
 import { DecisionRulesTab } from "./DecisionRulesTab";
@@ -152,6 +153,8 @@ export function ThresholdsTab({ projectId }: { projectId: string }) {
           </div>
         </div>
       )}
+      <AiKeyNotice>Until then, re-analysing runs the rules only.</AiKeyNotice>
+      <p className="muted small">Re-analysing sends what the AI has not checked yet to Groq, on your key.</p>
       <div>
         <Button variant="primary" disabled={!changed} loading={save.isPending} onClick={() => save.mutate()}>
           Save thresholds

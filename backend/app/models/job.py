@@ -39,6 +39,10 @@ class BackgroundJob(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     args: Mapped[list[Any]] = mapped_column(JSONB)
     project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
     subject_id: Mapped[uuid.UUID]  # e.g. the document; not a foreign key, so any task can use it
+    # Who last asked for it: the AI calls it leads to run on this person's own key (ADR-57).
+    requested_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
 
     status: Mapped[JobStatus] = mapped_column(
         enum_column(JobStatus, "background_job_status"),

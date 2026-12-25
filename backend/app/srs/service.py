@@ -32,6 +32,7 @@ from app.models import AuditAction, AuditLog, Project
 from app.models.srs import SrsDocument, SrsSection
 from app.realtime import bus
 from app.realtime.events import SRS_PUBLISHED, srs_event
+from app.services import ai_keys
 from app.services.access import AccessContext
 from app.srs import fidelity, generator, outline
 from app.srs import inputs as section_inputs
@@ -130,6 +131,7 @@ def review(
             raise BadRequestError(
                 f"An instruction is at most {MAX_INSTRUCTION} characters", code="too_long"
             )
+        ai_keys.require(db, ctx.user.id, document.project_id)
         section.instruction = asked or None
         section.regenerations += 1
         section.status, section.accepted_by, section.accepted_at = "generating", None, None
@@ -146,11 +148,13 @@ def review(
     )
     db.commit()
     if action == "regenerate":
-        generator.enqueue(generator.REGENERATE, [str(document.id), key])
+        generator.enqueue(generator.REGENERATE, [str(document.id), key, str(ctx.user.id)])
     return section
 
 
-def regenerate(db: Session, srs_id: uuid.UUID, key: str, llm: Any) -> SrsSection | None:
+def regenerate(
+    db: Session, srs_id: uuid.UUID, key: str, llm: Any, *, patient: bool = False
+) -> SrsSection | None:
     """Rewrite one section with its instruction (the ``srs.regenerate`` task)."""
     document = db.get(SrsDocument, srs_id)
     if document is None or document.status != "draft":
@@ -163,7 +167,7 @@ def regenerate(db: Session, srs_id: uuid.UUID, key: str, llm: Any) -> SrsSection
         return None
     data = section_inputs.build(db, project, document)
     pack = ContextPackBuilder(db).build(project, query_text=project.name).text
-    if generator.write_one(db, project, document, section, llm, data, pack=pack):
+    if generator.write_one(db, project, document, section, llm, data, pack=pack, patient=patient):
         return section
     return None
 

@@ -520,6 +520,16 @@ def classify_requirement(
     return finding
 
 
+def _llm_for(requirement_id: uuid.UUID | None, asked_by: str | None) -> LLMClient | None:
+    if requirement_id is None or asked_by is None:
+        return None
+    with session_scope() as db:
+        project_id = db.scalar(
+            select(Requirement.project_id).where(Requirement.id == requirement_id)
+        )
+    return get_llm_client(uuid.UUID(asked_by), project_id) if project_id is not None else None
+
+
 @celery_app.task(
     name="classification.classify_pair",
     bind=True,
@@ -528,11 +538,16 @@ def classify_requirement(
     retry_backoff_max=300,
     max_retries=5,
 )
-def classify_pair_task(self: object, pair_id: str, run_id: str | None = None) -> str | None:
-    """Returns the finding id, or ``None``."""
-    llm = get_llm_client()
+def classify_pair_task(
+    self: object, pair_id: str, run_id: str | None = None, asked_by: str | None = None
+) -> str | None:
+    """Returns the finding id, or ``None``. On the key of ``asked_by`` (ADR-57)."""
+    with session_scope() as db:
+        pair = db.get(CandidatePair, uuid.UUID(pair_id))
+        subject = pair.requirement_a_id if pair is not None else None
+    llm = _llm_for(subject, asked_by)
     if llm is None:
-        logger.warning("Pair %s not classified: no LLM is configured", pair_id)
+        logger.warning("Pair %s not classified: no working AI key", pair_id)
         return None
     with session_scope() as db:
         try:
@@ -554,8 +569,10 @@ def classify_pair_task(self: object, pair_id: str, run_id: str | None = None) ->
     retry_backoff_max=300,
     max_retries=5,
 )
-def classify_requirement_task(requirement_id: str, run_id: str | None = None) -> str | None:
-    llm = get_llm_client()
+def classify_requirement_task(
+    requirement_id: str, run_id: str | None = None, asked_by: str | None = None
+) -> str | None:
+    llm = _llm_for(uuid.UUID(requirement_id), asked_by)
     if llm is None:
         return None
     with session_scope() as db:

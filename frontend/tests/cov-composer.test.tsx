@@ -448,7 +448,7 @@ describe("AuthoringPanel (US-51)", () => {
     await user.click(run);
     expect(await screen.findByRole("button", { name: "Checking…" })).toBeDisabled();
     release();
-    expect(await screen.findByText("No AI model is configured: only the lint ran.")).toBeInTheDocument();
+    expect(await screen.findByText("The AI check is not available right now: only the lint ran.")).toBeInTheDocument();
     expect(screen.getByText("No monthly limit on this project.")).toBeInTheDocument();
     expect(screen.queryByText(/No likely issues/)).not.toBeInTheDocument();
     const sent = fetchMock.mock.calls[fetchMock.mock.calls.length - 1][1]!;

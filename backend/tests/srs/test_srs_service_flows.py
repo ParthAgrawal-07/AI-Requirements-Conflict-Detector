@@ -124,7 +124,7 @@ def test_regenerate_without_a_model_writes_the_template_text(
     assert section is not None
     assert (section.status, section.source) == ("pending", "template")
     assert section.body == "[To be written: the purpose of this specification.]"
-    assert section.note == "Template text: no AI model is configured."
+    assert "needs a working Groq key" in (section.note or "")
     assert [e.type for e in quiet_bus.published] == [SRS_SECTION_READY]
 
 

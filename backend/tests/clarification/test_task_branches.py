@@ -171,7 +171,7 @@ def test_without_a_provider_nothing_is_generated_or_published(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     finding = finding_about(db_session, *pair)
-    monkeypatch.setattr(clarification_tasks, "get_llm_client", lambda: None)
+    monkeypatch.setattr(clarification_tasks, "get_llm_client", lambda *_: None)
     monkeypatch.setattr(result_card, "publish_card", lambda *_a: pytest.fail("no card"))
 
     assert clarification_tasks.question_for_finding(db_session, finding.id, None) is None
@@ -315,13 +315,15 @@ def test_a_shared_owner_is_mentioned_once_and_no_project_means_no_announcement(
 # ── Celery wrappers ─────────────────────────────────────────────────────────────────────────
 @pytest.fixture
 def fake_scope(monkeypatch: pytest.MonkeyPatch) -> object:
-    session = object()
+    row = SimpleNamespace(started_by="starter", project_id="project")
+    session = SimpleNamespace(get=lambda _model, rid: SimpleNamespace(id=rid, **vars(row)))
 
     @contextmanager
     def scope() -> Iterator[object]:
         yield session
 
     monkeypatch.setattr(clarification_tasks, "session_scope", scope)
+    monkeypatch.setattr(clarification_tasks, "get_llm_client", lambda *who: who)
     return session
 
 
@@ -338,14 +340,14 @@ def test_generate_for_run_task_counts_the_questions(
     monkeypatch.setattr(clarification_tasks, "questions_for_run", questions)
 
     assert clarification_tasks.generate_for_run_task.run(str(run_id)) == 2
-    assert seen == [(fake_scope, run_id, None)]
+    assert seen == [(fake_scope, run_id, ("starter", "project"))]
 
 
 @pytest.mark.parametrize("found", [True, False])
 def test_generate_for_finding_task_returns_the_question_id(
     fake_scope: object, monkeypatch: pytest.MonkeyPatch, found: bool
 ) -> None:
-    finding_id = uuid.uuid4()
+    finding_id, asker = uuid.uuid4(), uuid.uuid4()
     question = SimpleNamespace(id=uuid.uuid4()) if found else None
     seen: list[tuple[object, uuid.UUID, object]] = []
 
@@ -355,10 +357,10 @@ def test_generate_for_finding_task_returns_the_question_id(
 
     monkeypatch.setattr(clarification_tasks, "question_for_finding", make)
 
-    result = clarification_tasks.generate_for_finding_task.run(str(finding_id))
+    result = clarification_tasks.generate_for_finding_task.run(str(finding_id), str(asker))
 
     assert result == (str(question.id) if question else None)
-    assert seen == [(fake_scope, finding_id, None)]
+    assert seen == [(fake_scope, finding_id, (asker, "project"))]
 
 
 # ── generator edges ─────────────────────────────────────────────────────────────────────────

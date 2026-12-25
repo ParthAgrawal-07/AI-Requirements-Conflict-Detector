@@ -27,7 +27,7 @@ def test_confirming_the_brief_queues_the_projects_analysis(
     monkeypatch.setattr(
         analysis_orchestrator,
         "analyse_project",
-        lambda db, project_id: queued.append(project_id) or 0,
+        lambda db, project_id, started_by: queued.append(project_id) or 0,
     )
     headers = as_role(DefaultRole.PROJECT_MANAGER)
 

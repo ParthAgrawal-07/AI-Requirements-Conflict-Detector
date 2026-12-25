@@ -7,6 +7,7 @@ import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
 import { useToast } from "../../components/Toast";
 import { WordDiff } from "../../components/WordDiff";
+import { AiKeyNotice } from "../auth/AiKeyNotice";
 import { useFinding } from "./api";
 import {
   REJECTIONS,
@@ -69,6 +70,15 @@ export function SuggestionPanel({ findingId }: { findingId: string }) {
         <p className="muted small" aria-live="polite">
           {data.status === "pending" ? "Generating suggestions…" : "Waiting for this month's AI budget."}
         </p>
+      </section>
+    );
+  }
+  if (data.status === "failed" && data.error?.startsWith("ai_key_")) {
+    return (
+      <section className="suggestion-panel" aria-label="Suggested solutions">
+        <h3>Suggested solutions <Badge tone="ai">AI</Badge></h3>
+        <p className="muted small">The suggestions did not run: there was a problem with the Groq key they ran on.</p>
+        <AiKeyNotice />
       </section>
     );
   }

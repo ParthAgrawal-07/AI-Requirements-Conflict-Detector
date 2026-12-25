@@ -26,8 +26,16 @@ from sqlalchemy.orm import Session
 from app.api.deps import DbSession, requires
 from app.core.errors import NotFoundError
 from app.models import Finding, Project
-from app.models.suggestion import EXPERT_RATING, PENDING, READY, WAITING_BUDGET, Suggestion
+from app.models.suggestion import (
+    EXPERT_RATING,
+    PENDING,
+    READY,
+    REGENERATE,
+    WAITING_BUDGET,
+    Suggestion,
+)
 from app.schemas.common import ErrorResponse
+from app.services import ai_keys
 from app.services.access import AccessContext, Scope, register_scope_resolver
 from app.suggestions import service, tasks
 from app.suggestions.schemas import (
@@ -64,6 +72,10 @@ def _finding(db: Session, finding_id: uuid.UUID) -> Finding:
     return finding
 
 
+def _has_key(db: Session, ctx: AccessContext, finding: Finding) -> bool:
+    return ai_keys.state_for(db, ctx.user.id, finding.project_id) in ai_keys.USABLE
+
+
 def _suggestion(db: Session, suggestion_id: uuid.UUID) -> Suggestion:
     row = db.get(Suggestion, suggestion_id)
     if row is None:  # cannot happen after require_permission; defensive
@@ -85,8 +97,13 @@ def get_suggestions(
 ) -> SuggestionRead:
     finding = _finding(db, finding_id)
     row, created = service.request(db, finding, requested_by=ctx.user.id)
-    if created or row.status == WAITING_BUDGET:
-        tasks.enqueue(row.id)  # parked for budget: asked again when someone looks
+    if created:
+        tasks.enqueue(row.id)
+    elif row.status == WAITING_BUDGET and _has_key(db, ctx, finding):
+        # Parked for budget: asked again when someone looks, on that person's key (ADR-57).
+        row.requested_by = ctx.user.id
+        db.commit()
+        tasks.enqueue(row.id)
     if row.status in (PENDING, WAITING_BUDGET):
         response.status_code = status.HTTP_202_ACCEPTED
     return _read(db, row, ctx)
@@ -106,6 +123,7 @@ def regenerate(
     db: DbSession,
 ) -> SuggestionRead:
     finding = _finding(db, finding_id)
+    ai_keys.require(db, ctx.user.id, finding.project_id)
     current = service.live(db, finding.id)
     if current is not None and current.status == READY:
         result = service.record_feedback(
@@ -116,7 +134,8 @@ def regenerate(
         row, _ = service.request(
             db, finding, requested_by=ctx.user.id, instruction=body.instruction
         )
-    tasks.enqueue(row.id)
+    if row.status == PENDING:
+        tasks.enqueue(row.id)
     return _read(db, row, ctx)
 
 
@@ -134,6 +153,8 @@ def post_feedback(
     db: DbSession,
 ) -> FeedbackResponse:
     row = _suggestion(db, suggestion_id)
+    if body.action == REGENERATE:
+        ai_keys.require(db, ctx.user.id, row.project_id)
     result = service.record_feedback(
         db,
         ctx,
@@ -144,7 +165,7 @@ def post_feedback(
         reason=body.reason,
         instruction=body.instruction,
     )
-    if result.regenerated is not None:
+    if result.regenerated is not None and result.regenerated.status == PENDING:
         tasks.enqueue(result.regenerated.id)
     return FeedbackResponse(
         feedback=FeedbackRead.build(result.feedback),

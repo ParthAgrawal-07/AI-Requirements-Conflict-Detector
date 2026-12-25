@@ -59,7 +59,7 @@ flowchart LR
     core["Web app + API + analysis worker"]
   end
 
-  llm["LLM providers<br/>Google Gemini (primary), Groq (backup)"]
+  llm["LLM provider<br/>Groq, on each person's own key"]
   future["Future: SSO, Jira, Confluence, public API"]
 
   analyst -->|"upload SRS, review findings"| core
@@ -70,7 +70,7 @@ flowchart LR
   core -.->|"deferred"| future
 ```
 
-The LLM providers (Google Gemini, with Groq as the backup — ADR-31) are the only external runtime dependency; embeddings are computed locally. Requirement text leaves the system only in prompts to it, which matters for data residency (NFR-14, see §10).
+The LLM provider (Groq, called on the key of the person who started the work — ADR-57) is the only external runtime dependency; embeddings are computed locally. Requirement text leaves the system only in prompts to it, which matters for data residency (NFR-14, see §10).
 
 ---
 
@@ -494,7 +494,7 @@ flowchart LR
     api --- fs[/"uploads volume"/]
     wk --- fs
   end
-  wk -->|"HTTPS"| llm["Gemini (primary), Groq (backup)"]
+  wk -->|"HTTPS"| llm["Groq, on each person's key"]
 ```
 
 A push to `main` runs `.github/workflows/deploy-azure.yml`: it calls backend CI, frontend CI and E2E, and deploys
@@ -539,7 +539,7 @@ storage. Railway/Render and Vercel were the original plan ([`devops-guide.md`](d
 - **Idempotent workers.** `acks_late` plus `task_reject_on_worker_lost` means a task may run twice. `process_document` claims the row with `SELECT … FOR UPDATE`; a `done`/`failed` document is skipped, and one stuck in `processing` is redone from scratch, replacing partial output.
 - **Failures are visible.** A failed document ends `failed` with a readable reason prefixed by the stage (`[storage]`, `[extraction]`, `[persistence]`) — US-02/US-03 forbid silent drops. Raw exception text goes to the logs only.
 - **Bounded runtime.** Celery soft and hard time limits stop a stuck LLM or parser call from holding a worker forever.
-- **LLM calls (NFR-07).** Transports retry transient errors; invalid output is asked for again up to 3 times; a pair that still fails is recorded as failed (`classification_status`), never dropped. Groq is used only when Gemini is unavailable (ADR-31), and an exhausted budget parks the run until it returns (NFR-28).
+- **LLM calls (NFR-07).** Transports retry transient errors; invalid output is asked for again up to 3 times; a pair that still fails is recorded as failed (`classification_status`), never dropped. Each call runs on the Groq key of the person who started the work; a limit or a refusal concerns that key alone (ADR-57). An exhausted budget parks the run until it returns (NFR-28).
 - **Health.** `/health` (liveness, touches nothing) and `/health/ready` (checks PostgreSQL and Redis, returns 503 when degraded). A release also waits for a running worker and a usable embedding model (`?require=worker,embeddings`).
 - **Degraded mode is visible (ADR-40).** Workers send a heartbeat, and the embedder and the LLM client report how their last use went, to Redis with an expiry (`app/services/system_status.py`). *Project settings → System status* shows each part. Without the similarity model, analysis of a document waits (`jobs.postpone`) and uses up no attempt; without an LLM the rules still run.
 

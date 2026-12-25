@@ -137,6 +137,7 @@ def test_a_viewer_cannot_answer(
     assert answer(client, clarification, viewer, "whatever it is").status_code == 403
 
 
+@pytest.mark.usefixtures("keys_work")
 def test_a_question_can_be_requested_and_is_queued(
     client: TestClient,
     finding: Finding,
@@ -148,7 +149,7 @@ def test_a_question_can_be_requested_and_is_queued(
     )
 
     assert response.status_code == 202
-    assert followups == [(GENERATE_FOR_FINDING, [str(finding.id)])]
+    assert followups == [(GENERATE_FOR_FINDING, [str(finding.id), str(user.id)])]
 
 
 def test_no_question_is_requested_twice_or_for_a_duplicate(
@@ -217,6 +218,7 @@ def test_answer_rejects_invalid_normalized_resolution(value: str) -> None:
         AnswerRequest(resolution=value)
 
 
+@pytest.mark.usefixtures("keys_work")
 def test_generation_reports_broker_failure(
     client: TestClient, finding: Finding, user: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:

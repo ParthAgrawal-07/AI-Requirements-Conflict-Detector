@@ -164,6 +164,8 @@ def dry_run(
             result.status = "partial"
     except BudgetExceededError:
         result.status = "budget"
+    except LLMUnavailableError:
+        result.status = "partial" if result.compared else "unavailable"
     result.llm_calls = llm.calls - before
     result.likely.sort(key=lambda found: -found.confidence)
     result.budget_remaining = budget.remaining(project.id)

@@ -150,6 +150,21 @@ Clients send these four routes with `credentials: "include"`; the API answers CO
 A session that was ended answers `401` to its next request and to its next refresh, and its WebSocket closes with
 `4401`. `POST /auth/logout` ends a session the same way.
 
+### Your own Groq key: `/me/groq-key`  *(ADR-57)*
+
+Every AI call runs on the key of the person who started the work. No reply holds a key or a part of it.
+
+| Method + path | Success | Errors |
+|---|---|---|
+| `GET /me/groq-key` | `{ "state", "message", "added_at", "last_used_at", "limited_until" }`; `state` is `ready`, `limited`, `missing`, `rejected`, `blocked`, `no_model` or `unreadable` | |
+| `PUT /me/groq-key` | Body `{ "key" }`. Groq is asked first; the reply is as above | `409 ai_key_<state>`: Groq does not take it, and the key from before stays. `422`, `429` (20 checks an hour), `503 groq_unavailable` |
+| `POST /me/groq-key/test` | Asks Groq about the saved key again; the reply is as above | `409 ai_key_missing`, `429`, `503` |
+| `DELETE /me/groq-key` | `204`. Work still running stops using it at its next call | |
+
+Routes that need the AI for their whole answer (wording, a new suggestion, one SRS section again, a question again)
+answer `409 ai_key_<state>`, or `429 ai_key_limited`, when the caller's key cannot do it. The others do their work
+without the AI and say so in the result.
+
 ### `GET /me/permissions`  *(US-27)*
 
 ```
@@ -499,6 +514,10 @@ in [`docs/contracts/permissions.md`](../contracts/permissions.md). The WebSocket
 | auth | `GET` | `/api/v1/auth/sessions` | The devices you are signed in on |
 | auth | `DELETE` | `/api/v1/auth/sessions/{session_id}` | Sign out one of your devices |
 | auth | `POST` | `/api/v1/auth/sessions/end-others` | Sign out every device but this one |
+| me | `GET` | `/api/v1/me/groq-key` | Whether your Groq key is set and works |
+| me | `PUT` | `/api/v1/me/groq-key` | Save or replace your Groq key (checked with Groq first, never shown again) |
+| me | `POST` | `/api/v1/me/groq-key/test` | Test your saved Groq key |
+| me | `DELETE` | `/api/v1/me/groq-key` | Remove your Groq key |
 | auth | `GET` | `/api/v1/auth/me` | Return the authenticated user and their workspaces |
 | auth | `POST` | `/api/v1/auth/refresh` | Trade the refresh cookie for a new access token (silent re-login) |
 | auth | `POST` | `/api/v1/auth/signup` | Create an account with a join code |

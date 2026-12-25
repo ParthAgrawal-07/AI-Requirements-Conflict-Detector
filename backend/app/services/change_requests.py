@@ -224,7 +224,7 @@ def update_proposal(
     db.commit()
     if change_request.status != DRAFT:
         on_opened(db, change_request)
-        consequence_tasks.queue_checks(change_request.id)
+        consequence_tasks.queue_checks(change_request.id, ctx.user.id)
         refresh_status(db, change_request)
     announce(db, change_request, CHANGE_REQUEST_UPDATED, ctx.user)
     return change_request
@@ -388,7 +388,7 @@ def merge(
     for other in competing:
         other.status = NEEDS_UPDATE
     run = (
-        analysis_orchestrator.queue_requirement_run(db, requirement)
+        analysis_orchestrator.queue_requirement_run(db, requirement, started_by=ctx.user.id)
         if change_request.kind == "modify"
         else None
     )

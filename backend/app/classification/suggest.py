@@ -27,7 +27,7 @@ from typing import Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.classification.context_pack import ContextPack
-from app.classification.llm_client import LLMClient, LLMError
+from app.classification.llm_client import LLMClient, LLMError, LLMRateLimitedError
 from app.classification.prompting import PROMPTS_DIR, _as_data, _pack, _schema_json, load_prompt
 from app.classification.schemas import RequirementInput
 
@@ -177,7 +177,7 @@ def propose(
 ) -> tuple[SuggestionOutput | None, int]:
     """The validated options (or ``None``) and the LLM calls it took.
 
-    ``BudgetExceededError`` propagates: the caller parks the suggestion as waiting."""
+    ``BudgetExceededError`` and ``LLMRateLimitedError`` propagate: the caller waits."""
     system, user = build_messages(
         category, requirements, rationale, pack=pack, instruction=instruction, examples=examples
     )
@@ -187,6 +187,8 @@ def propose(
         before = llm.calls
         try:
             output = llm.complete_json(system, user, SuggestionOutput, project_id=project_id)
+        except LLMRateLimitedError:
+            raise  # the caller comes back after the pause
         except LLMError as error:
             calls += llm.calls - before
             logger.info("No suggestions: %s", type(error).__name__)

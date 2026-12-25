@@ -9,10 +9,8 @@ import { useProject } from "../projects/api";
 
 // API by Parth (ADR-42): the values are part of PATCH /projects/{p}; the server applies them to every AI call.
 
-const PROVIDERS = [
-  { id: "gemini", label: "Google Gemini" },
-  { id: "groq", label: "Groq (used when Gemini is not available)" },
-];
+// Groq is the only provider the app calls (ADR-57). A project that had ruled it out has external AI off.
+const usesGroq = (project: Project) => project.ai_external_enabled && (project.ai_providers?.includes("groq") ?? true);
 
 /** AI and privacy (NFR-14): what may leave our servers, and how long uploaded files are kept. */
 export function PrivacyTab({ projectId }: { projectId: string }) {
@@ -24,8 +22,7 @@ export function PrivacyTab({ projectId }: { projectId: string }) {
 function PrivacyForm({ project }: { project: Project }) {
   const queryClient = useQueryClient();
   const notify = useToast();
-  const [external, setExternal] = useState(project.ai_external_enabled);
-  const [providers, setProviders] = useState(project.ai_providers ?? PROVIDERS.map((p) => p.id));
+  const [external, setExternal] = useState(usesGroq(project));
   const [redact, setRedact] = useState(project.ai_redaction_enabled);
   const [terms, setTerms] = useState(project.ai_redacted_terms.join("\n"));
   const [days, setDays] = useState(project.document_retention_days?.toString() ?? "");
@@ -36,7 +33,7 @@ function PrivacyForm({ project }: { project: Project }) {
         method: "PATCH",
         json: {
           ai_external_enabled: external,
-          ai_providers: providers.length === PROVIDERS.length ? null : providers,
+          ai_providers: null,
           ai_redaction_enabled: redact,
           ai_redacted_terms: terms.split("\n").map((term) => term.trim()).filter(Boolean),
           document_retention_days: days === "" ? null : Number(days),
@@ -48,44 +45,25 @@ function PrivacyForm({ project }: { project: Project }) {
     },
     onError: (error) => notify(error instanceof ApiError ? error.message : "Could not save", "error"),
   });
-  const noProvider = external && providers.length === 0;
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!noProvider) save.mutate();
+    save.mutate();
   }
 
   return (
     <form aria-label="AI and privacy" className="form-stack" onSubmit={submit}>
       <label className="checkbox">
         <input type="checkbox" checked={external} onChange={(event) => setExternal(event.target.checked)} />
-        Send requirement text to an external AI provider
+        Send requirement text to an external AI provider, Groq
       </label>
       <p className="muted small">
         {external
-          ? "The AI finds conflicts the rules cannot see, and drafts questions and suggestions."
+          ? "The AI finds conflicts the rules cannot see, and drafts questions and suggestions. Each call goes out on the Groq key of the person whose action started it."
           : "Local only: rules and the similarity model run on our own servers and nothing is sent out. Findings that need the AI are not made."}
       </p>
       {external && (
         <>
-          <fieldset>
-            <legend>Allowed providers</legend>
-            {PROVIDERS.map((provider) => (
-              <label key={provider.id} className="checkbox">
-                <input
-                  type="checkbox"
-                  checked={providers.includes(provider.id)}
-                  onChange={(event) =>
-                    setProviders((now) =>
-                      event.target.checked ? [...now, provider.id] : now.filter((id) => id !== provider.id),
-                    )
-                  }
-                />
-                {provider.label}
-              </label>
-            ))}
-            {noProvider && <p role="alert">Choose a provider, or switch external AI off.</p>}
-          </fieldset>
           <label className="checkbox">
             <input type="checkbox" checked={redact} onChange={(event) => setRedact(event.target.checked)} />
             Hide confidential details before sending
@@ -117,7 +95,7 @@ function PrivacyForm({ project }: { project: Project }) {
         </span>
       </label>
       <div>
-        <Button type="submit" variant="primary" loading={save.isPending} disabled={noProvider}>
+        <Button type="submit" variant="primary" loading={save.isPending}>
           Save
         </Button>
       </div>

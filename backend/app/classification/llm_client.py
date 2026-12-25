@@ -84,7 +84,12 @@ class LLMUnavailableError(LLMError):
 
 
 class LLMRateLimitedError(LLMUnavailableError):
-    """The provider answers, but not us, for now: a rate limit or a used-up quota."""
+    """The provider answers, but not us, for now: a rate limit or a used-up quota.
+    ``retry_after`` is how many seconds it asks to wait, when it says so."""
+
+    def __init__(self, message: str, *, retry_after: float | None = None) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after
 
 
 class LLMRefusedError(LLMError):
@@ -94,6 +99,15 @@ class LLMRefusedError(LLMError):
 class ExternalAIDisabledError(LLMRefusedError):
     """The project does not allow this text to go to a provider (ADR-42). Nothing was sent, and
     trying again changes nothing."""
+
+
+class AIKeyError(LLMRefusedError):
+    """The person's own key is missing or Groq does not take it (ADR-57). A refusal, not an outage:
+    trying again changes nothing until its owner acts. ``state`` is an ``ai_keys.State`` value."""
+
+    def __init__(self, state: str) -> None:
+        super().__init__(f"The Groq key cannot be used: {state}")
+        self.state = state
 
 
 class LLMOutputError(LLMError):
@@ -219,8 +233,38 @@ class GeminiTransport:
         return str(text)
 
 
+# Groq's codes for an account it will not serve: the spend limit is reached (documented), or the
+# organization is restricted (seen, not documented).
+_GROQ_BLOCKED = {"blocked_api_access", "organization_restricted"}
+
+
+def groq_error(exc: Any) -> LLMError:
+    """What a ``groq.APIStatusError`` means for us. Groq's own message is never passed on."""
+    status = exc.status_code
+    if status == 429:
+        return LLMRateLimitedError("Groq rate limit exceeded", retry_after=_retry_after(exc))
+    if status == 401:
+        return AIKeyError("rejected")
+    body = exc.body if isinstance(exc.body, dict) else {}
+    detail = body.get("error", body)
+    if isinstance(detail, dict) and detail.get("code") in _GROQ_BLOCKED:
+        return AIKeyError("blocked")
+    if status in (403, 404):  # the organization or project may not use the model, or it is gone
+        return AIKeyError("no_model")
+    if 400 <= status < 500 and status not in (408, 409, 498):  # 498: Groq has no capacity left
+        return LLMError("Groq rejected the request as invalid")
+    return LLMUnavailableError("Groq is unavailable")
+
+
+def _retry_after(exc: Any) -> float | None:
+    try:
+        return float(exc.response.headers["retry-after"])
+    except (AttributeError, KeyError, ValueError):
+        return None
+
+
 class GroqTransport:
-    """Groq through the official ``groq`` SDK (ADR-31 backup)."""
+    """Groq through the official ``groq`` SDK."""
 
     def __init__(
         self,
@@ -260,21 +304,9 @@ class GroqTransport:
                 ],
                 **extra,
             )
-        except (
-            errors.AuthenticationError,
-            errors.PermissionDeniedError,
-            errors.NotFoundError,
-        ) as exc:
-            raise LLMError("Groq rejected the credentials or the model") from exc
-        except errors.BadRequestError as exc:
-            raise LLMError("Groq rejected the request as invalid") from exc
-        except errors.RateLimitError as exc:
-            raise LLMRateLimitedError("Groq rate limit exceeded") from exc
-        except (
-            errors.APIStatusError,
-            errors.APIConnectionError,
-            errors.APITimeoutError,
-        ) as exc:
+        except errors.APIStatusError as exc:
+            raise groq_error(exc) from exc
+        except (errors.APIConnectionError, errors.APITimeoutError) as exc:
             raise LLMUnavailableError("Groq is unavailable") from exc
 
         choice = response.choices[0]
@@ -347,19 +379,19 @@ HealthSink = Callable[[str, Exception | None], None]
 
 
 def report_health(model: str, error: Exception | None) -> None:
-    """A refusal or an unusable reply still is a provider that works; being unreachable, rate
-    limited or misconfigured is not. The error's message is never stored."""
+    """A refusal or an unusable reply still is a provider that works; being unreachable is not. A
+    rate limit and a refused key are one person's (ADR-57): they say nothing about the provider and
+    stand on that person's key. The error's message is never stored."""
     from app.services.system_status import Component, State, report
 
+    if isinstance(error, LLMRateLimitedError | AIKeyError):
+        return
     if error is None or isinstance(error, LLMRefusedError | LLMOutputError):
         report(Component.AI, State.OPERATIONAL, model)
-    elif isinstance(error, LLMRateLimitedError):
-        detail = "The AI provider's rate limit is reached; analysis goes on with the rules."
-        report(Component.AI, State.RATE_LIMITED, detail)
     elif isinstance(error, LLMUnavailableError):
         report(Component.AI, State.UNAVAILABLE, "The AI provider does not answer.")
     else:
-        report(Component.AI, State.UNAVAILABLE, "The AI provider rejects the key or the request.")
+        report(Component.AI, State.UNAVAILABLE, "The AI provider rejects the request.")
 
 
 def _allowed(transport: LLMTransport, policy: AIPolicy) -> LLMTransport | None:
@@ -471,6 +503,10 @@ class LLMClient:
         started = time.monotonic()
         try:
             reply = _send(transport, system, user, json_output=json_output)
+        except (LLMRateLimitedError, AIKeyError):
+            # The provider did no work, so it counts towards nothing. It stands on the key.
+            self._budget.release(project_id)
+            raise
         except Exception as exc:
             self._note(project_id, "failed", tokens_in, 0, started)
             if self._health is not None:
@@ -493,9 +529,31 @@ def _short(error: Exception) -> str:
     return str(error).splitlines()[0][:300] if str(error) else type(error).__name__
 
 
+def get_llm_client(user_id: uuid.UUID | None, project_id: uuid.UUID) -> LLMClient | None:
+    """The AI for work ``user_id`` started in the project, on that person's own Groq key (ADR-57).
+    ``None`` when they have no key that works: rules only, and ``ai_keys.state_for`` says why.
+
+    There is no other key to fall back on. The key is opened for each call (``OwnKeyTransport``),
+    so removing it stops work that is already running."""
+    from app.classification.budget import get_budget_guard
+    from app.classification.own_key import OwnKeyTransport
+    from app.core.database import session_scope
+    from app.services import ai_keys
+    from app.services.llm_usage import record
+
+    if user_id is None:
+        return None
+    with session_scope() as db:
+        if ai_keys.state_for(db, user_id, project_id) not in ai_keys.USABLE:
+            return None
+    transport = OwnKeyTransport(user_id)
+    return LLMClient(transport, get_budget_guard(), record, report_health, load_policy)
+
+
 @lru_cache
-def get_llm_client() -> LLMClient | None:
-    """The configured client, or ``None`` when no API key is set (rules-only mode)."""
+def get_benchmark_client() -> LLMClient | None:
+    """The client of the benchmark (``eval/``), on the keys of the environment; ``None`` without
+    one. Never for a person's work: that runs on their own key, see :func:`get_llm_client`."""
     settings = get_settings()
 
     gemini_key = settings.gemini_api_key or settings.llm_api_key

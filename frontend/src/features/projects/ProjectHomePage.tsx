@@ -10,6 +10,7 @@ import { Loading } from "../../components/Loading";
 import { useToast } from "../../components/Toast";
 import { Icon } from "../../components/Icon";
 import { useArchiveDocument, useDocuments, useProject, useRetryDocument } from "./api";
+import { AiKeyNotice } from "../auth/AiKeyNotice";
 import { NeedsAttention } from "../dashboard/NeedsAttention";
 import { UsagePanel } from "../usage/UsagePanel";
 import { FirstSteps } from "./FirstSteps";
@@ -76,6 +77,8 @@ export function ProjectHomePage() {
           </Link>
         </div>
       </div>
+
+      {canUpload && <AiKeyNotice />}
 
       <ProjectOverview projectId={projectId} base={`/w/${workspaceId}/p/${projectId}`} />
 

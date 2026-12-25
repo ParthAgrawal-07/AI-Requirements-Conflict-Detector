@@ -1,5 +1,7 @@
 """Rules drafter edge cases: what is skipped and what falls back (Bansil — FR-104, FR-103)."""
 
+import uuid
+
 import pytest
 
 from app.context.brief import BriefValues
@@ -67,6 +69,6 @@ def test_without_an_llm_client_the_worker_drafts_by_rules(monkeypatch: pytest.Mo
     from app.classification import llm_client
     from app.context.drafter import get_brief_drafter
 
-    monkeypatch.setattr(llm_client, "get_llm_client", lambda: None)
+    monkeypatch.setattr(llm_client, "get_llm_client", lambda *_: None)
 
-    assert get_brief_drafter().llm is None
+    assert get_brief_drafter(user_id=uuid.uuid4(), project_id=uuid.uuid4()).llm is None
