@@ -3,7 +3,6 @@
 import io
 from collections.abc import Callable
 
-import pymupdf
 from docx import Document as DocxDocument
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -27,6 +26,7 @@ from app.models import (
     Workspace,
 )
 from tests.api.conftest import headers_for
+from tests.pdfs import pdf_text
 
 
 def url(*parts: object) -> str:
@@ -87,8 +87,7 @@ def test_the_template_export_holds_only_the_approved_baseline_and_says_what_it_l
     assert "Sessions end after 10 minutes of inactivity." in texts
     current = client.get(url("projects", project.id, "export"), params={"format": "pdf"},
                          headers=headers_for(user))  # fmt: skip
-    text = " ".join(p.get_text() for p in pymupdf.open(stream=current.content, filetype="pdf"))
-    assert "Users shall sign in with the clinic SSO." in " ".join(text.split())
+    assert "Users shall sign in with the clinic SSO." in pdf_text(current.content)
 
 
 def test_the_open_items_report_lists_everything_the_export_leaves_out(

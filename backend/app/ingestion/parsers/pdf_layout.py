@@ -1,10 +1,11 @@
 """
 Reading order for PDF pages, rebuilt from line positions (US-02, FR-03). Owner: Bansil.
 
-PyMuPDF's text blocks suit flowing text but not borderless tables: cells come out column
-by column, wrapped cell text ("NU-" / "NFR-" / "01") is split from its row, and a row's
+The order a PDF draws its text in suits flowing text but not borderless tables: cells come out
+column by column, wrapped cell text ("NU-" / "NFR-" / "01") is split from its row, and a row's
 label and value can be fused into one line. Some PDF writers also put every wrapped line
-of a paragraph in a block of its own. This module works from lines and their positions:
+of a paragraph in a block of its own. This module works from lines and their positions
+(``pdf_lines`` reads them from the page):
 
 - Lines whose vertical extents touch form a band. A band whose lines fall into two or
   more side-by-side columns, each a gap-free stack of lines, is a table row and becomes
@@ -13,7 +14,7 @@ of a paragraph in a block of its own. This module works from lines and their pos
   column, as flowing text.
 - Cell text that wrapped below a loosely spaced row is put back in its cell, and a line
   in which the writer fused two cells is cut at the cell edges of the rows around it.
-- Flowing text keeps PyMuPDF's block boundaries as paragraph breaks, except that a line
+- Flowing text keeps the block boundaries of ``pdf_lines`` as paragraph breaks, except that a line
   that fills the text width without ending a sentence runs on into the next block.
   Wrapped large-font paragraphs (headings) are joined onto one line.
 """
@@ -21,9 +22,6 @@ of a paragraph in a block of its own. This module works from lines and their pos
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
-from typing import Any
-
-import pymupdf
 
 from app.ingestion.segmentation.rules import (
     BULLET_PATTERN,
@@ -89,40 +87,6 @@ class _Band:
 def _band(lines: list[Line]) -> _Band:
     columns = _columns(lines)
     return _Band(lines, columns, len(columns) > 1 and all(_gap_free(c) for c in columns))
-
-
-def page_lines(page: pymupdf.Page) -> list[Line]:
-    """Non-empty text lines of a page, with word positions (for splitting fused cells)."""
-    lines: list[Line] = []
-    for block_no, block in enumerate(page.get_text("rawdict")["blocks"]):
-        if block["type"] != 0:
-            continue
-        for raw in block["lines"]:
-            chars = [c for span in raw["spans"] for c in span["chars"]]
-            sizes = [s["size"] for s in raw["spans"] if any(c["c"].strip() for c in s["chars"])]
-            if not sizes:
-                continue
-            x0, y0, x1, y1 = raw["bbox"]
-            lines.append(Line(x0, y0, x1, y1, round(max(sizes), 1), block_no, _words(chars)))
-    return lines
-
-
-def _words(chars: list[dict[str, Any]]) -> tuple[Word, ...]:
-    words: list[Word] = []
-    text, start, end = "", 0.0, 0.0
-    for char in chars:
-        c, (cx0, _, cx1, _) = char["c"], char["bbox"]
-        if c.strip() and text and not text[-1].strip():  # a word starts after a space
-            words.append(Word(start, end, text))
-            text = ""
-        if not text:
-            start = cx0
-        if c.strip():
-            end = cx1
-        text += c
-    if text.strip():
-        words.append(Word(start, end, text))
-    return tuple(words)
 
 
 def body_font_size(pages: Iterable[list[Line]]) -> float:

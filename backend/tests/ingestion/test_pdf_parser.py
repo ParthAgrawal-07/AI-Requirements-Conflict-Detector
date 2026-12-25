@@ -1,11 +1,11 @@
 """Tests for PDFParser."""
 
-import pymupdf
 import pytest
 
 from app.ingestion.errors import DocumentParseError
 from app.ingestion.models import RawSegment
 from app.ingestion.parsers.pdf_parser import PDFParser
+from tests.pdfs import Page, pdf_bytes
 
 
 class TestPDFParser:
@@ -78,15 +78,8 @@ class TestPDFParser:
 
     def test_encrypted_pdf_raises_parse_error(self, tmp_path):
         path = tmp_path / "locked.pdf"
-        doc = pymupdf.open()
-        doc.new_page().insert_text((50, 50), "REQ-001: Secret.")
-        doc.save(
-            str(path),
-            encryption=pymupdf.PDF_ENCRYPT_AES_256,
-            owner_pw="owner",
-            user_pw="user",
-        )
-        doc.close()
+        page = Page().text(50, 50, "REQ-001: Secret.")
+        path.write_bytes(pdf_bytes([page], password="user"))
 
         with pytest.raises(DocumentParseError, match="password-protected"):
             PDFParser().parse(str(path))
@@ -95,16 +88,15 @@ class TestPDFParser:
 class TestHeaderFooterRemoval:
     def _build(self, tmp_path, bodies, *, header=None, footer=None):
         path = tmp_path / "hf.pdf"
-        doc = pymupdf.open()
+        pages = []
         for n, body in enumerate(bodies, start=1):
-            page = doc.new_page(width=595, height=842)
+            page = Page().text(50, 300, body)
             if header:
-                page.insert_text((50, 30), header, fontsize=8)
+                page.text(50, 30, header, 8)
             if footer:
-                page.insert_text((270, 820), footer.format(n=n), fontsize=8)
-            page.insert_text((50, 300), body)
-        doc.save(str(path))
-        doc.close()
+                page.text(270, 820, footer.format(n=n), 8)
+            pages.append(page)
+        path.write_bytes(pdf_bytes(pages))
         return str(path)
 
     def test_repeated_header_and_page_numbers_removed(self, tmp_path):
@@ -122,33 +114,25 @@ class TestHeaderFooterRemoval:
         assert [s.text for s in PDFParser().parse(path)] == ["REQ-1: One shall work."]
 
     def test_margin_text_on_one_page_only_is_kept(self, tmp_path):
-        path = self._build(tmp_path, ["Body one.", "Body two."])
-        doc = pymupdf.open(path)
-        doc[0].insert_text((50, 30), "Draft title")
-        doc.saveIncr()
-        doc.close()
-        assert "Draft title" in PDFParser().parse(path)[0].text
+        path = tmp_path / "title.pdf"
+        first = Page().text(50, 30, "Draft title").text(50, 300, "Body one.")
+        path.write_bytes(pdf_bytes([first, Page().text(50, 300, "Body two.")]))
+        assert "Draft title" in PDFParser().parse(str(path))[0].text
 
     def test_paragraph_blocks_separated_by_blank_line(self, sample_pdf_multipage, tmp_path):
         path = tmp_path / "blocks.pdf"
-        doc = pymupdf.open()
-        page = doc.new_page()
-        page.insert_text((50, 300), "First paragraph.")
-        page.insert_text((50, 400), "Second paragraph.")
-        doc.save(str(path))
-        doc.close()
+        page = Page().text(50, 300, "First paragraph.").text(50, 400, "Second paragraph.")
+        path.write_bytes(pdf_bytes([page]))
         assert PDFParser().parse(str(path))[0].text == "First paragraph.\n\nSecond paragraph."
 
 
 def _write(path, items, size=11):
     """Write one page from (x, y, text) items placed one by one, the way PDF writers lay
     out borderless tables."""
-    doc = pymupdf.open()
-    page = doc.new_page(width=595, height=842)
+    page = Page()
     for x, y, text in items:
-        page.insert_text((x, y), text, fontsize=size)
-    doc.save(str(path))
-    doc.close()
+        page.text(x, y, text, size)
+    path.write_bytes(pdf_bytes([page]))
     return str(path)
 
 
@@ -218,15 +202,13 @@ class TestLayout:
 
     def test_wrapped_large_heading_is_one_line(self, tmp_path):
         path = tmp_path / "heading.pdf"
-        doc = pymupdf.open()
-        page = doc.new_page(width=595, height=842)
-        page.insert_text((60, 150), "1. Citizen (Normal User) functional", fontsize=24)
-        page.insert_text((60, 178), "requirements", fontsize=24)
-        page.insert_text(
-            (60, 230), "Body text, which sets the usual font size of the page.", fontsize=11
+        page = (
+            Page()
+            .text(60, 150, "1. Citizen (Normal User) functional", 24)
+            .text(60, 178, "requirements", 24)
+            .text(60, 230, "Body text, which sets the usual font size of the page.")
         )
-        doc.save(str(path))
-        doc.close()
+        path.write_bytes(pdf_bytes([page]))
         assert (
             PDFParser()
             .parse(str(path))[0]

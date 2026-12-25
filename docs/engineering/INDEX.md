@@ -36,7 +36,7 @@
 | `conflict-detection-strategy.md` | How conflicts are found without losing them to the similarity filter: hybrid candidates, attribute extraction, pre-check notes, recall gates (ADR-30, Sprint 2 and 5) |
 | `ai-providers.md` | Each person's own Groq key (ADR-57), the LLM client, the benchmark's Gemini and Groq keys, the embedding model (all-MiniLM-L6-v2, ADR-33), configuration and open questions (ADR-31) |
 | `webhooks.md` | Alerts to Slack, Teams, Discord and other apps: events, message format, checking the signature, retries (ADR-53) |
-| `decision-log.md` | ADR-01–ADR-57 |
+| `decision-log.md` | ADR-01–ADR-58 |
 | `history.md` | Planning revisions and merged pull requests, with attribution |
 | `INDEX.md` (this file) | Master index and change-impact matrix |
 

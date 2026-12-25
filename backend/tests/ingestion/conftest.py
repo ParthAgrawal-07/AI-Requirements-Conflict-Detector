@@ -6,8 +6,9 @@ so tests don't depend on external sample documents.
 """
 
 import docx
-import pymupdf  # PyMuPDF
 import pytest
+
+from tests.pdfs import WIDTH, Page, pdf_bytes
 
 
 @pytest.fixture
@@ -15,14 +16,12 @@ def sample_pdf(tmp_path):
     """Create a minimal PDF with two requirement lines on page 1."""
     path = tmp_path / "sample.pdf"
 
-    doc = pymupdf.open()
-    page = doc.new_page()
-    page.insert_text(
-        (50, 50),
+    page = Page().text(
+        50,
+        50,
         "REQ-001: The system shall allow user login.\nREQ-002: The system shall support logout.",
     )
-    doc.save(str(path))
-    doc.close()
+    path.write_bytes(pdf_bytes([page]))
 
     return str(path)
 
@@ -32,21 +31,15 @@ def sample_pdf_multipage(tmp_path):
     """Create a PDF with content on page 1, empty page 2, content on page 3."""
     path = tmp_path / "multipage.pdf"
 
-    doc = pymupdf.open()
-
-    # Page 1 — has content
-    page1 = doc.new_page()
-    page1.insert_text((50, 50), "FR-1: Functional requirement one.")
-
-    # Page 2 — intentionally empty
-    doc.new_page()
-
-    # Page 3 — has content
-    page3 = doc.new_page()
-    page3.insert_text((50, 50), "NFR-01: Non-functional requirement.")
-
-    doc.save(str(path))
-    doc.close()
+    path.write_bytes(
+        pdf_bytes(
+            [
+                Page().text(50, 50, "FR-1: Functional requirement one."),
+                Page(),  # intentionally empty
+                Page().text(50, 50, "NFR-01: Non-functional requirement."),
+            ]
+        )
+    )
 
     return str(path)
 
@@ -98,21 +91,18 @@ def sample_docx_structured(tmp_path):
 
 def _write_pages(path, pages, *, header=None, footer=None):
     """Write a PDF where each page is a list of (text, fontsize) paragraphs, wrapped to width."""
-    doc = pymupdf.open()
-    width, height = 595, 842
+    written = []
     for number, paragraphs in enumerate(pages, start=1):
-        page = doc.new_page(width=width, height=height)
+        page = Page()
         if header:
-            page.insert_text((50, 30), header, fontsize=8)
+            page.text(50, 30, header, 8)
         if footer:
-            page.insert_text((270, 820), footer.format(n=number, total=len(pages)), fontsize=8)
-        y = 90
+            page.text(270, 820, footer.format(n=number, total=len(pages)), 8)
+        y = 90.0
         for text, size in paragraphs:
-            box = pymupdf.Rect(50, y, width - 50, y + 200)
-            unused = page.insert_textbox(box, text, fontsize=size)
-            y += (200 - unused) + 12
-    doc.save(str(path))
-    doc.close()
+            y = page.wrapped(50, y, text, size, WIDTH - 100) + 12
+        written.append(page)
+    path.write_bytes(pdf_bytes(written))
 
 
 @pytest.fixture

@@ -37,9 +37,12 @@ sentry-sdk>=3.1,<4                 # unexpected errors without their content, of
 azure-storage-blob>=12.20,<13      # UPLOAD_STORAGE=azure
 
 # ── Ingestion (Role 1) ───────────────────────────────────
-pymupdf>=1.24
+pdf-oxide==0.3.80                  # reads PDFs (MIT / Apache-2.0); young and released often: update on purpose, not by range
 python-docx>=1.1,<2
 spacy>=3.7,<4
+
+# ── Export (US-41) ───────────────────────────────────────
+typst>=0.15,<0.16                  # writes PDFs (Apache-2.0); uses the fonts in backend/Dockerfile
 
 # ── LLM (Role 3, ADR-31) ─────────────────────────────────
 google-genai>=1.0.0                # primary provider (Gemini); every call goes through app/classification/llm_client.py

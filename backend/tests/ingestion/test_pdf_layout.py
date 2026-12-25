@@ -5,12 +5,10 @@ fused cells cut at the cell edges of the rows around them, cell text wrapped bel
 put back in its cell, and list markers kept with their text.
 """
 
-from typing import Any
-
 import pytest
 
 from app.ingestion.parsers import pdf_layout
-from app.ingestion.parsers.pdf_layout import Line, Word, page_lines, read_page
+from app.ingestion.parsers.pdf_layout import Line, Word, read_page
 
 pytestmark = pytest.mark.unit
 
@@ -29,51 +27,6 @@ def _line(
     """A line set at (x0, y0), one 10pt line tall, 5pt per character unless words are given."""
     words = words or (Word(x0, x0 + 5 * len(text), text),)
     return Line(x0, y0, words[-1].x1, y0 + SIZE, size, block, words)
-
-
-class _FakePage:
-    def __init__(self, raw: dict[str, Any]) -> None:
-        self._raw = raw
-
-    def get_text(self, option: str) -> dict[str, Any]:
-        assert option == "rawdict"
-        return self._raw
-
-
-def _chars(text: str, x0: float) -> list[dict[str, Any]]:
-    return [{"c": c, "bbox": (x0 + 5 * i, 0.0, x0 + 5 * (i + 1), SIZE)} for i, c in enumerate(text)]
-
-
-def test_page_lines_skips_image_blocks_and_whitespace_only_lines() -> None:
-    raw = {
-        "blocks": [
-            {"type": 1},  # an image
-            {
-                "type": 0,
-                "lines": [
-                    {"bbox": (0, 0, 20, 10), "spans": [{"size": 12.0, "chars": _chars("   ", 0)}]},
-                    {
-                        "bbox": (50, 20, 120, 30),
-                        "spans": [{"size": 11.04, "chars": _chars("FR-1 Login", 50)}],
-                    },
-                ],
-            },
-        ]
-    }
-
-    lines = page_lines(_FakePage(raw))  # type: ignore[arg-type]
-
-    assert len(lines) == 1
-    assert lines[0].text == "FR-1 Login"
-    assert lines[0].block == 1  # numbered by position among all blocks, images included
-    assert lines[0].size == 11.0
-    assert [w.text for w in lines[0].words] == ["FR-1 ", "Login"]
-    assert lines[0].words[1].x0 == 75.0
-
-
-def test_words_of_no_characters_or_only_spaces_is_empty() -> None:
-    assert pdf_layout._words([]) == ()
-    assert pdf_layout._words(_chars("  ", 0)) == ()
 
 
 def test_a_bullet_set_apart_from_its_text_joins_the_text_column() -> None:

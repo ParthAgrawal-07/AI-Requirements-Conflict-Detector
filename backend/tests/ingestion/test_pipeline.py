@@ -2,11 +2,11 @@
 
 import shutil
 
-import pymupdf
 import pytest
 
 from app.ingestion.models import Requirement
 from app.ingestion.pipeline import ingest_document
+from tests.pdfs import Page, pdf_bytes
 
 
 def ingest(path: str) -> list[Requirement]:
@@ -69,10 +69,7 @@ class TestPipeline:
     def test_pdf_without_text_yields_no_requirements(self, tmp_path):
         """Scanned/blank PDFs give an empty result, which orchestration reports to the user."""
         path = tmp_path / "scanned.pdf"
-        doc = pymupdf.open()
-        doc.new_page()
-        doc.save(str(path))
-        doc.close()
+        path.write_bytes(pdf_bytes([Page()]))
 
         assert ingest(str(path)) == []
 
