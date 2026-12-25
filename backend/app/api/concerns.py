@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.deps import DbSession, requires
 from app.core.errors import NotFoundError
+from app.core.idempotency import OncePerKey
 from app.intake import concerns
 from app.models import FindingCategory, Project, Severity
 from app.schemas.common import ErrorResponse
@@ -42,6 +43,7 @@ class ConcernRead(BaseModel):
 
 @router.post(
     "/projects/{project_id}/concerns",
+    dependencies=[OncePerKey],
     response_model=ConcernRead,
     status_code=status.HTTP_201_CREATED,
     summary="Raise a concern: a finding by a person, with an issue to discuss it",

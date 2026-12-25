@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 from app.api.analytics import RequirementFilters
 from app.api.deps import DbSession, requires
 from app.core.errors import NotFoundError
+from app.core.idempotency import OncePerKey
 from app.models import Comment, Issue, Project, RequirementState, User
 from app.schemas.common import ErrorResponse, Page
 from app.services import issues as issue_service
@@ -191,6 +192,7 @@ def list_issues(
 
 @router.post(
     "/projects/{project_id}/issues",
+    dependencies=[OncePerKey],
     response_model=IssueRead,
     status_code=status.HTTP_201_CREATED,
     summary="Open an issue about requirements of the project",
@@ -276,6 +278,7 @@ def list_comments(
 
 @router.post(
     "/issues/{issue_id}/comments",
+    dependencies=[OncePerKey],
     response_model=CommentRead,
     status_code=status.HTTP_201_CREATED,
     summary="Comment on an issue",

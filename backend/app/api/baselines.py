@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import DbSession, requires
 from app.core.errors import NotFoundError
+from app.core.idempotency import OncePerKey
 from app.models import Project, User
 from app.models.baseline import Baseline
 from app.schemas.common import ErrorResponse
@@ -117,6 +118,7 @@ def _baseline(db: Session, baseline_id: uuid.UUID) -> Baseline:
 
 @router.post(
     "/projects/{project_id}/baselines",
+    dependencies=[OncePerKey],
     response_model=BaselineRead,
     status_code=status.HTTP_201_CREATED,
     summary="Freeze a labelled snapshot of the agreed baseline",

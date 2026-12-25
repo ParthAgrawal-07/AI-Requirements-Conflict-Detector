@@ -15,6 +15,8 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from psycopg2.extensions import QueryCanceledError
+from sqlalchemy.exc import OperationalError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 logger = logging.getLogger(__name__)
@@ -215,6 +217,11 @@ def _request_id(request: Request) -> str | None:
     return value if isinstance(value, str) else None
 
 
+def route_of(request: Request) -> str:
+    """``GET /projects/{project_id}``: the template, never the ids in the address."""
+    return f"{request.method} {getattr(request.scope.get('route'), 'path', 'an unknown route')}"
+
+
 def error_response(
     request: Request,
     *,
@@ -278,6 +285,19 @@ def install_exception_handlers(app: FastAPI) -> None:
             code="validation_error",
             message="Request validation failed",
             details=details,
+        )
+
+    @app.exception_handler(OperationalError)
+    async def handle_database_error(request: Request, exc: OperationalError) -> JSONResponse:
+        if not isinstance(exc.orig, QueryCanceledError):
+            raise exc
+        # ADR-59: PostgreSQL ended a statement that ran too long. The log names the route only.
+        logger.error("A query ran too long on %s", route_of(request))
+        return error_response(
+            request,
+            status_code=503,
+            code="query_timeout",
+            message="This took too long and was stopped. Try again, or narrow what you ask for.",
         )
 
     @app.exception_handler(Exception)

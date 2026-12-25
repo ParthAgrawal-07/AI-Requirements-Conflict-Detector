@@ -36,6 +36,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import DbSession, requires
 from app.core.errors import NotFoundError
+from app.core.idempotency import OncePerKey
 from app.models import Project, Requirement, RequirementLink, User
 from app.schemas.common import ErrorResponse
 from app.services import social
@@ -234,6 +235,7 @@ def list_comments(
 
 @router.post(
     "/requirements/{requirement_id}/comments",
+    dependencies=[OncePerKey],
     response_model=CommentRead,
     status_code=status.HTTP_201_CREATED,
     summary="Comment on a requirement",

@@ -41,9 +41,11 @@ from fastapi import Depends, Request
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.errors import ForbiddenError, NotAuthenticatedError
 from app.core.permissions import PERMISSIONS
+from app.core.rate_limit import RateLimiter, enforce, get_rate_limiter
 from app.core.security import TokenError, TokenPayload, decode_access_token
 from app.models import User
 from app.services import devices
@@ -78,13 +80,22 @@ def access_declaration(function: object) -> AccessDeclaration | None:
 
 
 # ── authentication ──────────────────────────────────────────────────────────────────────────
-def _token_payload(token: Annotated[str | None, Depends(oauth2_scheme)]) -> TokenPayload:
+def _token_payload(
+    token: Annotated[str | None, Depends(oauth2_scheme)],
+    limiter: Annotated[RateLimiter, Depends(get_rate_limiter)],
+) -> TokenPayload:
     if token is None:
         raise NotAuthenticatedError()
     try:
-        return decode_access_token(token)
+        payload = decode_access_token(token)
     except TokenError:
         raise NotAuthenticatedError("Invalid or expired token") from None
+    # ADR-59. Here, before anything asks the database: refusing has to be cheap. Every signed-in
+    # route comes through here once, whatever limits of its own it has.
+    limit = get_settings().api_requests_per_minute
+    if limit:
+        enforce(limiter, f"api:{payload.subject}", limit=limit)
+    return payload
 
 
 def get_session_id(payload: Annotated[TokenPayload, Depends(_token_payload)]) -> uuid.UUID | None:
