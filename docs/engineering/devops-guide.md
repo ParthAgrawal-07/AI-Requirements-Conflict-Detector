@@ -102,6 +102,9 @@ All backend services build `backend/Dockerfile`. Two things differ by service:
 - **Dev tools.** The compose `backend` service builds with `INSTALL_DEV=1`, which adds `requirements-dev.lock`
   (pytest, ruff, mypy), so `make test`, `make lint`, `make typecheck` and `make fmt` work inside it. The default (`0`)
   keeps them out of production images. After pulling this change, run `docker compose build backend` once.
+- **Pango and fonts.** The image installs the Pango library and fonts that PDF exports need (ADR-58), and its build
+  fails when they are missing. To export PDFs or run those tests outside Docker, install Pango and a font yourself
+  (on Debian or Ubuntu: `libpango-1.0-0 libpangoft2-1.0-0 fonts-liberation`). Everything else runs without them.
 - **Healthchecks.** The image's check calls the API on `:8000`. `worker` overrides it with
   `celery inspect ping` against its own node; `beat` disables it, as it serves nothing to probe.
 

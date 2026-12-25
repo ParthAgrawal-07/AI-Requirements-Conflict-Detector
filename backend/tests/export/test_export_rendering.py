@@ -8,13 +8,15 @@ import io
 import uuid
 from datetime import UTC, datetime
 
-import pymupdf
+import pypdfium2 as pdfium
 import pytest
 from docx import Document as DocxDocument
 
 from app.export import markdown, open_items, srs_docx, srs_pdf, template
 from app.export.markdown import Block, parse
+from app.ingestion.parsers.pdf_lines import PDFIUM_LOCK
 from app.models.srs import SrsDocument, SrsSection
+from tests.pdfs import pdf_text
 
 pytestmark = pytest.mark.unit
 
@@ -59,8 +61,28 @@ def test_an_unknown_block_kind_renders_nothing(monkeypatch: pytest.MonkeyPatch) 
     document = DocxDocument(io.BytesIO(srs_docx.render("x", title="T")))
     assert all("cells" not in p.text for p in document.paragraphs)
     assert srs_pdf.to_html("x") == ""
-    pdf = pymupdf.open(stream=srs_pdf.render("x", title="T"), filetype="pdf")
-    assert "cells" not in pdf.load_page(0).get_text()
+    assert "cells" not in pdf_text(srs_pdf.render("x", title="T"))
+
+
+def test_a_pdf_keeps_its_title_long_words_and_other_scripts() -> None:
+    long_word = "x" * 300
+    title = "Clinic – Приёмная ≥ 1"
+
+    data = srs_pdf.render(f"# Heading\n\n> {long_word}\n\n> Вход ≤ 5 с", title=title)
+
+    with PDFIUM_LOCK, pdfium.PdfDocument(data) as document:
+        assert document.get_metadata_value("Title") == title
+        assert document.get_metadata_value("Creator") == "CohereSpace"
+        assert [round(side) for side in document[0].get_size()] == [595, 842]
+    text = pdf_text(data)
+    assert text.count("x") == 300  # wrapped, not cut off at the margin
+    assert "Вход ≤ 5 с" in text
+    assert f"{title} — page 1 of 1" in text
+
+
+def test_a_pdf_export_never_loads_an_address() -> None:
+    with pytest.raises(ValueError, match="does not load"):
+        srs_pdf._refuse_url("file:///etc/passwd")
 
 
 def _document(**extra: object) -> SrsDocument:

@@ -19,7 +19,6 @@ import json
 from collections.abc import Callable, Iterator
 from typing import Any
 
-import pymupdf
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
@@ -40,6 +39,7 @@ from app.core.rate_limit import InMemoryRateLimiter, get_rate_limiter
 from app.embeddings.model import HashingEmbedder, get_embedder
 from app.models import Channel, Finding, Project, Requirement, RequirementState, User
 from tests.api.conftest import headers_for
+from tests.pdfs import pdf_text
 
 pytestmark = pytest.mark.integration
 
@@ -204,9 +204,9 @@ def test_markup_in_a_requirement_is_printed_as_text_in_the_pdf(
                      headers=headers_for(user))  # fmt: skip
 
     assert pdf.status_code == 200
-    text = " ".join(page.get_text() for page in pymupdf.open(stream=pdf.content, filetype="pdf"))
-    assert "<b>bold</b>" in " ".join(text.split())
-    assert "<h1>FAKE HEADING</h1>" in " ".join(text.split())
+    text = pdf_text(pdf.content)
+    assert "<b>bold</b>" in text
+    assert "<h1>FAKE HEADING</h1>" in text
 
 
 def test_the_audit_csv_never_starts_a_cell_with_a_formula(

@@ -8,22 +8,20 @@ import io
 import uuid
 
 import docx
-import pymupdf
+
+from tests.pdfs import Page, pdf_bytes
 
 OLE_HEADER = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\x00" * 512  # legacy .doc / encrypted docx
 
 
 def make_pdf(*lines: str) -> bytes:
     """A one-page PDF with each line on its own row. Unique by default (no accidental dupes)."""
-    document = pymupdf.open()
-    page = document.new_page()
+    page = Page()
     y = 72.0
     for line in lines or (f"REQ-001: The system shall do {uuid.uuid4().hex}.",):
-        page.insert_text((72, y), line)
+        page.text(72, y, line)
         y += 18
-    data: bytes = document.tobytes()
-    document.close()
-    return data
+    return pdf_bytes([page])
 
 
 def make_docx(*paragraphs: str) -> bytes:

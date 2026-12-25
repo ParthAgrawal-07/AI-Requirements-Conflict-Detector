@@ -5,7 +5,6 @@ import json
 import uuid
 from collections.abc import Callable, Iterator
 
-import pymupdf
 import pytest
 from docx import Document as DocxDocument
 from fastapi.testclient import TestClient
@@ -34,6 +33,7 @@ from app.realtime.events import SRS_DRAFT_READY, SRS_SECTION_READY
 from app.services.access import Scope, build_access_context
 from app.srs import generator, service
 from tests.api.conftest import headers_for
+from tests.pdfs import pdf_text
 
 APPROVED = RequirementState.APPROVED
 
@@ -311,8 +311,7 @@ def test_a_published_srs_exports_as_markdown_docx_and_pdf_with_the_exclusion_not
     assert "Records are kept for 7 years under the retention law." in paragraphs
     pdf = client.get(url("srs", draft["id"], "export"), params={"format": "pdf"},
                      headers=headers_for(user))  # fmt: skip
-    pages = " ".join(p.get_text() for p in pymupdf.open(stream=pdf.content, filetype="pdf"))
-    assert "Pages shall load within 2 seconds for 95% of requests." in " ".join(pages.split())
+    assert "Pages shall load within 2 seconds for 95% of requests." in pdf_text(pdf.content)
 
 
 def test_one_draft_at_a_time_and_another_workspace_sees_nothing(

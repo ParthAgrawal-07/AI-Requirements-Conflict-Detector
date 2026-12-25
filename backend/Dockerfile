@@ -61,8 +61,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     MODEL_DIR=/opt/models
 
 # libpq5: the runtime half of libpq-dev — psycopg2 needs it even with the prebuilt wheel.
+# libpango*, libharfbuzz-subset0: WeasyPrint lays out PDF exports with them (app/export/srs_pdf.py).
+# fonts-*: the scripts a requirement may be written in. Liberation is the main font; Noto and Droid
+# Fallback cover Indian, Arabic, Chinese and other scripts, and emoji.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libpq5 \
+        libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 \
+        fonts-liberation fonts-noto-core fonts-droid-fallback fonts-noto-color-emoji \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 1000 app \
     && useradd --uid 1000 --gid app --shell /bin/bash --create-home app
@@ -72,6 +77,10 @@ COPY --from=models /opt/models /opt/models
 
 WORKDIR /app
 COPY --chown=app:app . .
+
+# Fail the build, not a customer's export, when a library or the main font is missing.
+RUN fc-list | grep -q LiberationSans-Regular \
+    && python -c "from app.export.srs_pdf import render; assert render('# ok', title='ok')"
 
 # The cache for optional models (NLI_MODEL), created here and owned by app so that a named volume
 # mounted on it starts out writable (docker-compose.prod.yml keeps them across deploys).

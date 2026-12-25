@@ -1,5 +1,5 @@
 """
-PDF parser using PyMuPDF.
+PDF parser using PDFium (pypdfium2).
 
 Extracts text page-by-page from born-digital PDFs. No OCR is performed.
 
@@ -18,12 +18,14 @@ import math
 import re
 from collections import Counter
 
-import pymupdf  # PyMuPDF (fitz API is deprecated)
+import pypdfium2 as pdfium
+import pypdfium2.raw as pdfium_c
 
 from app.ingestion.errors import DocumentParseError
 from app.ingestion.models import RawSegment
 from app.ingestion.parsers.base import Parser
-from app.ingestion.parsers.pdf_layout import Line, body_font_size, page_lines, read_page
+from app.ingestion.parsers.pdf_layout import Line, body_font_size, read_page
+from app.ingestion.parsers.pdf_lines import PDFIUM_LOCK, page_lines
 from app.ingestion.segmentation.rules import (
     PAGE_NUMBER_PATTERN,
     REQUIREMENT_ID_PATTERN,
@@ -66,18 +68,8 @@ class PDFParser(Parser):
 
         doc_name = path.name
 
-        try:
-            doc = pymupdf.open(str(path))
-        except pymupdf.FileDataError as exc:
-            raise DocumentParseError(f"'{doc_name}' is not a valid PDF or is corrupted.") from exc
-
-        with doc:
-            if doc.needs_pass:
-                raise DocumentParseError(
-                    f"'{doc_name}' is password-protected. Please upload an unencrypted PDF."
-                )
-            heights = [doc[i].rect.height for i in range(len(doc))]
-            lines = [page_lines(doc[i]) for i in range(len(doc))]
+        with PDFIUM_LOCK:
+            heights, lines = self._read(str(path), doc_name)
 
         body_size = body_font_size(lines)
         pages = [
@@ -114,6 +106,34 @@ class PDFParser(Parser):
             order_index += 1
 
         return segments
+
+    @staticmethod
+    def _read(path: str, doc_name: str) -> tuple[list[float], list[list[Line]]]:
+        """Every page's height and text lines, both the way its text reads."""
+        try:
+            doc = pdfium.PdfDocument(path)
+        except pdfium.PdfiumError as exc:
+            if exc.err_code in (pdfium_c.FPDF_ERR_PASSWORD, pdfium_c.FPDF_ERR_SECURITY):
+                raise DocumentParseError(
+                    f"'{doc_name}' is password-protected. Please upload an unencrypted PDF."
+                ) from exc
+            raise DocumentParseError(f"'{doc_name}' is not a valid PDF or is corrupted.") from exc
+
+        heights: list[float] = []
+        lines: list[list[Line]] = []
+        with doc:
+            try:
+                for number in range(len(doc)):
+                    page = doc[number]
+                    page_text, height = page_lines(page)
+                    lines.append(page_text)
+                    heights.append(height)
+                    page.close()
+            except pdfium.PdfiumError as exc:
+                raise DocumentParseError(
+                    f"'{doc_name}' is not a valid PDF or is corrupted."
+                ) from exc
+        return heights, lines
 
     @staticmethod
     def _page_blocks(lines: list[Line], height: float, body_size: float) -> _PageBlocks:

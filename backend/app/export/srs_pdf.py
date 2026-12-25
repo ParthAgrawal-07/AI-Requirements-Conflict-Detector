@@ -1,26 +1,30 @@
-"""PDF rendering of an export (Bansil — US-41, FR-74, FR-107), with PyMuPDF's ``Story``.
+"""PDF rendering of an export (Bansil — US-41, FR-74, FR-107), with WeasyPrint.
 
-The Markdown blocks become simple, escaped HTML that ``pymupdf.Story`` lays out on A4 pages
-with page numbers in the footer — no extra dependency. Requirement statements (block quotes) keep
-their text exactly as stored.
+The Markdown blocks become simple, escaped HTML that WeasyPrint lays out on A4 pages with page
+numbers in the footer. Requirement statements (block quotes) keep their text exactly as stored.
+
+WeasyPrint draws text with Pango and the fonts installed on the machine; the Docker image installs
+both (backend/Dockerfile). A script without an installed font prints as empty boxes.
 """
 
 import html
-import io
-
-import pymupdf
+from typing import Any
 
 from app.export.markdown import Run, parse, runs
 
-PAGE = pymupdf.paper_rect("a4")
-MARGIN = 54  # 0.75 in
 CSS = """
-body { font-family: sans-serif; font-size: 10.5pt; line-height: 1.35; }
+@page { size: A4; margin: 54pt 54pt 72pt;
+        @bottom-left { content: string(title) " — page " counter(page) " of " counter(pages);
+                       font-family: "Liberation Sans", "Noto Sans", sans-serif; font-size: 8pt; } }
+body { font-family: "Liberation Sans", "Noto Sans", sans-serif; font-size: 10.5pt;
+       line-height: 1.35; margin: 0; string-set: title attr(data-title);
+       font-variant-ligatures: none; overflow-wrap: anywhere; }
 h1 { font-size: 18pt; margin-bottom: 6pt; }
 h2 { font-size: 14pt; margin-top: 14pt; }
 h3 { font-size: 12pt; margin-top: 10pt; }
 h4 { font-size: 11pt; margin-top: 8pt; }
-blockquote { margin-left: 12pt; padding-left: 8pt; border-left: 2pt solid #999999;
+h1, h2, h3, h4 { break-after: avoid; }
+blockquote { margin: 1em 0 1em 12pt; padding-left: 8pt; border-left: 2pt solid #999999;
              white-space: pre-wrap; }
 li { margin-bottom: 2pt; }
 """
@@ -55,25 +59,20 @@ def to_html(markdown: str) -> str:
     return "\n".join(parts)
 
 
+def _refuse_url(url: str) -> dict[str, Any]:
+    """Exports hold text only, so nothing in one may make the server open an address or a file."""
+    raise ValueError("An export does not load anything.")
+
+
 def render(markdown: str, *, title: str) -> bytes:
-    story = pymupdf.Story(html=to_html(markdown), user_css=CSS)
-    buffer = io.BytesIO()
-    writer = pymupdf.DocumentWriter(buffer)
-    where = PAGE + (MARGIN, MARGIN, -MARGIN, -MARGIN - 18)
-    more = True
-    while more:
-        device = writer.begin_page(PAGE)
-        more, _ = story.place(where)
-        story.draw(device)
-        writer.end_page()
-    writer.close()
-    document = pymupdf.open(stream=buffer.getvalue(), filetype="pdf")
-    document.set_metadata({"title": title, "creator": "CohereSpace"})
-    for number in range(document.page_count):
-        page = document.load_page(number)
-        page.insert_text(
-            (MARGIN, PAGE.height - MARGIN / 2),
-            f"{title} — page {number + 1} of {document.page_count}",
-            fontsize=8,
-        )
-    return bytes(document.tobytes())
+    # Imported here: it loads Pango, which only the PDF export needs.
+    from weasyprint import CSS as Stylesheet
+    from weasyprint import HTML
+
+    name = html.escape(title)
+    page = (
+        f'<html><head><title>{name}</title><meta name="generator" content="CohereSpace"></head>'
+        f'<body data-title="{name}">{to_html(markdown)}</body></html>'
+    )
+    document = HTML(string=page, url_fetcher=_refuse_url)
+    return bytes(document.write_pdf(stylesheets=[Stylesheet(string=CSS)]))
