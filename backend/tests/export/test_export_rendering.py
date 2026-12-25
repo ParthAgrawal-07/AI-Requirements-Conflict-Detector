@@ -8,13 +8,12 @@ import io
 import uuid
 from datetime import UTC, datetime
 
-import pypdfium2 as pdfium
 import pytest
 from docx import Document as DocxDocument
+from pdf_oxide import PdfDocument
 
 from app.export import markdown, open_items, srs_docx, srs_pdf, template
 from app.export.markdown import Block, parse
-from app.ingestion.parsers.pdf_lines import PDFIUM_LOCK
 from app.models.srs import SrsDocument, SrsSection
 from tests.pdfs import pdf_text
 
@@ -50,7 +49,8 @@ def test_rules_render_in_docx_and_pdf() -> None:
         p.text for p in DocxDocument(io.BytesIO(srs_docx.render(text, title="T"))).paragraphs
     ]
     assert paragraphs == ["Title", "Before", "", "After"]
-    assert "<hr/>" in srs_pdf.to_html(text)
+    assert ("rule", None) in srs_pdf.to_blocks(text)
+    assert "Before After" in pdf_text(srs_pdf.render(text, title="T"))
 
 
 def test_an_unknown_block_kind_renders_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -60,7 +60,7 @@ def test_an_unknown_block_kind_renders_nothing(monkeypatch: pytest.MonkeyPatch) 
 
     document = DocxDocument(io.BytesIO(srs_docx.render("x", title="T")))
     assert all("cells" not in p.text for p in document.paragraphs)
-    assert srs_pdf.to_html("x") == ""
+    assert srs_pdf.to_blocks("x") == []
     assert "cells" not in pdf_text(srs_pdf.render("x", title="T"))
 
 
@@ -70,19 +70,36 @@ def test_a_pdf_keeps_its_title_long_words_and_other_scripts() -> None:
 
     data = srs_pdf.render(f"# Heading\n\n> {long_word}\n\n> Вход ≤ 5 с", title=title)
 
-    with PDFIUM_LOCK, pdfium.PdfDocument(data) as document:
-        assert document.get_metadata_value("Title") == title
-        assert document.get_metadata_value("Creator") == "CohereSpace"
-        assert [round(side) for side in document[0].get_size()] == [595, 842]
+    with PdfDocument.from_bytes(data) as document:
+        information = document.metadata
+        assert information["title"] == title
+        assert information["author"] == "CohereSpace"
+        assert [round(side) for side in document.page_media_box(0)] == [0, 0, 595, 842]
+        chars = document.extract_chars(0)
+    # Wrapped, not cut off at the margin.
+    assert sum(c.char == "x" for c in chars) == 300
+    assert max(c.origin_x + c.rendered_advance for c in chars) <= 595 - 54 + 1
     text = pdf_text(data)
-    assert text.count("x") == 300  # wrapped, not cut off at the margin
     assert "Вход ≤ 5 с" in text
     assert f"{title} — page 1 of 1" in text
 
 
-def test_a_pdf_export_never_loads_an_address() -> None:
-    with pytest.raises(ValueError, match="does not load"):
-        srs_pdf._refuse_url("file:///etc/passwd")
+def test_a_pdf_prints_typst_code_as_text() -> None:
+    code = '#read("/etc/passwd") $x$ @ref *b* <a> \\ // [z] #import "@preview/a:1.0.0"'
+
+    text = pdf_text(srs_pdf.render(f"# {code}\n\n{code}\n\n- {code}\n\n> {code}", title=code))
+
+    assert text.count(code) == 5  # the four blocks and the page footer
+
+
+def test_a_pdf_quote_keeps_its_line_breaks_and_indents() -> None:
+    with PdfDocument.from_bytes(srs_pdf.render("> one\n>   two\n>\n> a\tb", title="T")) as document:
+        chars = document.extract_chars(0, reading_order="content_stream")
+    place = {c.char: (c.origin_x, c.origin_y) for c in chars if c.char.strip() and c.origin_y > 100}
+
+    assert place["w"][0] > place["n"][0]  # "two" is set in
+    assert place["n"][1] > place["w"][1] > place["a"][1]
+    assert place["b"][0] - place["a"][0] > 10
 
 
 def _document(**extra: object) -> SrsDocument:

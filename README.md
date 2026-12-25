@@ -160,7 +160,7 @@ Still weak: precision is 0.75 because the wider net also flags pairs nobody labe
 | Frontend | React 18, TypeScript, Vite, TanStack Query, Cytoscape.js (map), CSS design tokens |
 | Backend | Python 3.11, FastAPI, Pydantic, SQLAlchemy 2, Alembic, Celery, Redis |
 | AI and NLP | Groq, Sentence-Transformers (`all-MiniLM-L6-v2`), pgvector, spaCy |
-| Documents | PDFium and python-docx to read SRS files; DOCX, PDF (WeasyPrint) and Markdown export |
+| Documents | PDF Oxide and python-docx to read SRS files; DOCX, PDF (Typst) and Markdown export |
 | Data | PostgreSQL 16 with pgvector |
 | Testing | pytest, Vitest + React Testing Library, Playwright, k6 ([latest results](docs/testing/README.md)) |
 | Delivery | Docker Compose, GitHub Actions, Caddy, deployed to an Azure VM whenever code on `main` changes |

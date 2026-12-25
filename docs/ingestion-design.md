@@ -3,10 +3,10 @@
 ## 1. Purpose of the Ingestion Module
 The ingestion module is responsible for reading source Software Requirements Specifications (SRS) documents and parsing them into a structured format. It performs the initial extraction of text and basic segmentation to isolate individual requirements before they are sent to the embedding and classification stages.
 
-## 2. PDF Parsing Decision (PDFium)
-We read PDFs with PDFium, through `pypdfium2`. Our expected SRS documents are born-digital, structured PDFs, so no OCR is needed (we explicitly avoided it in Sprint 0). PDFium is fast, ships as a single wheel and has a permissive licence. It replaced `PyMuPDF` in December 2026, whose AGPL licence does not fit a closed-source product (ADR-58).
+## 2. PDF Parsing Decision (PDF Oxide)
+We read PDFs with PDF Oxide (`pdf-oxide`). Our expected SRS documents are born-digital, structured PDFs, so no OCR is needed (we explicitly avoided it in Sprint 0). PDF Oxide is fast, ships as a single wheel and has a permissive licence. It replaced `PyMuPDF` in December 2026, whose AGPL licence does not fit a closed-source product (ADR-58).
 
-PDFium gives single characters with their positions. `parsers/pdf_lines.py` puts them together as lines, words and blocks, and `parsers/pdf_layout.py` puts those in reading order (§9.1). PDFium is not thread-safe, so every call goes through `PDFIUM_LOCK`.
+PDF Oxide gives single characters with their positions. `parsers/pdf_lines.py` puts them together as lines, words and blocks, and `parsers/pdf_layout.py` puts those in reading order (§9.1). PDF Oxide is young (first release November 2025), so its exact version is pinned: compare a few real PDFs before and after an update.
 
 ## 3. DOCX Parsing Decision (python-docx)
 We selected `python-docx` as the standard for parsing Microsoft Word documents. It is a mature, robust library specifically designed for reading the `.docx` XML structure, allowing us to accurately iterate through paragraphs without parsing binary formats.
@@ -15,7 +15,8 @@ We selected `python-docx` as the standard for parsing Microsoft Word documents. 
 
 | Library | Format | Why not chosen (for Sprint 0–1) |
 |---|---|---|
-| **pypdfium2** ✅ | PDF | Chosen (Dec 2026) — fast, single wheel, permissive licence, gives position, font and size of every character. Lines and blocks are ours to build. |
+| **pdf-oxide** ✅ | PDF | Chosen (Dec 2026): fast, single wheel, permissive licence, thread-safe, and lost no text on our 13 test PDFs. Gives position, font and size of every character. Lines and blocks are ours to build. |
+| pypdfium2 | PDF | Mature, but PDFium drops quotes, dots and hyphens that stand alone in Type 3 fonts, which Figma exports use. |
 | PyMuPDF | PDF | Used until Dec 2026. Fastest extraction, with blocks and fonts built in, but its licence is AGPL or a paid one. |
 | pdfplumber / pdfminer.six | PDF | Better table extraction, but ~10–20× slower and noisier line output. Revisit only if PDF tables become a problem. |
 | pypdf | PDF | Pure Python and permissive licence, but weaker text ordering and spacing on real-world PDFs. |
@@ -164,7 +165,7 @@ This is the **G3 plan**, Bansil's Sprint 0 deliverable for gap G3 (`docs/enginee
 **Sprint 2 steps, in order (each measured on the planted-conflict benchmark and the realistic fixtures before the next).**
 
 1. **Store the decisions** ✅ (migration `0011`, PR #27). Persist `needs_review`, `review_reasons` and `section_heading` (migration `0011`), so the requirements list can show flagged items first and the FR-06 correction UI has something to work with. Store `excluded` as `document_sections` text, never as requirements.
-2. **Font-based PDF headings.** Read font size and weight from PDFium and treat a block whose font is larger or bolder than the page's body text as a heading. Removes the main source of headings kept as requirements in PDFs (today detection is text-only).
+2. **Font-based PDF headings.** Read font size and weight from PDF Oxide and treat a block whose font is larger or bolder than the page's body text as a heading. Removes the main source of headings kept as requirements in PDFs (today detection is text-only).
 3. **Section-aware prose rule.** Inside a requirements section (heading matches `requirement|feature|function|interface|constraint|quality` or chapter 3 of an IEEE 830 / ISO 29148 outline), modal-less prose stays flagged; outside one, modal-less prose of two or more sentences is excluded as `narrative`. Single lines with a modal verb are always kept.
 4. **Descriptive "will".** "The system will be used by…" in an overview section is description, not a requirement. Exclude `will` sentences in overview-type sections (`product perspective`, `user classes`, `operating environment`, `assumptions`); everywhere else keep them flagged as today.
 5. **Numbered headings above list items.** Distinguish `3.2 Login` (heading) from `3.2 The user shall log in` (a numbered requirement) using the modal test already in `_is_heading`, extended to the block-start case that is currently left alone.

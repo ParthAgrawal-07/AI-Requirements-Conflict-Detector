@@ -97,10 +97,6 @@ jobs:
         run: |
           pip install -r requirements-torch.txt
           pip install --no-deps --require-hashes -r requirements-dev.lock
-      - name: Install Pango and a font for PDF exports (as in backend/Dockerfile)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 fonts-liberation
       - name: Check there is exactly one Alembic head
         run: alembic heads | tee /tmp/heads.txt && [ "$(wc -l < /tmp/heads.txt)" -eq 1 ]
       - name: Run pytest with coverage

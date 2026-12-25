@@ -82,7 +82,7 @@ Scheduled stories by module (full list in `feature-catalog.md`):
 | Backend | FastAPI (Python), Pydantic, SQLAlchemy, Alembic, Celery + Redis |
 | Real-time | WebSocket in the API process, fan-out via Redis pub/sub; REST is the only write path (ADR-15) |
 | AI / NLP | LLM via an `LLMClient` adapter (Groq, on each person's own key), Sentence-Transformers (all-MiniLM-L6-v2, ADR-33), pgvector |
-| Ingestion | PDFium through pypdfium2 (PDF), python-docx (Word), spaCy (segmentation) |
+| Ingestion | PDF Oxide (PDF), python-docx (Word), spaCy (segmentation) |
 | Database / Infra | PostgreSQL + pgvector, Redis, Docker Compose, GitHub Actions; one Azure VM with Caddy (TLS) |
 | Testing | Pytest (backend), Vitest + React Testing Library (frontend), Playwright (E2E), load tests |
 

@@ -1,15 +1,13 @@
-"""PDF files for tests: written with ReportLab, read back with PDFium."""
+"""PDF files for tests: written with ReportLab, read back with PDF Oxide."""
 
 import io
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
-import pypdfium2 as pdfium
+from pdf_oxide import PdfDocument
 from reportlab.lib.pdfencrypt import StandardEncryption
 from reportlab.lib.utils import simpleSplit
 from reportlab.pdfgen.canvas import Canvas
-
-from app.ingestion.parsers.pdf_lines import PDFIUM_LOCK
 
 FONT = "Helvetica"
 WIDTH, HEIGHT = 595, 842  # A4 in points
@@ -54,6 +52,6 @@ def pdf_bytes(pages: Iterable[Page], *, password: str | None = None) -> bytes:
 
 def pdf_text(data: bytes) -> str:
     """The text of every page, with whitespace collapsed."""
-    with PDFIUM_LOCK, pdfium.PdfDocument(data) as document:
-        pages = [page.get_textpage().get_text_range() for page in document]
+    with PdfDocument.from_bytes(data) as document:
+        pages = [document.extract_text(number) for number in range(len(document))]
     return " ".join(" ".join(pages).split())

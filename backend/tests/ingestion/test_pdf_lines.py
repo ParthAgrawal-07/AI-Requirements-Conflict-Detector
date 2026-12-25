@@ -1,14 +1,15 @@
-"""Lines, words and blocks put together from PDFium's characters (US-02, FR-03)."""
+"""Lines, words and blocks put together from single characters (US-02, FR-03)."""
 
 from dataclasses import replace
+from types import SimpleNamespace
 
-import pypdfium2 as pdfium
 import pytest
+from pdf_oxide import PdfDocument, PdfParseError, TextChar
 
 from app.ingestion.errors import DocumentParseError
 from app.ingestion.parsers import pdf_lines
 from app.ingestion.parsers.pdf_layout import Line
-from app.ingestion.parsers.pdf_lines import PDFIUM_LOCK, page_lines
+from app.ingestion.parsers.pdf_lines import page_lines
 from app.ingestion.parsers.pdf_parser import PDFParser
 from tests.pdfs import HEIGHT, Page, pdf_bytes
 
@@ -16,8 +17,8 @@ pytestmark = pytest.mark.unit
 
 
 def _lines(page: Page) -> list[Line]:
-    with PDFIUM_LOCK, pdfium.PdfDocument(pdf_bytes([page])) as document:
-        return page_lines(document[0])[0]
+    with PdfDocument.from_bytes(pdf_bytes([page])) as document:
+        return page_lines(document, 0)[0]
 
 
 def _char(text: str, start: float, **extra: object) -> pdf_lines._Char:
@@ -29,7 +30,6 @@ def _char(text: str, start: float, **extra: object) -> pdf_lines._Char:
         "across": 8.0,
         "angle": 0,
         "size": 10.0,
-        "space_before": False,
     }
     values.update(extra)
     return pdf_lines._Char(**values)  # type: ignore[arg-type]
@@ -62,7 +62,6 @@ def test_a_gap_without_a_space_character_becomes_a_space() -> None:
     assert _texts([*word, _char("A", 26.1)]) == ["every A"]  # pulled close by kerning
     spread = [_char(c, 7 * i) for i, c in enumerate("SCOPE")]
     assert _texts([*spread, _char("X", 37)]) == ["SCOPE X"]  # letters set wide apart
-    assert _texts([_char("a", 0), _char("b", 6, space_before=True)]) == ["a b"]
     assert _texts([_char("a", 0), _char(" ", 5), _char("b", 13)]) == ["a b"]
 
 
@@ -87,7 +86,7 @@ def test_blocks_end_at_a_wide_step_or_another_size() -> None:
 
 @pytest.mark.parametrize(
     ("raw", "text"),
-    [("\x02", "-"), ("\t", " "), ("\u200b", ""), ("\ufeff", ""), ("\x07", ""), ("é", "é")],
+    [("ﬁ", "fi"), ("\t", " "), ("", ""), ("\u200b", ""), ("\ufeff", ""), ("\x07", ""), ("é", "é")],
 )
 def test_characters_are_cleaned(raw: str, text: str) -> None:
     assert pdf_lines._clean(raw) == text
@@ -97,8 +96,8 @@ def test_characters_are_cleaned(raw: str, text: str) -> None:
 def test_a_page_with_sideways_text_is_read_the_way_the_text_runs(turned: int) -> None:
     page = Page(turned=turned).text(60, 200, "REQ-001").text(160, 200, "Log in")
     page.text(60, 300, "REQ-002").text(160, 300, "Log out")
-    with PDFIUM_LOCK, pdfium.PdfDocument(pdf_bytes([page])) as document:
-        lines, height = page_lines(document[0])
+    with PdfDocument.from_bytes(pdf_bytes([page])) as document:
+        lines, height = page_lines(document, 0)
 
     assert height == pytest.approx(HEIGHT, abs=0.5)
     assert [
@@ -117,46 +116,74 @@ def test_a_page_that_does_not_load_is_a_parse_error(
     path = tmp_path / "broken.pdf"  # type: ignore[operator]
     path.write_bytes(pdf_bytes([Page().text(50, 50, "REQ-001: One.")]))
 
-    def fail(_page: object) -> None:
-        raise pdfium.PdfiumError("Failed to load page.")
+    def fail(_document: object, _number: int) -> None:
+        raise PdfParseError("Failed to extract characters.")
 
     monkeypatch.setattr("app.ingestion.parsers.pdf_parser.page_lines", fail)
     with pytest.raises(DocumentParseError, match="corrupted"):
         PDFParser().parse(str(path))
 
 
-def test_a_ligature_is_read_as_its_letters(monkeypatch: pytest.MonkeyPatch) -> None:
-    # PDFium gives the "fi" glyph as two characters in one place.
-    monkeypatch.setattr(pdf_lines, "_characters", lambda _page: [(0, "f"), (0, "i"), (1, "t")])
-
-    (line,) = _lines(Page().text(60, 100, "Wt"))
-
-    assert line.text == "fit"
-    assert len(line.words) == 1
-
-
-def test_a_character_outside_the_basic_plane_is_one_character(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    codes = [0xDD12, 0xD83D, 0xDD12, 0x41]  # half a pair on its own, a lock, "A"
-    monkeypatch.setattr(pdf_lines.pdfium_c, "FPDFText_GetUnicode", lambda _page, i: codes[i])
-
-    class TextPage:
-        def count_chars(self) -> int:
-            return len(codes)
-
-    assert list(pdf_lines._characters(TextPage())) == [(2, "\U0001f512"), (3, "A")]
+def _drawn(text: str, **extra: object) -> TextChar:
+    """A character as PDF Oxide reports it, at (60, 100) from the page's bottom left."""
+    values: dict[str, object] = {
+        "char": text,
+        "origin_x": 60.0,
+        "origin_y": 100.0,
+        "bbox": (60.0, 100.0, 5.0, 10.0),
+        "font_size": 10.0,
+        "font_ascent": 0.9,
+        "font_descent": -0.2,
+        "matrix": (1.0, 0.0, 0.0, 1.0, 60.0, 100.0),
+    }
+    values.update(extra)
+    return SimpleNamespace(**values)  # type: ignore[return-value]
 
 
-@pytest.mark.parametrize("missing", ["FPDFTextObj_GetFont", "FPDFFont_GetDescent"])
+def _read(char: TextChar) -> pdf_lines._Char:
+    (read,) = pdf_lines._chars([char], pdf_lines._Turn(0, 0, 0, 595, 842))
+    return read
+
+
+def test_a_ligature_is_read_as_its_letters() -> None:
+    assert _read(_drawn("ﬁ")).text == "fi"
+
+
+@pytest.mark.parametrize(("ascent", "descent"), [(None, None), (0.0, 0.0), (0.9, 0.0), (3.0, -1.0)])
 def test_a_font_without_its_own_extent_gets_a_usual_one(
-    missing: str, monkeypatch: pytest.MonkeyPatch
+    ascent: float | None, descent: float | None
 ) -> None:
-    monkeypatch.setattr(pdf_lines.pdfium_c, missing, lambda *_args: None)
+    box = _read(_drawn("a", font_ascent=ascent, font_descent=descent, matrix=None)).box
 
-    (line,) = _lines(Page().text(60, 100, "Login", 10))
+    assert box == pytest.approx((60, 742 - 8, 65, 742 + 2))
 
-    assert (line.y0, line.y1) == (pytest.approx(92, abs=0.2), pytest.approx(102, abs=0.2))
+
+def test_a_sideways_character_has_the_box_it_covers() -> None:
+    char = _read(
+        _drawn("a", matrix=(0.0, 1.0, -1.0, 0.0, 60.0, 100.0), bbox=(50.0, 100.0, 10.0, 5.0))
+    )
+
+    assert char.angle == 270
+    assert char.box == pytest.approx((60 - 9, 742 - 5, 60 + 2, 742))
+
+
+def test_a_crop_box_counts_only_where_it_shows_a_part_of_the_page() -> None:
+    media = (0.0, 0.0, 595.0, 842.0)
+
+    assert pdf_lines._overlap(media, (-10, 100, 900, 700)) == (0, 100, 595, 700)
+    assert pdf_lines._overlap(media, (600, 0, 700, 842)) == media
+
+
+def test_text_outside_the_crop_box_is_not_read() -> None:
+    page = Page().text(60, 100, "Printer mark").text(60, 400, "Shown")
+    with PdfDocument.from_bytes(pdf_bytes([page])) as document:
+        document.set_page_crop_box(0, 0, 0, 595, 700)
+        cropped = document.to_bytes()
+    with PdfDocument.from_bytes(cropped) as document:
+        lines, height = page_lines(document, 0)
+
+    assert [line.text for line in lines] == ["Shown"]
+    assert height == 700
 
 
 def test_lines_of_spaces_are_left_out_and_turned_text_is_a_block_of_its_own() -> None:

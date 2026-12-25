@@ -1,5 +1,5 @@
 """
-PDF parser using PDFium (pypdfium2).
+PDF parser using PDF Oxide.
 
 Extracts text page-by-page from born-digital PDFs. No OCR is performed.
 
@@ -18,14 +18,13 @@ import math
 import re
 from collections import Counter
 
-import pypdfium2 as pdfium
-import pypdfium2.raw as pdfium_c
+from pdf_oxide import PdfAuthenticationError, PdfDocument, PdfOxideError
 
 from app.ingestion.errors import DocumentParseError
 from app.ingestion.models import RawSegment
 from app.ingestion.parsers.base import Parser
 from app.ingestion.parsers.pdf_layout import Line, body_font_size, read_page
-from app.ingestion.parsers.pdf_lines import PDFIUM_LOCK, page_lines
+from app.ingestion.parsers.pdf_lines import page_lines
 from app.ingestion.segmentation.rules import (
     PAGE_NUMBER_PATTERN,
     REQUIREMENT_ID_PATTERN,
@@ -68,8 +67,7 @@ class PDFParser(Parser):
 
         doc_name = path.name
 
-        with PDFIUM_LOCK:
-            heights, lines = self._read(str(path), doc_name)
+        heights, lines = self._read(str(path), doc_name)
 
         body_size = body_font_size(lines)
         pages = [
@@ -110,29 +108,23 @@ class PDFParser(Parser):
     @staticmethod
     def _read(path: str, doc_name: str) -> tuple[list[float], list[list[Line]]]:
         """Every page's height and text lines, both the way its text reads."""
-        try:
-            doc = pdfium.PdfDocument(path)
-        except pdfium.PdfiumError as exc:
-            if exc.err_code in (pdfium_c.FPDF_ERR_PASSWORD, pdfium_c.FPDF_ERR_SECURITY):
-                raise DocumentParseError(
-                    f"'{doc_name}' is password-protected. Please upload an unencrypted PDF."
-                ) from exc
-            raise DocumentParseError(f"'{doc_name}' is not a valid PDF or is corrupted.") from exc
-
         heights: list[float] = []
         lines: list[list[Line]] = []
-        with doc:
-            try:
-                for number in range(len(doc)):
-                    page = doc[number]
-                    page_text, height = page_lines(page)
+        try:
+            with PdfDocument(path) as document:
+                # Without this check a locked file would read as one without text.
+                if document.is_encrypted() and not document.authenticate(""):
+                    raise PdfAuthenticationError(doc_name)
+                for number in range(len(document)):
+                    page_text, height = page_lines(document, number)
                     lines.append(page_text)
                     heights.append(height)
-                    page.close()
-            except pdfium.PdfiumError as exc:
-                raise DocumentParseError(
-                    f"'{doc_name}' is not a valid PDF or is corrupted."
-                ) from exc
+        except PdfAuthenticationError as exc:
+            raise DocumentParseError(
+                f"'{doc_name}' is password-protected. Please upload an unencrypted PDF."
+            ) from exc
+        except (PdfOxideError, OSError) as exc:
+            raise DocumentParseError(f"'{doc_name}' is not a valid PDF or is corrupted.") from exc
         return heights, lines
 
     @staticmethod

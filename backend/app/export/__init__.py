@@ -1,2 +1,2 @@
 """Document exports (Bansil — US-41, US-59, US-61): Markdown is the single source; DOCX
-(python-docx) and PDF (WeasyPrint) are rendered from it, so all three say the same thing."""
+(python-docx) and PDF (Typst) are rendered from it, so all three say the same thing."""
