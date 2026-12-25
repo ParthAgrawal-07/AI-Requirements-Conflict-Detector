@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.api.deps import DbSession, requires
 from app.classification import feedback_loop
 from app.core.errors import NotFoundError
+from app.core.report_cache import Reports
 from app.models import Project
 from app.schemas.common import ErrorResponse
 from app.services.access import AccessContext
@@ -122,9 +123,18 @@ def _read(report: feedback_loop.Report) -> FeedbackReportRead:
     responses=_ERRORS,
 )
 def get_report(
-    project_id: uuid.UUID, ctx: Annotated[AccessContext, requires("view")], db: DbSession
+    project_id: uuid.UUID,
+    ctx: Annotated[AccessContext, requires("view")],
+    db: DbSession,
+    reports: Reports,
 ) -> FeedbackReportRead:
-    return _read(feedback_loop.report(db, _project(db, project_id)))
+    project = _project(db, project_id)
+    return reports.get_or_build(
+        project,
+        FeedbackReportRead,
+        lambda: _read(feedback_loop.report(db, project)),
+        project.feedback_alert_threshold,
+    )
 
 
 @router.put(

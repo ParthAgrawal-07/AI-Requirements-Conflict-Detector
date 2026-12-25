@@ -29,7 +29,6 @@ from app.models import (
     Finding,
     Issue,
     JoinRequest,
-    Membership,
     Message,
     Project,
     User,
@@ -37,7 +36,7 @@ from app.models import (
 from app.models.notification import ASSIGNED, JOIN_REQUEST, MENTIONED, RESULTS, WATCHING
 from app.notifications import subjects
 from app.notifications.service import NotificationService, Subject
-from app.services.access import Scope, build_access_context
+from app.services.access import Scope, access_of_members
 from app.services.review_state import involved_requirements
 
 logger = logging.getLogger(__name__)
@@ -118,13 +117,8 @@ def review_requested(
 
 def _managers(db: Session, workspace_id: uuid.UUID, project_id: uuid.UUID | None) -> set[uuid.UUID]:
     """Current members who may decide join requests here (``members.manage``)."""
-    members = db.scalars(
-        select(User)
-        .join(Membership, Membership.user_id == User.id)
-        .where(Membership.workspace_id == workspace_id, Membership.ended_at.is_(None))
-    )
-    scope = Scope(workspace_id, project_id)
-    return {u.id for u in members if build_access_context(db, u, scope).can("members.manage")}
+    everybody = access_of_members(db, Scope(workspace_id, project_id))
+    return {person.user.id for person in everybody if person.can("members.manage")}
 
 
 def join_requested(db: Session, request: JoinRequest) -> None:

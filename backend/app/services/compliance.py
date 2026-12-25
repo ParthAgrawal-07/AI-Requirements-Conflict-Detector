@@ -251,14 +251,16 @@ def queue(db: Session, project: Project) -> Queue:
         )
 
     compliance = {u.id for u in reviews.holders(db, project, "protected.signoff")}
-    for change in db.scalars(
+    changes = db.scalars(
         select(ChangeRequest)
         .where(ChangeRequest.requirement_id.in_(ids), ChangeRequest.status.in_((OPEN, APPROVED)))
         .order_by(ChangeRequest.created_at)
-    ):
+    ).all()
+    decisions = reviews.decisions_of(db, changes)
+    for change in changes:
         approvals = [
             r
-            for reviewer, r in reviews.current_decisions(db, change).items()
+            for reviewer, r in decisions[change.id].items()
             if r.decision == APPROVE and reviewer in compliance
         ]
         label = labels[change.requirement_id]
@@ -389,9 +391,11 @@ def trail(
     requirement_id: uuid.UUID | None = None,
     since: datetime | None = None,
     until: datetime | None = None,
-    limit: int = 5000,
+    limit: int | None = None,
+    offset: int = 0,
 ) -> list[TrailRow]:
-    """Every audited action on the project's protected requirements, oldest first."""
+    """Every audited action on the project's protected requirements, oldest first. ``limit`` gives
+    one page. Without it nothing is left out: an audit file that ends early looks complete."""
     requirements = _ever_protected(db, project)
     if requirement_id is not None:
         requirements = {k: v for k, v in requirements.items() if k == requirement_id}
@@ -422,6 +426,7 @@ def trail(
         .where(AuditLog.workspace_id == project.workspace_id, or_(*about))
         .order_by(AuditLog.at, AuditLog.id)
         .limit(limit)
+        .offset(offset)
     )
     if since is not None:
         query = query.where(AuditLog.at >= since)

@@ -32,6 +32,7 @@ from app.models import (
     Finding,
     FindingStatus,
     Issue,
+    IssueRequirement,
     Project,
     Requirement,
     RequirementState,
@@ -39,7 +40,7 @@ from app.models import (
     User,
 )
 from app.models.change_request import APPROVED, CLOSED, NEEDS_UPDATE, OPEN, WITHDRAWN
-from app.services.decision_rules import Decision, DecisionRuleEngine, facts_for_issue
+from app.services.decision_rules import Decision, DecisionRuleEngine, Facts
 
 LIVE = (FindingStatus.FLAGGED, FindingStatus.CONFIRMED, FindingStatus.RECLASSIFIED)
 PROPOSED = (RequirementState.PROPOSED, RequirementState.UNDER_REVIEW)
@@ -206,6 +207,14 @@ def build(
     )
 
     engine = DecisionRuleEngine(db)
+    requirement_owners: dict[uuid.UUID, set[uuid.UUID]] = {}
+    for issue_id, owner_id in db.execute(
+        select(IssueRequirement.issue_id, Requirement.owner_id)
+        .join(Requirement, Requirement.id == IssueRequirement.requirement_id)
+        .where(Requirement.project_id == project.id, Requirement.owner_id.is_not(None))
+    ):
+        if owner_id is not None:  # for the type checker; the query asks for no others
+            requirement_owners.setdefault(issue_id, set()).add(owner_id)
     for issue in db.scalars(
         select(Issue)
         .where(Issue.project_id == project.id, Issue.status == "open")
@@ -214,7 +223,8 @@ def build(
         owner = None
         if issue.decision:  # US-57: who decides, as the project's rules resolved it
             decision = Decision.from_json(issue.decision)
-            owners = engine.owners(project, decision, facts_for_issue(db, issue))
+            facts = Facts(owner_ids=frozenset(requirement_owners.get(issue.id, ())))
+            owners = engine.owners(project, decision, facts)
             owner = engine.owner_name(decision, owners)
         report.issues.append(
             {
@@ -233,12 +243,11 @@ def build(
         )  # fmt: skip
         .order_by(ChangeRequest.number)
     ):
-        requirement = db.get(Requirement, change.requirement_id)
         report.closed_change_requests.append(
             {
                 "id": str(change.id),
                 "key": f"RCR-{change.number}",
-                "requirement": _label(requirement),
+                "requirement": labels.get(change.requirement_id, "?"),
                 "status": change.status,
                 "reason": change.close_reason,
                 "closed_by": name(change.closed_by),
@@ -253,7 +262,7 @@ def build(
     ):
         report.accepted_risks.append(
             {
-                "requirement": _label(db.get(Requirement, transition.requirement_id)),
+                "requirement": labels.get(transition.requirement_id, "?"),
                 "what": f"approved version {transition.version} with a High finding open",
                 "reason": transition.reason,
                 "by": name(transition.actor_id),
@@ -272,7 +281,7 @@ def build(
     ):
         report.accepted_risks.append(
             {
-                "requirement": _label(db.get(Requirement, row.requirement_id)),
+                "requirement": labels.get(row.requirement_id, "?") if row.requirement_id else "?",
                 "what": "merged a change request with a High finding open",
                 "reason": (row.details or {}).get("accepted_risk_reason"),
                 "by": name(row.actor_id),

@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session, aliased
 
 from app.api.deps import DbSession, requires
 from app.core.errors import NotFoundError
+from app.core.report_cache import Reports
 from app.models import (
     CandidatePair,
     Embedding,
@@ -200,16 +201,31 @@ def get_threshold_preview(
     project_id: uuid.UUID,
     ctx: Annotated[AccessContext, requires("project.manage")],
     db: DbSession,
+    reports: Reports,
     similarity: Annotated[float | None, Query(ge=0, le=1)] = None,
     confidence: Annotated[float | None, Query(ge=0, le=1)] = None,
 ) -> ThresholdPreview:
     project = _project(db, project_id)
+    current = (project.similarity_threshold, project.confidence_threshold)
+    wanted = (
+        current[0] if similarity is None else similarity,
+        current[1] if confidence is None else confidence,
+    )
+    # Kept one by one: whoever moves one slider does not wait for the other's numbers again.
     return ThresholdPreview(
-        similarity=similarity_preview(
-            db, project, project.similarity_threshold if similarity is None else similarity
+        similarity=reports.get_or_build(
+            project,
+            SimilarityPreview,
+            lambda: similarity_preview(db, project, wanted[0]),
+            wanted[0],
+            current[0],
         ),
-        confidence=confidence_preview(
-            db, project, project.confidence_threshold if confidence is None else confidence
+        confidence=reports.get_or_build(
+            project,
+            ConfidencePreview,
+            lambda: confidence_preview(db, project, wanted[1]),
+            wanted[1],
+            current[1],
         ),
     )
 

@@ -109,6 +109,20 @@ class InMemorySnapshotStore:
             self.values.pop(name, None)
 
 
+class MemoryReportStore:
+    """What ``app.core.report_cache`` needs of Redis; nothing expires."""
+
+    def __init__(self) -> None:
+        self.values: dict[str, bytes] = {}
+
+    def get(self, name: str) -> bytes | None:
+        return self.values.get(name)
+
+    def set(self, name: str, value: bytes, *, ex: int) -> object:
+        self.values[name] = value
+        return True
+
+
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     """Anything using the database fixtures is an integration test — mark it automatically."""
     for item in items:
@@ -278,6 +292,7 @@ def client(db_session: Session) -> Iterator[TestClient]:
     """
     from app.core.database import get_db
     from app.core.rate_limit import InMemoryRateLimiter, get_rate_limiter
+    from app.core.report_cache import ReportCache, get_report_cache
     from app.graph.snapshot_cache import SnapshotCache, get_snapshot_cache
     from app.main import app
 
@@ -298,6 +313,14 @@ def client(db_session: Session) -> Iterator[TestClient]:
     if get_snapshot_cache not in app.dependency_overrides:
         app.dependency_overrides[get_snapshot_cache] = fresh_snapshot_cache
 
+    report_cache = ReportCache(MemoryReportStore())
+
+    def fresh_report_cache() -> ReportCache:
+        return report_cache
+
+    if get_report_cache not in app.dependency_overrides:
+        app.dependency_overrides[get_report_cache] = fresh_report_cache
+
     try:
         with TestClient(app) as test_client:
             yield test_client
@@ -309,6 +332,9 @@ def client(db_session: Session) -> Iterator[TestClient]:
 
         if app.dependency_overrides.get(get_snapshot_cache) is fresh_snapshot_cache:
             app.dependency_overrides.pop(get_snapshot_cache)
+
+        if app.dependency_overrides.get(get_report_cache) is fresh_report_cache:
+            app.dependency_overrides.pop(get_report_cache)
 
 
 # ── Factories ────────────────────────────────────────────────────────────────
