@@ -2,6 +2,15 @@
 # renews its Let's Encrypt certificate automatically (ports 80 and 443 must be reachable).
 # With SITE_ADDRESS=localhost it uses a local CA instead, for trying the production stack locally.
 
+{
+	servers {
+		timeouts {
+			read_header 10s # a client that sends its headers byte by byte holds nothing
+			idle 2m
+		}
+	}
+}
+
 {$SITE_ADDRESS:localhost} {
 	encode zstd gzip
 
@@ -12,7 +21,24 @@
 
 	@backend path /api/* /ws /health /health/*
 	handle @backend {
-		reverse_proxy backend:8000
+		# Every API container behind the name `backend` (API_REPLICAS, ADR-62), asked again every
+		# 5 seconds. A request goes to the one with the fewest open requests.
+		reverse_proxy {
+			dynamic a backend 8000 {
+				refresh 5s
+				versions ipv4
+			}
+			lb_policy least_conn
+			# A container that does not take the connection: try another one, and during a release
+			# wait for the new ones. Nothing has been sent by then, so this never sends twice.
+			lb_try_duration 10s
+			lb_try_interval 250ms
+			transport http {
+				dial_timeout 2s
+				# Longer than the slowest answer, which is an AI suggestion. Not a limit for /ws.
+				response_header_timeout 180s
+			}
+		}
 	}
 
 	handle {
@@ -21,6 +47,8 @@
 		header @assets Cache-Control "public, max-age=31536000, immutable"
 		# The SPA uses createBrowserRouter: unknown paths are client-side routes.
 		try_files {path} /index.html
-		file_server
+		file_server {
+			precompressed br gzip # made by frontend/scripts/precompress.mjs
+		}
 	}
 }

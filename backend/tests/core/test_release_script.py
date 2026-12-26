@@ -20,7 +20,9 @@ FAKE_DOCKER = """#!/usr/bin/env bash
 echo "$RELEASE_SHA migrate=$RUN_MIGRATIONS_ON_DEPLOY image=${BACKEND_IMAGE:-built} $*" >> "$CALLS"
 case "$*" in
     *" build") ! grep -q "$(git rev-parse HEAD)" "$BUILD_FAILS" ;;
-    *" exec "*) grep -q "$(git rev-parse HEAD)" "$HEALTHY" ;;
+    *" ps -q backend") echo "${API_CONTAINERS:-api-1}" ;;
+    "exec broken "*) false ;;
+    "exec "*) grep -q "$(git rev-parse HEAD)" "$HEALTHY" ;;
     *" up "*) ! grep -q "$(git rev-parse HEAD)" "$UP_FAILS" ;;
 esac
 """
@@ -158,6 +160,22 @@ def test_a_bad_release_goes_back_without_migrating(host: Host, failure: str) -> 
     assert host.running == host.shas[1]
     last_up = [call for call in host.calls if " up " in call][-1]
     assert last_up.startswith(host.shas[1]) and "migrate=0" in last_up
+
+
+def test_every_api_container_must_answer(host: Host) -> None:
+    host.works(*host.shas)
+    (host.clone / "docker-compose.prod.yml").write_text("replicas: ${API_REPLICAS:-1}\n")
+    (host.clone / ".env").write_text("API_REPLICAS=2\n")
+    assert host.run(host.shas[1], API_CONTAINERS="api-1 api-2").returncode == 0
+    assert {c.split()[4] for c in host.calls if " exec " in c} == {"api-1", "api-2"}
+    assert host.run(host.shas[2], API_CONTAINERS="api-1").returncode == 1  # one did not start
+    assert host.run(host.shas[2], API_CONTAINERS="api-1 broken").returncode == 1
+
+
+def test_an_older_revision_with_one_container_can_still_come_back(host: Host) -> None:
+    host.works(*host.shas)
+    (host.clone / ".env").write_text("API_REPLICAS=2\n")
+    assert host.run(host.shas[1], API_CONTAINERS="api-1").returncode == 0
 
 
 def test_registry_images_are_pulled_never_built(host: Host) -> None:
