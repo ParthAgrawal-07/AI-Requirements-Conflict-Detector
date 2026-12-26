@@ -21,6 +21,7 @@ from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
 from app.api.deps import DbSession, requires, requires_any
 from app.core.config import get_settings
 from app.core.errors import ForbiddenError, NotFoundError
+from app.core.idempotency import OncePerKey
 from app.core.rate_limit import RateLimiter, enforce, get_rate_limiter
 from app.models import DocumentStatus, ImportMode, Project, User
 from app.schemas.common import ErrorResponse, Page
@@ -69,6 +70,7 @@ def _limit_uploads(limiter: RateLimiter, user: User, project: Project) -> None:
 
 @router.post(
     "/projects/{project_id}/documents",
+    dependencies=[OncePerKey],
     status_code=202,
     response_model=DocumentRead,
     summary="Upload an SRS document into a project and queue it for extraction",

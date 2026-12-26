@@ -39,10 +39,29 @@ REQUEST_SLOTS = POOL_SIZE + POOL_OVERFLOW - 4
 _STATEMENT_PREVIEW_CHARS = 300
 
 
+_statement_timeout_seconds = 0  # none, unless this process answers requests
+CONNECT_TIMEOUT_SECONDS = 5
+
+
+def limit_statements(seconds: int) -> None:
+    """Give every statement of this process a time limit (ADR-59). The API calls it before its first
+    query; a worker never does, because its statements may take long."""
+    global _statement_timeout_seconds
+    _statement_timeout_seconds = seconds
+
+
+def connect_args() -> dict[str, Any]:
+    args: dict[str, Any] = {"connect_timeout": CONNECT_TIMEOUT_SECONDS}
+    if _statement_timeout_seconds > 0:
+        args["options"] = f"-c statement_timeout={_statement_timeout_seconds * 1000}"
+    return args
+
+
 @lru_cache
 def get_engine() -> Engine:
     engine = create_engine(
         get_settings().database_url,
+        connect_args=connect_args(),
         pool_pre_ping=True,  # transparently replace connections dropped by the DB / proxy
         pool_recycle=1800,
         pool_size=POOL_SIZE,

@@ -273,3 +273,30 @@ class TestClientIp:
 
         monkeypatch.setattr(get_settings(), "trusted_proxy_hops", 1)
         assert client_ip(_request("10.0.0.5", "198.51.100.1")) == "198.51.100.1"
+
+
+def test_a_redis_that_failed_is_left_alone_for_a_moment() -> None:
+    """Every request is counted (ADR-59): each one must not wait for the same broken Redis."""
+    now = [100.0]
+    asked: list[str] = []
+
+    class Primary:
+        down = True
+
+        def hit(self, key: str, *, limit: int, window_seconds: int) -> int | None:
+            asked.append(key)
+            if self.down:
+                raise RateLimitUnavailableError()
+            return None
+
+    primary = Primary()
+    limiter = FallbackRateLimiter(primary, InMemoryRateLimiter(), clock=lambda: now[0])
+    for _ in range(5):
+        assert limiter.hit("k", limit=10, window_seconds=60) is None
+    assert len(asked) == 1
+
+    primary.down = False
+    now[0] += 5
+    assert limiter.hit("k", limit=10, window_seconds=60) is None
+    limiter.hit("k", limit=10, window_seconds=60)
+    assert len(asked) == 3  # it works again, so it is asked every time

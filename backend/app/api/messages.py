@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, Query, Response
 
 from app.api.deps import DbSession, requires
 from app.core.config import get_settings
+from app.core.idempotency import OncePerKey
 from app.core.rate_limit import RateLimiter, enforce, get_rate_limiter
 from app.models import User
 from app.schemas.common import ErrorResponse
@@ -68,6 +69,7 @@ def list_messages(
 
 @router.post(
     "/channels/{channel_id}/messages",
+    dependencies=[OncePerKey],
     status_code=201,
     response_model=MessageRead,
     summary="Post a message, or reply in a thread with parent_id",

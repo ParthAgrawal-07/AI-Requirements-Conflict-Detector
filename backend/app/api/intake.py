@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import Authenticated, DbSession, requires
 from app.core.config import get_settings
 from app.core.errors import NotFoundError
+from app.core.idempotency import OncePerKey
 from app.core.rate_limit import RateLimiter, enforce, get_rate_limiter
 from app.intake import posts as post_service
 from app.intake.ears import templates_as_json
@@ -71,6 +72,7 @@ class RequirementPostRead(BaseModel):
 
 @router.post(
     "/channels/{channel_id}/requirement-posts",
+    dependencies=[OncePerKey],
     status_code=201,
     response_model=RequirementPostRead,
     summary="Post a requirement in a channel: a card plus a Proposed requirement",

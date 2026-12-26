@@ -31,6 +31,7 @@ from sqlalchemy.orm import Session
 from app.api.analytics import RequirementFilters
 from app.api.deps import DbSession, requires
 from app.core.errors import NotFoundError
+from app.core.idempotency import OncePerKey
 from app.intake import change_intake
 from app.models import (
     AuditAction,
@@ -191,6 +192,7 @@ def change_request_or_404(db: Session, change_request_id: uuid.UUID) -> ChangeRe
 
 @router.post(
     "/requirements/{requirement_id}/change-requests",
+    dependencies=[OncePerKey],
     response_model=ChangeRequestRead,
     status_code=status.HTTP_201_CREATED,
     summary="Propose a change to a requirement (RCR-n)",

@@ -55,6 +55,9 @@ class Settings(BaseSettings):
     # ── Infrastructure ────────────────────────────────────
     database_url: str
     redis_url: str
+    # ADR-59: PostgreSQL ends a statement of an API request after this long, and the request answers
+    # 503 instead of holding a connection. Workers and migrations have no such limit. 0 = off.
+    api_statement_timeout_seconds: int = Field(default=30, ge=0, le=600)
 
     # ── Auth (FR-37, NFR-11, NFR-12) ──────────────────────
     jwt_secret: SecretStr
@@ -102,6 +105,10 @@ class Settings(BaseSettings):
     # key on the real client address: with 0 the socket peer is used and X-Forwarded-For is
     # ignored (it can be forged); with N, the N-th entry from the right is trusted.
     trusted_proxy_hops: int = Field(default=0, ge=0, le=5)
+    # ADR-59, NFR-28: requests per signed-in person per minute, over all routes. A page asks about ten
+    # times, so nobody reaches it by hand; it stops a script or a page in a loop. 0 = no limit.
+    # Renewing a sign-in, which needs no access token, counts per client address.
+    api_requests_per_minute: int = Field(default=600, ge=0, le=100_000)
     # US-25, NFR-35: the key of the join-code HMAC. Never stored in the database, so a leaked dump
     # cannot be brute-forced offline (a code has only 40 bits). Rotating it invalidates every code.
     join_code_pepper: SecretStr = SecretStr("dev-only-join-code-pepper-change-me-0123456789")
