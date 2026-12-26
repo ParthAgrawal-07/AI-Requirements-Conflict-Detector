@@ -3,6 +3,8 @@
 // so only the Docker image runs the script: node scripts/precompress.mjs dist
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import console from "node:console";
+import process from "node:process";
 import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 
 const root = process.argv[2] ?? "dist";

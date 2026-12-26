@@ -121,7 +121,7 @@ shared volume or S3-compatible object storage; `app/services/storage.py` is the 
 `docker-compose.prod.yml` layers over `docker-compose.yml` for one host. It builds the backend without dev tools, drops the
 source bind mounts and `--reload`, stops publishing Postgres and Redis, and replaces the Vite dev server with the built
 SPA served by **Caddy** (`frontend/Dockerfile` target `prod`, config in `Caddyfile`). Caddy gets the Let's Encrypt
-certificate and proxies `/api/*`, `/ws` and `/health` to `backend:8000`, so the SPA and the API share one origin and
+certificate and proxies `/api/*`, `/ws` and `/health` to the API containers, so the SPA and the API share one origin and
 the refresh cookie stays `SameSite=lax`. All services share one disk, so the `uploads` volume works unchanged.
 
 1. Create an Ubuntu VM (`Standard_B2ms`, 8 GB, which leaves room for PyTorch, the embedding model and Postgres) with a
@@ -140,6 +140,22 @@ same commit. The E2E job checks the public documentation routes through the prod
 After CI passes, the deploy job connects to the VM over SSH, resets `~/rcd` (a clone of this repo) to the pushed commit, and runs the
 same `up -d --build` (see *Releases and rollback*). It then waits for `/health/ready`. It needs the repository secrets `VM_HOST`, `VM_USER`,
 `VM_SSH_KEY` and `VM_KNOWN_HOSTS` (see the workflow header). `.env` and the Docker volumes live only on the VM.
+
+**More than one container (ADR-62).** `API_REPLICAS=2` and `WORKER_REPLICAS=2` in `.env` start two of each with the next
+release. Caddy asks Docker for the containers behind `backend` every 5 seconds, gives each request to the one with the
+fewest open requests, and goes to another one when a container does not take the connection. While all of them restart,
+a request waits up to 10 seconds instead of failing. Nothing is kept in a container: sessions, limits, live updates and
+the queue are in PostgreSQL and Redis, uploads on the shared volume. Two limits to know:
+
+* **Connections and memory.** Each API process takes up to 20 database connections (PostgreSQL allows 100) and may load
+  the embedding model (~500 MB); each worker does load it. `API_WORKERS` starts processes inside a container,
+  `API_REPLICAS` starts containers; processes = one times the other.
+* **A second host** is not covered. It needs PostgreSQL and Redis that both can reach, uploads in Azure storage (ADR-41),
+  and its address in the `Caddyfile`. There is only ever one `beat`.
+
+**Compression.** The image holds a Brotli and a gzip copy of every text file of the web app
+(`frontend/scripts/precompress.mjs`), and Caddy sends the one the browser asks for. Caddy has no Brotli for answers made on
+the spot, so the API's JSON goes out as zstd or gzip. Vercel compresses with Brotli by itself.
 
 The SPA calls the origin that serves it, so the same `frontend` image works on any host. Set `VITE_API_BASE_URL` (compiled
 into the bundle) only when the API lives on another host. Postgres lives on the VM's disk: switch on the backups of
@@ -177,7 +193,7 @@ fails when `package.json` and `package-lock.json` do.
 ### Releases and rollback
 
 `deploy-azure.yml` → `deploy-host.yml` → `scripts/deploy/release.sh`, piped to the host over SSH. The script starts the
-revision, waits for `/health/ready?require=worker,embeddings`, and **returns to the previous release by itself** when the new one is not ready
+revision, waits until every API container answers `/health/ready?require=worker,embeddings`, and **returns to the previous release by itself** when the new one is not ready
 (the workflow still goes red). It keeps the list of releases in `~/.rcd/releases` on the host.
 
 * **Disk space.** A release first removes images that this deployment no longer runs, and the build cache too when less
