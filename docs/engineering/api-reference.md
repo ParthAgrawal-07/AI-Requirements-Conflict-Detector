@@ -239,7 +239,7 @@ from the baseline (`deprecate`). It records `base_version`, the version the prop
 | Method & path | Permission | Purpose |
 |---|---|---|
 | `POST /requirements/{id}/change-requests` | `rcr.open` | `{kind?, proposed_body?, reason, base_version?, resolves?, draft?, source_suggestion_id?}` → `201` change request |
-| `GET /projects/{p}/change-requests?status=&requirement=&limit=&offset=` | `view` | Newest first, paged (`limit` 1–200) |
+| `GET /projects/{p}/change-requests?status=&requirement=&limit=&offset=` | `view` | Newest first, paged (`limit` 1–200). Each item has `review_requests`, the reviewers who were asked; a single request leaves it `null` |
 | `GET /change-requests/{id}` | `view` | One request with `base_body` (text at `base_version`) and `current_body` (text now) |
 
 * `proposed_body` is required for `modify`, must differ from the current text, and must be absent for `deprecate`.
