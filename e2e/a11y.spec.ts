@@ -243,9 +243,9 @@ test.describe("core screens", () => {
 
   test("the map can show one requirement and what it relates to", async () => {
     await page.goto(`${base}/map`);
-    await page.getByLabel("Show the relationships of one requirement").fill("REQ-014");
+    await page.getByLabel("See one requirement and what it is related to").fill("REQ-014");
     await page.locator(".map-explore").getByRole("option", { name: /^REQ-014 / }).click();
-    await expect(page.getByText(/^Showing REQ-014 and \d+ related within 1 hop/)).toBeVisible();
+    await expect(page.getByText(/^Showing REQ-014 and \d+ related to it/)).toBeVisible();
     await expect(page).toHaveURL(/[?&]around=/);
     await expectAccessible(page, "Map around one requirement");
     await page.getByRole("button", { name: "Show the whole map" }).click();
@@ -261,7 +261,7 @@ test.describe("core screens", () => {
     expect(snapshot.status()).toBe(201);
 
     await page.goto(`${base}/map`);
-    const slider = page.getByRole("slider", { name: "Map at" });
+    const slider = page.getByRole("slider", { name: "Go back in time" });
     await expect(slider).toBeVisible();
     const before = await slider.inputValue();
     await slider.press("Home");

@@ -120,7 +120,7 @@
 *As any member, I want the requirements graph — the picture we used to get only at the end of SRS analysis — to update live whenever someone adds or changes a requirement, so that everyone always sees the current state and where the conflicts are.*
 
 **AC**
-- Requirements are nodes (shape by type, border by state); conflicts, duplicates, dependencies and human links are edges styled differently by colour **and** line style; badges show open issues and change requests.
+- Requirements are cards with their ID, state, type and statement (ADR-64); conflicts, duplicates, dependencies and human links are edges styled differently by colour **and** line style; badges show open issues and change requests.
 - When an analysis run completes, or a requirement is posted, merged, reviewed or linked, every member viewing the map sees the change without reloading within 2 s at p95 (NFR-32); changed elements pulse and a toast names the actor.
 - The map is built from stored results; it never triggers a whole-project re-analysis (SX-16). Node positions are persisted so the layout stays stable.
 - Clicking a node opens the requirement drawer; focus mode highlights 1- and 2-hop neighbours; filters by category, state, owner and group; search by ID or text.

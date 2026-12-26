@@ -48,6 +48,17 @@ vi.mock("../src/features/map/GraphCanvas", async (original) => ({
       <button type="button" onClick={() => props.onHover?.(props.nodes[0]?.id ?? null)}>
         hover
       </button>
+      {props.onTidy && (
+        <button type="button" onClick={props.onTidy}>
+          tidy
+        </button>
+      )}
+      {props.onUndoTidy && (
+        <button type="button" onClick={props.onUndoTidy}>
+          undo tidy
+        </button>
+      )}
+      <p>{`says ${[...(props.texts ?? [])].map(([id, text]) => `${id}=${text}`).join("|")}`}</p>
       {props.onMoved && (
         <button type="button" onClick={() => props.onMoved?.([{ requirement_id: "a", x: 1, y: 2 }])}>
           drag
@@ -99,8 +110,8 @@ const PATH = "/w/:workspaceId/p/:projectId/map";
 
 const NODES = [
   graphNode("a", { group: "Ops", owner_id: "u-riya" }),
-  graphNode("b", { state: "Proposed", group: "Sales", owner_id: "u-gone", req_type: "non_functional" }),
-  graphNode("c", { state: "Rejected", label: null, req_type: null }),
+  graphNode("b", { x: 400, state: "Proposed", group: "Sales", owner_id: "u-gone", req_type: "non_functional" }),
+  graphNode("c", { y: 300, state: "Rejected", label: null, req_type: null }),
 ];
 const EDGES = [graphEdge("ab", "a", "b"), graphEdge("ab2", "a", "b", { kind: "duplicate" })];
 const snapshot = (nodes = NODES, edges = EDGES, revision = 7): GraphSnapshot => ({
@@ -137,6 +148,7 @@ const REVISIONS = [
 
 function api(overrides: Record<string, unknown> = {}, granted = ["req.comment"]) {
   return mockApi({
+    ...overrides, // first, so that an address with a query is found before the one without
     "GET /api/v1/projects/p1/graph": snapshot(),
     "GET /api/v1/me/permissions": myPermissions(granted),
     "GET /api/v1/workspaces/w1/members": [
@@ -155,6 +167,7 @@ function api(overrides: Record<string, unknown> = {}, granted = ["req.comment"])
       edges: [],
     },
     "GET /api/v1/projects/p1/change-requests": page([]),
+    "GET /api/v1/projects/p1/requirements": page([]),
     "PUT /api/v1/projects/p1/graph/positions": [204, null],
     ...overrides,
   });
@@ -170,13 +183,13 @@ describe("MapPage filters", () => {
   it("filters by relationship kind, group, owner and search", async () => {
     api();
     const { user } = renderMap();
-    await screen.findByText("3 requirements · revision 7");
+    await screen.findByText("3 requirements, 1 open conflict to settle");
     expect(within(canvas()).getByText("edges ab,ab2")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Conflicts" }));
-    expect(screen.getByRole("button", { name: "Conflicts" })).toHaveAttribute("aria-pressed", "false");
+    await user.click(screen.getByRole("button", { name: /^Conflicts/ }));
+    expect(screen.getByRole("button", { name: /^Conflicts/ })).toHaveAttribute("aria-pressed", "false");
     expect(within(canvas()).getByText("edges ab2")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Conflicts" }));
+    await user.click(screen.getByRole("button", { name: /^Conflicts/ }));
     expect(within(canvas()).getByText("edges ab,ab2")).toBeInTheDocument();
 
     await user.selectOptions(screen.getByRole("combobox", { name: "Group" }), "Ops");
@@ -189,7 +202,7 @@ describe("MapPage filters", () => {
     await user.selectOptions(screen.getByRole("combobox", { name: "Owner" }), "");
 
     await user.click(screen.getByRole("button", { name: "Rejected / deprecated" }));
-    await user.type(screen.getByRole("searchbox", { name: "Search by ID" }), "b");
+    await user.type(screen.getByRole("searchbox", { name: "Filter by ID or words" }), "b");
     expect(within(canvas()).getByRole("button", { name: "B" })).toBeInTheDocument();
     expect(within(canvas()).queryByRole("button", { name: "A" })).not.toBeInTheDocument();
     expect(within(canvas()).queryByText(/^c in/)).not.toBeInTheDocument();
@@ -199,7 +212,7 @@ describe("MapPage filters", () => {
     api();
     const { user } = renderMap();
     await within(await screen.findByRole("region", { name: "canvas" })).findByRole("button", { name: "A" });
-    await user.click(screen.getByRole("button", { name: "Baseline" }));
+    await user.click(screen.getByRole("button", { name: "Approved" }));
     expect(within(canvas()).queryByRole("button", { name: "A" })).not.toBeInTheDocument();
     expect(within(canvas()).getByRole("button", { name: "B" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Proposed" }));
@@ -213,7 +226,7 @@ describe("MapPage filters", () => {
     await user.click(screen.getByRole("button", { name: "Rejected / deprecated" }));
     expect(within(canvas()).getByText("a in no cluster")).toBeInTheDocument();
 
-    const groupBy = screen.getByRole("combobox", { name: /Group by/ });
+    const groupBy = screen.getByRole("combobox", { name: /Put in boxes by/ });
     await user.selectOptions(groupBy, "group");
     expect(within(canvas()).getByText("a in Ops")).toBeInTheDocument();
     await user.selectOptions(groupBy, "type");
@@ -230,7 +243,7 @@ describe("MapPage filters", () => {
     api({ "GET /api/v1/projects/p1/graph": snapshot(many, []) });
     renderMap();
     expect(await screen.findByText("n0 in Bulk")).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: /Group by/ })).toHaveValue("group");
+    expect(screen.getByRole("combobox", { name: /Put in boxes by/ })).toHaveValue("group");
   });
 });
 
@@ -241,7 +254,7 @@ describe("MapPage focus, moves and panels", () => {
     await user.click(await within(await screen.findByRole("region", { name: "canvas" })).findByRole("button", { name: "A" }));
     expect(screen.getByText("drawer a")).toBeInTheDocument();
     expect(within(canvas()).getByText("focus a depth 1")).toBeInTheDocument();
-    await user.selectOptions(screen.getByRole("combobox", { name: /Relationships within/ }), "2");
+    await user.selectOptions(screen.getByRole("combobox", { name: /Around a requirement/ }), "2");
     expect(within(canvas()).getByText("focus a depth 2")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "close drawer" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -261,6 +274,7 @@ describe("MapPage focus, moves and panels", () => {
         JSON.stringify({ positions: [{ requirement_id: "a", x: 1, y: 2 }] }),
       ),
     );
+    await user.click(screen.getByRole("button", { name: "Latest changes" }));
     await user.click(screen.getByRole("button", { name: "hover" }));
     expect(screen.getByText("until now hovered a")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "highlight b" }));
@@ -271,7 +285,7 @@ describe("MapPage focus, moves and panels", () => {
     api({}, []);
     renderMap();
     await screen.findByRole("region", { name: "canvas" });
-    await waitFor(() => expect(globalThis.fetch).toHaveBeenCalledTimes(5));
+    await waitFor(() => expect(globalThis.fetch).toHaveBeenCalledTimes(6));
     expect(screen.queryByRole("button", { name: "drag" })).not.toBeInTheDocument();
   });
 
@@ -322,14 +336,14 @@ describe("MapPage states", () => {
   it("shows a past map read-only from the time slider", async () => {
     api();
     renderMap();
-    const slider = await screen.findByRole("slider", { name: "Map at" });
+    const slider = await screen.findByRole("slider", { name: "Go back in time" });
     await screen.findByRole("region", { name: "canvas" });
     act(() => {
       slider.focus();
     });
     const { fireEvent } = await import("@testing-library/react");
     fireEvent.change(slider, { target: { value: "0" } });
-    expect(await screen.findByText("1 requirements · Baseline 1 (read-only)")).toBeInTheDocument();
+    expect(await screen.findByText(/The map as it was at Baseline 1/)).toBeInTheDocument();
     expect(within(canvas()).getByRole("button", { name: "OLD" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "drag" })).not.toBeInTheDocument();
     expect(screen.getByText("until 3 hovered none")).toBeInTheDocument();
@@ -356,7 +370,7 @@ describe("MapPage states", () => {
     const { user } = renderMap(`${ROUTE}?preview_cr=cr1`);
     await screen.findByRole("region", { name: "canvas" });
     expect(within(canvas()).getByText("no preview")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Preview" }));
+    await user.click(screen.getByRole("button", { name: "Preview a change" }));
     expect(await within(canvas()).findByText("preview 1 ghost edges, ghost none")).toBeInTheDocument();
   });
 
@@ -496,11 +510,11 @@ describe("MapPage around one requirement", () => {
       "GET /api/v1/projects/p1/requirements": page([]),
     });
     const { user } = renderWithProviders(<MapPage />, { route: `${ROUTE}?around=a`, path: PATH });
-    expect(await screen.findByText(/and 1 related within 1 hop/)).toBeInTheDocument();
+    expect(await screen.findByText(/and 1 related to it\./)).toBeInTheDocument();
     const canvas = screen.getByRole("region", { name: "canvas" });
     expect(within(canvas).queryByText(/^d in/)).not.toBeInTheDocument();
 
-    await user.selectOptions(screen.getByLabelText(/Relationships within/), "2");
+    await user.selectOptions(screen.getByLabelText(/Around a requirement/), "2");
     expect(within(canvas).getByText(/^d in/)).toBeInTheDocument();
     expect(within(canvas).queryByText(/^e in/)).not.toBeInTheDocument();
 
@@ -512,5 +526,89 @@ describe("MapPage around one requirement", () => {
     api({ "GET /api/v1/projects/p1/requirements": page([]) });
     renderWithProviders(<MapPage />, { route: `${ROUTE}?around=c`, path: PATH }); // rejected: hidden by default
     expect(await screen.findByText(/not on the map with these filters/)).toBeInTheDocument();
+  });
+});
+
+describe("MapPage key and layout", () => {
+  const SPREAD = [
+    ...NODES,
+    graphNode("d", { x: 800 }),
+    graphNode("e", { x: 1200 }),
+  ];
+  const LINES = [
+    ...EDGES,
+    graphEdge("bd", "b", "d", { kind: "depends_on" }),
+    graphEdge("da", "d", "a", { kind: "link", link_kind: "related_to" }),
+    graphEdge("ee", "e", "e", { kind: "ambiguous" }),
+  ];
+
+  it("counts each kind of line, hides it, and hides requirements without a line", async () => {
+    api({ "GET /api/v1/projects/p1/graph": snapshot(SPREAD, LINES) });
+    const { user } = renderMap();
+    const key = await screen.findByRole("group", { name: /What the lines mean/ });
+    expect(within(key).getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "Conflicts 1",
+      "Possible duplicates 1",
+      "Dependencies 1",
+      "Links people added 1",
+      "Without a line 1",
+    ]);
+    await user.click(within(key).getByRole("button", { name: "Without a line 1" }));
+    expect(within(canvas()).queryByRole("button", { name: "E" })).not.toBeInTheDocument();
+    await user.click(within(key).getByRole("button", { name: "Dependencies 1" }));
+    expect(within(canvas()).getByRole("button", { name: "D" })).toBeInTheDocument(); // only its line is gone
+    expect(within(canvas()).queryByText(/bd/)).not.toBeInTheDocument();
+  });
+
+  it("has no key for a project without relationships, and says there is no conflict", async () => {
+    api({ "GET /api/v1/projects/p1/graph": snapshot([graphNode("a")], []) });
+    renderMap();
+    expect(await screen.findByText("1 requirement, no open conflicts between them")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: /What the lines mean/ })).not.toBeInTheDocument();
+  });
+
+  it("saves a place for what nobody placed, once", async () => {
+    const { calls } = api({ "GET /api/v1/projects/p1/graph": snapshot([...SPREAD, graphNode("n", { x: null, y: null })], LINES) });
+    renderMap();
+    await waitFor(() => expect(calls.filter((c) => c.method === "PUT")).toHaveLength(1));
+    const { positions } = JSON.parse(String(calls.find((c) => c.method === "PUT")?.body)) as { positions: { requirement_id: string }[] };
+    expect(positions.map((p) => p.requirement_id)).toEqual(["n"]);
+  });
+
+  it("tidies the map for everyone and takes it back", async () => {
+    const { calls } = api({ "GET /api/v1/projects/p1/graph": snapshot(SPREAD, LINES) });
+    const { user } = renderMap();
+    await user.click(await screen.findByRole("button", { name: "tidy" }));
+    await user.click(await screen.findByRole("button", { name: "undo tidy" }));
+    await waitFor(() => expect(calls.filter((c) => c.method === "PUT")).toHaveLength(2));
+    const [tidy, undo] = calls
+      .filter((c) => c.method === "PUT")
+      .map((c) => (JSON.parse(String(c.body)) as { positions: { requirement_id: string; x: number; y: number }[] }).positions);
+    expect(tidy).toHaveLength(5);
+    expect(undo.find((p) => p.requirement_id === "e")).toEqual({ requirement_id: "e", x: 1200, y: 20 });
+    expect(screen.queryByRole("button", { name: "undo tidy" })).not.toBeInTheDocument();
+  });
+
+  it("never saves the layout of a view that is not the whole map", async () => {
+    const { calls } = api({ "GET /api/v1/projects/p1/graph": snapshot(SPREAD, LINES) });
+    const { user } = renderMap();
+    await screen.findByRole("button", { name: "tidy" });
+    await user.selectOptions(screen.getByRole("combobox", { name: /Put in boxes by/ }), "type");
+    expect(screen.queryByRole("button", { name: "drag" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "tidy" })).not.toBeInTheDocument();
+    expect(calls.filter((c) => c.method === "PUT")).toHaveLength(0);
+  });
+
+  it("reads what every requirement says, a page at a time", async () => {
+    const row = (id: string) => ({ requirement_id: id, source_req_id: id.toUpperCase(), body: `${id.toUpperCase()}: Says ${id}.` });
+    api({
+      "GET /api/v1/projects/p1/requirements?limit=200&offset=0": { ...page([row("a")]), total: 2 },
+      "GET /api/v1/projects/p1/requirements?limit=200&offset=200": { ...page([row("b")]), total: 2 },
+    });
+    const { user } = renderMap();
+    expect(await screen.findByText("says a=Says a.|b=Says b.")).toBeInTheDocument();
+    await user.type(screen.getByRole("searchbox", { name: "Filter by ID or words" }), "says b");
+    expect(within(canvas()).getByRole("button", { name: "B" })).toBeInTheDocument();
+    expect(within(canvas()).queryByRole("button", { name: "A" })).not.toBeInTheDocument();
   });
 });

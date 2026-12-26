@@ -100,6 +100,10 @@ export function useGraphDeltas(projectId: string) {
         void queryClient.invalidateQueries({ queryKey: ["requirement", node.id] });
       }
     }
+    // A new card needs its words, which the delta does not carry.
+    if (spoken.some((delta) => delta.added.nodes.length)) {
+      void queryClient.invalidateQueries({ queryKey: ["requirements", projectId] });
+    }
     if (spoken.some((delta) => delta.added.edges.length || delta.changed.edges.length || delta.removed.edge_ids.length)) {
       void queryClient.invalidateQueries({ queryKey: ["findings", projectId] });
     }

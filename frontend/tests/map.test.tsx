@@ -127,9 +127,8 @@ describe("applyDelta and applyAll", () => {
 });
 
 describe("toElements", () => {
-  it("draws a single-requirement finding as a badge on its node, not a loop", () => {
+  it("leaves a single-requirement finding to the card, not a loop", () => {
     const elements = toElements([R14, node("r40", "REQ-040")], [edge("f2", "r40", "r40", "ambiguous"), edge("f1", "r40", "r14")]);
-    expect(elements.find((e) => e.data.id === "r40")?.data.label).toBe("REQ-040 ?");
     expect(elements.filter((e) => e.group === "edges").map((e) => e.data.id)).toEqual(["f1"]);
     expect(elements.find((e) => e.data.id === "f1")?.classes).toBe("kind-conflict status-flagged high");
   });
@@ -170,7 +169,7 @@ describe("MapPage", () => {
     expect(within(canvas).getByText("r31 conflict r14")).toBeInTheDocument();
     const feed = screen.getByRole("region", { name: "Changes" });
     expect(within(feed).getByRole("button", { name: /Arjun added REQ-031; it conflicts with REQ-014\./ })).toBeInTheDocument();
-    expect(screen.getByText("2 requirements · revision 4")).toBeInTheDocument();
+    expect(screen.getByText("2 requirements, 1 open conflict to settle")).toBeInTheDocument();
   });
 
   it("re-fetches the snapshot when a delta does not follow the revision held", async () => {

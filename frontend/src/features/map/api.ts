@@ -4,7 +4,8 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "../../api/client";
-import type { RequirementRead, RequirementState, UUID } from "../../api/types";
+import type { Page, RequirementRead, RequirementState, UUID } from "../../api/types";
+import { statement } from "../requirements/statement";
 
 export type EdgeKind = "conflict" | "duplicate" | "depends_on" | "ambiguous" | "incomplete" | "link";
 export type EdgeStatus = "flagged" | "confirmed" | "dismissed" | "merged" | "reclassified";
@@ -86,13 +87,62 @@ export function applyDelta(snapshot: GraphSnapshot, delta: GraphDelta): GraphSna
   };
 }
 
+const MOST_POSITIONS = 500; // in one request
+
+export interface NodePlacement {
+  requirement_id: UUID;
+  x: number;
+  y: number;
+}
+
+/** Save where cards stand, for everyone. The map held here moves at once; the delta that follows
+ *  tells the others. */
 export function useSavePositions(projectId: string) {
+  const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (positions: { requirement_id: UUID; x: number; y: number }[]) =>
-      apiFetch<void>(`/projects/${projectId}/graph/positions`, {
-        method: "PUT",
-        json: { positions },
-      }),
+    mutationFn: async (positions: NodePlacement[]) => {
+      for (let i = 0; i < positions.length; i += MOST_POSITIONS) {
+        await apiFetch<void>(`/projects/${projectId}/graph/positions`, {
+          method: "PUT",
+          json: { positions: positions.slice(i, i + MOST_POSITIONS) },
+        });
+      }
+    },
+    onMutate: (positions) => {
+      const moved = new Map(positions.map((p) => [p.requirement_id, p]));
+      queryClient.setQueryData<GraphSnapshot>(graphKey(projectId), (current) =>
+        current && {
+          ...current,
+          nodes: current.nodes.map((node) => {
+            const to = moved.get(node.id);
+            return to ? { ...node, x: to.x, y: to.y } : node;
+          }),
+        },
+      );
+    },
+  });
+}
+
+const STATEMENTS_PAGE = 200;
+
+/** What every requirement says, for the cards. The map's own payloads hold no requirement text
+ *  (contract §6), so this reads the requirements list. The key starts with ["requirements",
+ *  projectId], so whatever refreshes that list refreshes the cards. */
+export function useStatements(projectId: string) {
+  return useQuery({
+    queryKey: ["requirements", projectId, "statements"],
+    staleTime: 5 * 60_000,
+    queryFn: async ({ signal }) => {
+      const texts = new Map<string, string>();
+      for (let offset = 0; ; offset += STATEMENTS_PAGE) {
+        const page = await apiFetch<Page<RequirementRead>>(`/projects/${projectId}/requirements`, {
+          query: { limit: STATEMENTS_PAGE, offset },
+          signal,
+        });
+        for (const item of page.items) texts.set(item.requirement_id, statement(item));
+        if (page.items.length === 0 || offset + page.items.length >= page.total) return texts;
+      }
+    },
   });
 }
 
