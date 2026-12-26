@@ -86,14 +86,25 @@ build() {
     RELEASE_SHA="$1" compose build
 }
 
+# Every API container (API_REPLICAS, ADR-62) answers for itself.
+all_answer() {
+    local wanted="" container containers
+    if grep -qs API_REPLICAS docker-compose.prod.yml; then   # not in a revision from before it
+        wanted="$(sed -n 's/^API_REPLICAS=\([0-9][0-9]*\).*/\1/p' .env 2>/dev/null | tail -n 1)"
+    fi
+    containers="$(compose ps -q backend)" || return 1
+    if [ "$(wc -w <<<"$containers")" -lt "${wanted:-1}" ]; then return 1; fi
+    for container in $containers; do
+        docker exec "$container" python -c \
+            "import urllib.request as u; u.urlopen('http://localhost:8000/health/ready?require=worker,embeddings', timeout=5)" \
+            </dev/null >/dev/null 2>&1 || return 1
+    done
+}
+
 ready() {
     local attempt
     for ((attempt = 1; attempt <= READY_ATTEMPTS; attempt++)); do
-        if compose exec -T backend python -c \
-            "import urllib.request as u; u.urlopen('http://localhost:8000/health/ready?require=worker,embeddings', timeout=5)" \
-            </dev/null >/dev/null 2>&1; then
-            return 0
-        fi
+        if all_answer; then return 0; fi
         if [ "$attempt" -lt "$READY_ATTEMPTS" ]; then sleep "$READY_INTERVAL"; fi
     done
     return 1

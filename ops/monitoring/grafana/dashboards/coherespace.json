@@ -35,7 +35,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "rcd_component_up",
+     "expr": "min without (instance) (rcd_component_up)",
      "legendFormat": "{{component}}",
      "instant": true
     }
@@ -133,7 +133,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "rcd_live_connections",
+     "expr": "sum without (instance) (rcd_live_connections)",
      "legendFormat": "live",
      "instant": true
     }
@@ -288,7 +288,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "rcd_oldest_waiting_job_seconds",
+     "expr": "max without (instance) (rcd_oldest_waiting_job_seconds)",
      "legendFormat": "age"
     }
    ],
@@ -322,7 +322,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "rcd_background_jobs{status!=\"done\"}",
+     "expr": "max without (instance) (rcd_background_jobs{status!=\"done\"})",
      "legendFormat": "{{status}}"
     }
    ],
@@ -356,7 +356,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "rcd_queue_depth",
+     "expr": "max without (instance) (rcd_queue_depth)",
      "legendFormat": "{{queue}}"
     }
    ],
@@ -390,7 +390,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "rcd_documents_uploaded_last_day",
+     "expr": "max without (instance) (rcd_documents_uploaded_last_day)",
      "legendFormat": "{{status}}"
     }
    ],
@@ -424,7 +424,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "rcd_analysis_duration_seconds",
+     "expr": "max without (instance) (rcd_analysis_duration_seconds)",
      "legendFormat": "{{quantile}}"
     }
    ],
@@ -458,7 +458,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "rcd_analysis_runs",
+     "expr": "max without (instance) (rcd_analysis_runs)",
      "legendFormat": "{{status}}"
     }
    ],
@@ -492,7 +492,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "rcd_ai_calls_last_15m",
+     "expr": "max without (instance) (rcd_ai_calls_last_15m)",
      "legendFormat": "{{model}} {{status}}"
     }
    ],
@@ -526,7 +526,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "rcd_ai_call_p95_seconds{status=\"ok\"}",
+     "expr": "max without (instance) (rcd_ai_call_p95_seconds{status=\"ok\"})",
      "legendFormat": "{{model}}"
     }
    ],
@@ -560,7 +560,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum by (workspace_id) (rcd_ai_tokens_last_day)",
+     "expr": "sum by (workspace_id) (max without (instance) (rcd_ai_tokens_last_day))",
      "legendFormat": "{{workspace_id}}"
     }
    ],
@@ -594,7 +594,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum by (source, category) (rcd_findings_decided_last_week{decision=\"confirmed\"}) / sum by (source, category) (rcd_findings_decided_last_week)",
+     "expr": "sum by (source, category) (max without (instance) (rcd_findings_decided_last_week{decision=\"confirmed\"})) / sum by (source, category) (max without (instance) (rcd_findings_decided_last_week))",
      "legendFormat": "{{source}} {{category}}"
     }
    ],
@@ -630,7 +630,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "rcd_database_connections",
+     "expr": "max without (instance) (rcd_database_connections)",
      "legendFormat": "{{kind}}"
     },
     {
@@ -639,7 +639,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "rcd_database_pool",
+     "expr": "sum without (instance) (rcd_database_pool)",
      "legendFormat": "API pool {{kind}}"
     }
    ],

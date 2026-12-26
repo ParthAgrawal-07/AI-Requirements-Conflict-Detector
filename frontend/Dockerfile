@@ -19,7 +19,7 @@ COPY . .
 ARG VITE_API_BASE_URL=""
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 
-RUN npm run build
+RUN npm run build && node scripts/precompress.mjs dist
 
 
 FROM caddy:2.8-alpine AS prod

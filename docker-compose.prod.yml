@@ -27,6 +27,8 @@ services:
 
   backend:
     image: rcd-backend
+    deploy:
+      replicas: ${API_REPLICAS:-1}   # Caddy shares the requests out between them (ADR-62)
     build:
       args:
         INSTALL_DEV: "0"
@@ -55,6 +57,8 @@ services:
 
   # The image's healthcheck calls the API on :8000, which neither the worker nor beat serves.
   worker:
+    deploy:
+      replicas: ${WORKER_REPLICAS:-1}
     environment:
       RELEASE: ${RELEASE_SHA:-}
     volumes: !override

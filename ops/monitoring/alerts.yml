@@ -1,16 +1,18 @@
 # What somebody should be told about (ADR-45). Every alert says what people notice and where to look;
 # docs/engineering/monitoring.md has the first steps for each. Tested by alerts.test.yml.
+# Several API containers read the same numbers from the database, hence `max without (instance)`.
 groups:
   - name: coherespace
     rules:
       - alert: ApiDown
-        expr: up{job="api"} == 0
+        # A container that is gone has no address any more, so nobody is left to be "down".
+        expr: up{job="api"} == 0 or absent(up{job="api"})
         for: 3m
         labels: {severity: critical}
         annotations:
           summary: The API does not answer
       - alert: PartDown
-        expr: rcd_component_up == 0
+        expr: min without (instance) (rcd_component_up) == 0
         for: 10m
         labels: {severity: critical}
         annotations:
@@ -31,48 +33,55 @@ groups:
         annotations:
           summary: "One API request in twenty takes longer than {{ $value | humanizeDuration }}"
       - alert: JobsWaiting
-        expr: rcd_oldest_waiting_job_seconds > 600
+        expr: max without (instance) (rcd_oldest_waiting_job_seconds) > 600
         for: 5m
         labels: {severity: critical}
         annotations:
           summary: "An upload has waited {{ $value | humanizeDuration }} for a worker"
       - alert: JobsGaveUp
-        expr: rcd_background_jobs{status="failed"} - rcd_background_jobs{status="failed"} offset 1h > 0
+        expr: |
+          max without (instance) (rcd_background_jobs{status="failed"})
+            - max without (instance) (rcd_background_jobs{status="failed"} offset 1h) > 0
         labels: {severity: warning}
         annotations:
           summary: "{{ $value }} background jobs gave up in the last hour"
       - alert: UploadsFailing
         expr: |
-          rcd_documents_uploaded_last_day{status="failed"} >= 3
-          and rcd_documents_uploaded_last_day{status="failed"}
-            / ignoring (status) group_left () sum without (status) (rcd_documents_uploaded_last_day) > 0.2
+          max without (instance) (rcd_documents_uploaded_last_day{status="failed"}) >= 3
+          and max without (instance) (rcd_documents_uploaded_last_day{status="failed"})
+            / ignoring (status) group_left ()
+              sum without (status) (max without (instance) (rcd_documents_uploaded_last_day)) > 0.2
         for: 10m
         labels: {severity: warning}
         annotations:
           summary: "{{ $value }} of today's uploads could not be read"
       - alert: AnalysisSlow
-        expr: rcd_analysis_duration_seconds{quantile="0.95"} > 900
+        expr: max without (instance) (rcd_analysis_duration_seconds{quantile="0.95"}) > 900
         for: 30m
         labels: {severity: warning}
         annotations:
           summary: "Analyses take up to {{ $value | humanizeDuration }}"
       - alert: AiFailing
         expr: |
-          sum by (job) (rcd_ai_calls_last_15m{status="failed"})
-            > 0.5 * sum by (job) (rcd_ai_calls_last_15m{status=~"ok|failed"})
-          and sum by (job) (rcd_ai_calls_last_15m{status="failed"}) >= 5
+          sum by (job) (max without (instance) (rcd_ai_calls_last_15m{status="failed"}))
+            > 0.5 * sum by (job) (max without (instance) (rcd_ai_calls_last_15m{status=~"ok|failed"}))
+          and sum by (job) (max without (instance) (rcd_ai_calls_last_15m{status="failed"})) >= 5
         for: 15m
         labels: {severity: warning}
         annotations:
           summary: More than half of the calls to the AI provider fail
       - alert: PeopleKeepReconnecting
-        expr: rate(rcd_live_connections_opened_total[10m]) * 60 > 2 * clamp_min(rcd_live_connections, 5)
+        expr: |
+          sum without (instance) (rate(rcd_live_connections_opened_total[10m])) * 60
+            > 2 * clamp_min(sum without (instance) (rcd_live_connections), 5)
         for: 10m
         labels: {severity: warning}
         annotations:
           summary: Live connections break and are opened again and again
       - alert: DatabaseConnections
-        expr: rcd_database_connections{kind="used"} / ignoring (kind) rcd_database_connections{kind="allowed"} > 0.8
+        expr: |
+          max without (instance) (rcd_database_connections{kind="used"})
+            / ignoring (kind) max without (instance) (rcd_database_connections{kind="allowed"}) > 0.8
         for: 10m
         labels: {severity: critical}
         annotations:

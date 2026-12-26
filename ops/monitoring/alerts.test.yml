@@ -25,7 +25,7 @@ tests:
   - name: each fault says so
     interval: 1m
     input_series:
-      - {series: 'up{job="api"}', values: "1x60"}
+      - {series: 'up{job="api"}', values: "1x120"}
       - {series: 'rcd_component_up{job="api", component="document_extraction"}', values: "0x120"}
       - {series: 'rcd_oldest_waiting_job_seconds{job="api"}', values: "0+60x120"}
       - {series: 'rcd_background_jobs{job="api", status="failed"}', values: "1x60 3x60"}
@@ -75,3 +75,30 @@ tests:
         exp_alerts:
           - exp_labels: {severity: critical, job: api, instance: "backend:8000"}
             exp_annotations: {summary: The API does not answer}
+
+  - name: the last API container has no address any more
+    interval: 1m
+    input_series:
+      - {series: 'up{job="api", instance="10.0.0.5:8000"}', values: "1x5 stale"}
+    alert_rule_test:
+      - {eval_time: 5m, alertname: ApiDown, exp_alerts: []}
+      - eval_time: 10m
+        alertname: ApiDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: api}
+            exp_annotations: {summary: The API does not answer}
+
+  - name: two API containers report one fault once
+    interval: 1m
+    input_series:
+      - {series: 'up{job="api", instance="10.0.0.5:8000"}', values: "1x60"}
+      - {series: 'up{job="api", instance="10.0.0.6:8000"}', values: "1x60"}
+      - {series: 'rcd_oldest_waiting_job_seconds{job="api", instance="10.0.0.5:8000"}', values: "900x60"}
+      - {series: 'rcd_oldest_waiting_job_seconds{job="api", instance="10.0.0.6:8000"}', values: "905x60"}
+      - {series: 'rcd_ai_calls_last_15m{job="api", instance="10.0.0.5:8000", model="m", status="failed"}', values: "3x60"}
+      - {series: 'rcd_ai_calls_last_15m{job="api", instance="10.0.0.6:8000", model="m", status="failed"}', values: "3x60"}
+    promql_expr_test:
+      - expr: 'count by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 40m
+        exp_samples: # three failed calls seen by two containers are three, not six
+          - {labels: '{alertname="JobsWaiting"}', value: 1}
