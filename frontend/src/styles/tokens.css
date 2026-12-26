@@ -13,11 +13,44 @@
   font-display: swap;
 }
 
+/* While the two fonts load, Arial and Times stand in at the width and height of the real ones, so
+   nothing moves when they arrive. Values: average letter width of English text, and the fonts' own
+   ascent and descent, divided by size-adjust. A device without these two uses the next in the list. */
+@font-face {
+  font-family: "Instrument Sans stand-in";
+  src: local("Arial"), local("ArialMT");
+  font-weight: 400 500;
+  size-adjust: 103.25%;
+  ascent-override: 93.95%;
+  descent-override: 24.21%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Instrument Sans stand-in";
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  font-weight: 600 700;
+  size-adjust: 98.15%;
+  ascent-override: 98.83%;
+  descent-override: 25.47%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Newsreader stand-in";
+  src: local("Times New Roman Italic"), local("TimesNewRomanPS-ItalicMT");
+  font-style: italic;
+  size-adjust: 97.93%;
+  ascent-override: 75.06%;
+  descent-override: 27.06%;
+  line-gap-override: 0%;
+}
+
 :root {
   color-scheme: light;
 
-  --font-sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Newsreader", Georgia, serif;
+  --font-sans: "Instrument Sans", "Instrument Sans stand-in", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Newsreader", "Newsreader stand-in", Georgia, serif;
   /* Only for what is typed or copied character by character: codes, keys, secrets. */
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 

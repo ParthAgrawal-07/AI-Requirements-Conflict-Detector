@@ -87,6 +87,20 @@ describe("ChangeRequestList (US-33)", () => {
     expect(within(others).getByText("Waiting for the reviewers")).toBeInTheDocument();
   });
 
+  it("asks the server once when the list names the reviewers itself", async () => {
+    const { calls } = mockApi({
+      "GET /api/v1/me/permissions": permissions([]),
+      "GET /api/v1/projects/p1/change-requests": page([
+        change({ review_requests: [{ reviewer: ME, required: true, reason: "owner", approved: false }] }),
+        change({ id: "cr2", key: "RCR-2", review_requests: [] }),
+      ]),
+    });
+    renderWithProviders(<ChangeRequestList />, LIST);
+    const mine = await screen.findByRole("region", { name: "Waiting for your review" });
+    expect(within(mine).getAllByRole("link", { name: /^Review / })).toHaveLength(1);
+    expect(calls.filter((call) => call.path.includes("/reviews"))).toEqual([]);
+  });
+
   it("lists requests with their kind, status, reason and proposer, and filters by status", async () => {
     const { calls } = mockApi({
       "GET /api/v1/projects/p1/change-requests": {
