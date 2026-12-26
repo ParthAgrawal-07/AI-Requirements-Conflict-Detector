@@ -157,7 +157,7 @@ describe("GraphCanvas", () => {
     expect(card(container, "a")).toHaveTextContent("AApprovedSessions end after 5 minutes.ProtectedUnclear wording2 issues");
     expect(card(container, "b")).toHaveTextContent("UnnumberedUnder ReviewMissing details1 issueConstraint");
     expect(card(container, "a")).toHaveClass("in-conflict", "state-approved");
-    expect(card(container, "a").style.transform).toBe("translate(82px, 40px)");
+    expect(card(container, "a").style.transform).toBe("translate(82px, 43px)");
   });
 
   it("moves its cards with the view, and shows only the IDs from afar", () => {
@@ -173,7 +173,7 @@ describe("GraphCanvas", () => {
     });
     expect(layer).not.toHaveClass("far");
     act(() => {
-      cy().getElementById("a").position({ x: 118, y: 60 });
+      cy().getElementById("a").position({ x: 118, y: 57 });
       cy().getElementById("a").emit("drag");
     });
     expect(card(container, "a").style.transform).toBe("translate(0px, 0px)");

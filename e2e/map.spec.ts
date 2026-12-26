@@ -96,7 +96,7 @@ test("the map can be read without opening anything", async ({ page }, info) => {
 
 test("a card opens its requirement, and one requirement can be looked at alone", async ({ page }, info) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await openMap(page);
+  const base = await openMap(page);
   const card = page.locator(".map-card").first();
   const id = await card.locator("strong").innerText();
   const box = await card.boundingBox();
@@ -108,9 +108,9 @@ test("a card opens its requirement, and one requirement can be looked at alone",
   await expect(drawer.getByRole("heading", { name: id, exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
 
-  await page.getByLabel("See one requirement and what it is related to").fill("REQ-001");
-  await page.locator(".map-explore").getByRole("option", { name: /^REQ-001 / }).click();
-  await expect(page.getByText(/^Showing REQ-001 and 3 related to it/)).toBeVisible();
+  // Choosing it in the search box is in a11y.spec.ts; an ID can occur twice in a project.
+  await page.goto(`${base}/map?around=${await card.getAttribute("data-id")}`);
+  await expect(page.getByText(`Showing ${id} and 3 related to it.`)).toBeVisible();
   await picture(page, info, "map-one-requirement");
   await page.getByRole("button", { name: "Show the whole map" }).click();
   await page.getByText("More filters").click();

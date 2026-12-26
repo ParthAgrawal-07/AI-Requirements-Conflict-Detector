@@ -7,7 +7,7 @@
 
 import type { EdgeKind, GraphEdge, GraphNode } from "./api";
 
-export const CARD = { w: 236, h: 120 };
+export const CARD = { w: 236, h: 114 };
 /** Room between two columns for the words on a line, and between two rows. */
 const GAP = { x: 148, y: 32 };
 const GROUP_GAP = { x: 72, y: 60 };
@@ -155,8 +155,8 @@ export function arrange(ids: readonly string[], all: readonly Tie[]): Map<string
   const loose = ids.filter((id) => !ties.has(id));
   const cell = { w: CARD.w + LOOSE_GAP, h: CARD.h + LOOSE_GAP };
   const area = blocks.reduce((sum, b) => sum + (b.w + GROUP_GAP.x) * (b.h + GROUP_GAP.y), loose.length * cell.w * cell.h);
-  // A little wider than high, like the frame it is shown in.
-  const width = Math.max(MIN_WIDTH, Math.sqrt(area * 1.7), ...blocks.map((b) => b.w));
+  // As wide as the frame at a readable size, so one reads downwards; only a large map is wider.
+  const width = Math.max(MIN_WIDTH, Math.sqrt(area * 0.6), ...blocks.map((b) => b.w));
 
   const result = new Map<string, Point>();
   let x = 0;

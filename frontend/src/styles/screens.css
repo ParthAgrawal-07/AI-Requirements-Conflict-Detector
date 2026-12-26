@@ -302,7 +302,7 @@ span.lint-warning { color: var(--proposed); }
 /* The cards lie over the canvas, which draws the lines and handles the pointer. The layer is
    moved and scaled as a whole; each card's size is CARD in features/map/layout.ts. */
 .map-cards { position: absolute; inset: 0 auto auto 0; width: 0; height: 0; transform-origin: 0 0; pointer-events: none; }
-.map-card { position: absolute; width: 236px; height: 120px; display: flex; flex-direction: column; padding: 9px 12px 8px; background: var(--paper-raised); border: 1.5px solid var(--line-strong); border-radius: 10px; font-size: var(--text-sm); line-height: 1.35; transition: opacity var(--dur-1) ease; }
+.map-card { position: absolute; width: 236px; height: 114px; display: flex; flex-direction: column; padding: 9px 12px 8px; background: var(--paper-raised); border: 1.5px solid var(--line-strong); border-radius: 10px; font-size: var(--text-sm); line-height: 1.35; transition: opacity var(--dur-1) ease; }
 .map-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; margin-bottom: 5px; }
 .map-card-head > strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm); font-weight: 660; font-variant-numeric: tabular-nums; }
 .map-card .badge { flex: none; padding: 1px 6px; font-size: 11px; }
