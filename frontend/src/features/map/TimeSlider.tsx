@@ -18,7 +18,7 @@ export function TimeSlider({ points, value, onChange }: TimeSliderProps) {
   if (points.length < 2) {
     return (
       <p className="muted small time-slider-empty">
-        The time slider fills in as changes are merged into the baseline and baselines are frozen.
+        Once a change is merged or a baseline is frozen, you can look at earlier versions of the map here.
       </p>
     );
   }
@@ -31,7 +31,7 @@ export function TimeSlider({ points, value, onChange }: TimeSliderProps) {
   return (
     <div className="time-slider">
       <label htmlFor="map-time" className="small">
-        Map at
+        Go back in time
       </label>
       <input
         id="map-time"

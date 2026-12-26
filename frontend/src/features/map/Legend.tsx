@@ -1,31 +1,27 @@
-/** What the map's shapes, borders and lines mean, in words (US-14, NFR-29: never colour alone). */
+import { Icon } from "../../components/Icon";
+
+/** How to read the map, in words (US-14, NFR-29: never colour alone). The lines are explained by
+ *  the key beside it, and every card and line also says in words what it is. */
 export function Legend() {
   return (
     <details className="map-legend">
-      <summary>Legend</summary>
+      <summary>
+        <Icon name="help" size={15} />
+        How to read this map
+      </summary>
       <dl>
-        <dt>Colour</dt>
-        <dd>
-          <span className="swatch swatch-approved">Approved</span> <span className="swatch swatch-proposed">Proposed</span>{" "}
-          <span className="swatch swatch-review">Under review</span> <span className="swatch swatch-conflict">Open conflict</span>{" "}
-          <span className="swatch swatch-retired">Rejected / deprecated</span>
-        </dd>
-        <dt>Shape</dt>
-        <dd>Rounded box: functional · oval: non-functional · diamond: constraint</dd>
-        <dt>Border</dt>
-        <dd>Solid: approved or implemented · dashed: proposed or under review · dotted: rejected or deprecated · thick: protected</dd>
-        <dt>Lines</dt>
-        <dd>
-          <span className="legend-line legend-conflict" aria-hidden="true" /> Solid red: conflict ·{" "}
-          <span className="legend-line legend-duplicate" aria-hidden="true" /> dashed teal: possible
-          duplicate · arrow: depends on ·{" "}
-          <span className="legend-swatch legend-line legend-link" aria-hidden="true" /> grey dotted: a link a person
-          added · thicker: high severity
-        </dd>
-        <dt>Badges</dt>
-        <dd>“?” after the ID: ambiguous wording · “…”: missing information</dd>
-        <dt>Hover</dt>
-        <dd>Point at a requirement to light up what it is connected to.</dd>
+        <dt>A card</dt>
+        <dd>One requirement: its ID, its state and what it says. Click it for everything about it.</dd>
+        <dt>A red card</dt>
+        <dd>It conflicts with another requirement and somebody still has to decide which one holds.</dd>
+        <dt>A dashed border</dt>
+        <dd>Not agreed yet: the requirement is proposed or under review.</dd>
+        <dt>A line</dt>
+        <dd>Two requirements are related, and the words on it say how. A thick line is a serious finding.</dd>
+        <dt>An arrow</dt>
+        <dd>It points at the requirement that has to be there first.</dd>
+        <dt>Moving around</dt>
+        <dd>Drag the background to move, scroll to zoom. Point at a card to light up what it is related to. Drag a card to put it somewhere else, for everyone.</dd>
       </dl>
     </details>
   );

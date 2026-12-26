@@ -21,9 +21,9 @@ export interface PreviewLayerProps {
 }
 
 const LAYER_TEXT: { key: keyof Layers; label: string; hint: string }[] = [
-  { key: "baseline", label: "Baseline", hint: "Approved and implemented (solid)" },
-  { key: "proposed", label: "Proposed", hint: "Proposed and under review (dashed)" },
-  { key: "preview", label: "Preview", hint: "What a change or a draft would do (ghost)" },
+  { key: "baseline", label: "Approved", hint: "Approved and implemented requirements" },
+  { key: "proposed", label: "Proposed", hint: "Requirements that are proposed or under review" },
+  { key: "preview", label: "Preview a change", hint: "What an open change request or a draft would do to the map" },
 ];
 
 /** The map's layers (Pranshu — US-50, FR-85, SX-17): Baseline, Proposed — on by default — and
@@ -99,7 +99,7 @@ function PreviewSentences({ preview, draft }: { preview?: GraphPreview; draft: D
         {preview.sentences.map((sentence) => (
           <p key={sentence}>{sentence}</p>
         ))}
-        {preview.checks_pending && <p className="muted">The ghost edges appear when the checks finish.</p>}
+        {preview.checks_pending && <p className="muted">New relationships appear when the checks finish.</p>}
       </div>
     );
   }

@@ -1,5 +1,5 @@
 // Coverage for the map canvas (US-14, US-50, US-55): elements are added, changed and removed by id,
-// only unplaced nodes are laid out, and taps, hovers and drags reach the page. jsdom has no canvas,
+// a card lies over each requirement, and taps, hovers and drags reach the page. jsdom has no canvas,
 // so Cytoscape runs headless here with the component's real handlers and stylesheet.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, render } from "@testing-library/react";
@@ -96,11 +96,12 @@ describe("toElements", () => {
     );
     const byId = new Map(elements.map((e) => [String(e.data.id), e]));
     expect(byId.get("cluster:Ops")?.classes).toBe("cluster");
-    expect(byId.get("a")?.data).toMatchObject({ label: "—", req_type: "", parent: "cluster:Ops" });
+    expect(byId.get("a")?.data).toMatchObject({ label: "—", parent: "cluster:Ops" });
     expect(byId.get("a")?.classes).toBe("state-approved protected posted preview-affected");
     expect(byId.get("b")?.classes).toBe("state-under_review in-conflict preview-removed");
     expect(byId.get("b")?.data.parent).toBeUndefined();
-    expect(byId.get("c")?.data.label).toBe("C ? …");
+    expect(byId.get("e1")?.data.label).toBe("refines");
+    expect(byId.get("e2")?.data.label).toBe("conflicts with");
     expect(byId.get("e1")?.classes).toBe("kind-link status-flagged human link-refines");
     expect(byId.get("e2")?.classes).toBe("kind-conflict status-flagged high preview-fade");
     expect(byId.has("e3")).toBe(false);
@@ -127,53 +128,91 @@ describe("toElements", () => {
     const ghostEdges = elements.filter((element) => element.group === "edges");
     expect(ghostEdges).toHaveLength(1);
     expect(ghostEdges[0]).toMatchObject({
-      data: { source: DRAFT_NODE_ID, target: "b" },
+      data: { source: DRAFT_NODE_ID, target: "b", label: "would conflict with" },
       classes: "kind-conflict preview-ghost",
     });
   });
 });
 
 describe("GraphCanvas", () => {
-  it("lays out a new map, saves the positions and describes itself", () => {
-    const onMoved = vi.fn();
-    const { getByRole } = render(
+  const cards = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".map-card")];
+  const card = (root: HTMLElement, id: string) => cards(root).find((c) => c.dataset.id === id) as HTMLElement;
+
+  it("lays a readable card over each requirement and describes itself", () => {
+    const { container, getByRole } = render(
       <GraphCanvas
         {...props({
-          nodes: [node("a", { x: null, y: null }), node("b", { x: null, y: null })],
-          edges: [edge("e1", "a", "b")],
-          onMoved,
+          nodes: [
+            node("a", { x: 200, y: 100, is_protected: true, open_issues: 2 }),
+            node("b", { x: 600, y: 100, state: "Under_Review", label: null, open_issues: 1, req_type: "constraint" }),
+          ],
+          edges: [edge("e1", "a", "b"), edge("e2", "a", "a", { kind: "ambiguous" }), edge("e3", "b", "b", { kind: "incomplete" })],
+          texts: new Map([["a", "Sessions end after 5 minutes."]]),
         })}
       />,
     );
     expect(getByRole("img")).toHaveAccessibleName(
-      "Requirements map: 2 requirements, 1 relationships. The table view lists the same data.",
+      "Requirements map: 2 requirements, 3 relationships. The table view lists the same data.",
     );
-    expect(cy().nodes()).toHaveLength(2);
-    expect(onMoved).toHaveBeenCalledOnce();
-    expect(onMoved.mock.calls[0][0].map((p: { requirement_id: string }) => p.requirement_id).sort()).toEqual([
-      "a",
-      "b",
-    ]);
+    expect(card(container, "a")).toHaveTextContent("AApprovedSessions end after 5 minutes.ProtectedUnclear wording2 issues");
+    expect(card(container, "b")).toHaveTextContent("UnnumberedUnder ReviewMissing details1 issueConstraint");
+    expect(card(container, "a")).toHaveClass("in-conflict", "state-approved");
+    expect(card(container, "a").style.transform).toBe("translate(82px, 43px)");
   });
 
-  it("places only newcomers beside the existing layout, and updates and removes by id", () => {
+  it("moves its cards with the view, and shows only the IDs from afar", () => {
+    const { container, getByRole } = render(<GraphCanvas {...props({ nodes: [node("a")] })} />);
+    const layer = container.querySelector<HTMLElement>(".map-cards");
+    act(() => {
+      cy().viewport({ zoom: 0.4, pan: { x: 7, y: 9 } });
+    });
+    expect(layer).toHaveClass("far");
+    expect(layer?.style.transform).toBe("translate(7px, 9px) scale(0.4)");
+    act(() => {
+      cy().zoom(1);
+    });
+    expect(layer).not.toHaveClass("far");
+    act(() => {
+      cy().getElementById("a").position({ x: 118, y: 57 });
+      cy().getElementById("a").emit("drag");
+    });
+    expect(card(container, "a").style.transform).toBe("translate(0px, 0px)");
+    for (const name of ["Zoom in", "Zoom out", "Show all"]) {
+      expect(() => act(() => getByRole("button", { name }).click())).not.toThrow();
+    }
+  });
+
+  it("leads a line round the cards between two others of its column", () => {
+    const column = [node("a", { x: 0, y: 0 }), node("b", { x: 0, y: 136 }), node("c", { x: 0, y: 272 })];
+    render(<GraphCanvas {...props({ nodes: column, edges: [edge("ab", "a", "b"), edge("ac", "a", "c")] })} />);
+    expect(cy().getElementById("ab").hasClass("round")).toBe(false);
+    expect(cy().getElementById("ac").hasClass("round")).toBe(true);
+  });
+
+  it("offers to tidy up and to undo it only where the layout can change", () => {
+    const onTidy = vi.fn();
+    const onUndoTidy = vi.fn();
+    const { getByRole, queryByRole, rerender } = render(<GraphCanvas {...props({ nodes: [node("a")] })} />);
+    expect(queryByRole("button", { name: "Tidy up" })).toBeNull();
+    rerender(<GraphCanvas {...props({ nodes: [node("a")], onTidy, onUndoTidy })} />);
+    act(() => getByRole("button", { name: "Tidy up" }).click());
+    act(() => getByRole("button", { name: "Undo tidy" }).click());
+    expect(onTidy).toHaveBeenCalledOnce();
+    expect(onUndoTidy).toHaveBeenCalledOnce();
+  });
+
+  it("adds, updates and removes by id", () => {
     const onMoved = vi.fn();
     const a = node("a", { x: 0, y: 0 });
     const b = node("b", { x: 100, y: 0 });
+    const c = node("c", { x: 900, y: 0 });
     const { rerender } = render(<GraphCanvas {...props({ nodes: [a, b], onMoved })} />);
-    expect(onMoved).not.toHaveBeenCalled();
-
-    const fresh = node("c", { x: null, y: null });
-    rerender(<GraphCanvas {...props({ nodes: [a, b, fresh], onMoved: null })} />);
-    rerender(<GraphCanvas {...props({ nodes: [a, b, fresh], onMoved })} />);
-    const d = node("d", { x: null, y: null });
-    rerender(<GraphCanvas {...props({ nodes: [a, b, fresh, d], onMoved })} />);
-    expect(onMoved).toHaveBeenCalledWith([expect.objectContaining({ requirement_id: "d" })]);
-    expect(cy().getElementById("d").position("x")).toBeGreaterThan(100);
+    rerender(<GraphCanvas {...props({ nodes: [a, b, c], onMoved })} />);
+    expect(cy().getElementById("c").position("x")).toBe(900);
 
     rerender(
       <GraphCanvas
-        {...props({ nodes: [{ ...a, state: "Deprecated", x: 5, y: 6 }, b, fresh, d], edges: [edge("e1", "a", "b")], onMoved })}
+        {...props({ nodes: [{ ...a, state: "Deprecated", x: 5, y: 6 }, b, c], edges: [edge("e1", "a", "b")], onMoved })}
       />,
     );
     expect(cy().getElementById("a").hasClass("state-deprecated")).toBe(true);
@@ -193,13 +232,15 @@ describe("GraphCanvas", () => {
     expect(cy().getElementById("e1").nonempty()).toBe(false);
   });
 
-  it("opens a saved map framed on all of it when a requirement arrived since", () => {
-    const saved = [node("a", { x: 0, y: 0 }), node("b", { x: 100, y: 0 })];
-    render(<GraphCanvas {...props({ nodes: saved, onMoved: vi.fn() })} />);
-    const framed = cy().zoom();
-    render(<GraphCanvas {...props({ nodes: [...saved, node("c", { x: null, y: null })], onMoved: vi.fn() })} />);
-    expect(cy().zoom()).toBe(framed);
-    expect(cy().zoom()).not.toBe(1); // the library's own default
+  it("moves the view to a new subject", () => {
+    const { rerender } = render(<GraphCanvas {...props({ nodes: [node("a")], subject: "one" })} />);
+    act(() => {
+      cy().viewport({ zoom: 0.3, pan: { x: 5000, y: 5000 } });
+    });
+    rerender(<GraphCanvas {...props({ nodes: [node("a")], subject: "one" })} />);
+    expect(cy().zoom()).toBe(0.3);
+    rerender(<GraphCanvas {...props({ nodes: [node("a")], subject: "two" })} />);
+    expect(cy().zoom()).toBeGreaterThanOrEqual(0.8);
   });
 
   it("moves nodes between clusters and draws ghosts that are never laid out", () => {
@@ -310,6 +351,14 @@ describe("GraphCanvas", () => {
 
     rerender(<GraphCanvas {...props({ nodes, edges, focusId: "gone" })} />);
     expect(cy().elements(".faded")).toHaveLength(0);
+  });
+
+  it("opens on the requirement in focus when the whole map is too large to read", () => {
+    const far = Array.from({ length: 40 }, (_, i) => node(`n${i}`, { x: i * 400, y: 0 }));
+    render(<GraphCanvas {...props({ nodes: far, focusId: "n30" })} />);
+    const { x1, x2 } = cy().extent();
+    expect(cy().zoom()).toBe(0.8);
+    expect((x1 + x2) / 2).toBeCloseTo(12_000);
   });
 
   it("destroys the canvas on unmount", () => {

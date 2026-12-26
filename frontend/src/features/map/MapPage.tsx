@@ -9,7 +9,7 @@ import { Loading } from "../../components/Loading";
 import { ChangesPanel } from "../analytics/ChangesPanel";
 import { useMembers } from "../channels/api";
 import { RequirementPicker } from "../requirements/RequirementPicker";
-import { useGraph, useSavePositions, type EdgeKind, type GraphNode } from "./api";
+import { useGraph, useSavePositions, useStatements, type EdgeKind, type GraphEdge, type GraphNode } from "./api";
 import { ChangesFeed } from "./ChangesFeed";
 import { neighbourhood } from "./explore";
 import { FullScreenButton } from "./FullScreenButton";
@@ -23,24 +23,33 @@ import {
   useRevisions,
   type DraftPreview,
 } from "./history";
+import { arrange, arrangeBy } from "./layout";
 import { Legend } from "./Legend";
+import { MapKey } from "./MapKey";
 import { NodeDrawer } from "./NodeDrawer";
 import { PreviewLayer, type Layers } from "./PreviewLayer";
 import { TableView } from "./TableView";
 import { TimeSlider } from "./TimeSlider";
 import { useGraphDeltas } from "./useGraphDeltas";
+import { useMapLayout } from "./useMapLayout";
 
-const KIND_FILTERS: { kinds: EdgeKind[]; label: string }[] = [
-  { kinds: ["conflict"], label: "Conflicts" },
-  { kinds: ["duplicate"], label: "Duplicates" },
-  { kinds: ["depends_on"], label: "Dependencies" },
-  { kinds: ["ambiguous", "incomplete"], label: "Ambiguous / incomplete" },
-  { kinds: ["link"], label: "Human links" },
-];
 const BASELINE_STATES = new Set(["Approved", "Implemented"]);
 const PROPOSED_STATES = new Set(["Proposed", "Under_Review"]);
 const CLUSTER_ABOVE = 300; // nodes: above this the map opens clustered by group (US-50)
 type GroupBy = "" | "group" | "type" | "owner";
+const NO_NODES: GraphNode[] = [];
+const NO_EDGES: GraphEdge[] = [];
+const OPEN: ReadonlySet<GraphEdge["status"]> = new Set(["flagged", "confirmed", "reclassified"]);
+
+function summary(nodes: readonly GraphNode[], edges: readonly GraphEdge[]): string {
+  const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const conflicts = edges.filter((edge) => edge.kind === "conflict" && OPEN.has(edge.status)).length;
+  const total = count(nodes.length, "requirement", "requirements");
+  if (nodes.length === 0) return total;
+  return conflicts === 0
+    ? `${total}, no open conflicts between them`
+    : `${total}, ${count(conflicts, "open conflict", "open conflicts")} to settle`;
+}
 
 /** The live requirements map (US-14, interface design §9): requirements and their relationships,
  *  kept current by graph.delta, with filters, search, focus mode, the written feed and a table view.
@@ -54,6 +63,7 @@ export function MapPage() {
   const { feed, pulsing } = useGraphDeltas(projectId);
   const { can } = usePermissions({ projectId });
   const save = useSavePositions(projectId);
+  const { data: said } = useStatements(projectId);
   const members = useMembers(workspaceId);
   const names = useMemo(
     () => new Map((members.data ?? []).map((m) => [m.user.id, m.user.full_name])),
@@ -62,6 +72,8 @@ export function MapPage() {
 
   const [hiddenKinds, setHiddenKinds] = useState<Set<EdgeKind>>(new Set());
   const [showRetired, setShowRetired] = useState(false);
+  const [showUnrelated, setShowUnrelated] = useState(true);
+  const [changesOpen, setChangesOpen] = useState(false);
   const [layers, setLayers] = useState<Layers>({
     baseline: true,
     proposed: true, // on by default (SX-17)
@@ -108,30 +120,40 @@ export function MapPage() {
     });
 
   const data = readOnly ? historic.data : graph.data;
-  const { nodes, edges } = useMemo(() => {
-    if (!data) return { nodes: [], edges: [] };
+  const mayMove = !readOnly && can("req.comment");
+  const layout = useMapLayout(data?.nodes ?? NO_NODES, data?.edges ?? NO_EDGES, mayMove ? save.mutate : null);
+
+  // What the filters leave: the key counts these, and hides some of their lines.
+  const { shown, between } = useMemo(() => {
+    if (!data) return { shown: NO_NODES, between: NO_EDGES };
     const term = search.trim().toLowerCase();
-    const shown = data.nodes.filter(
+    const kept = data.nodes.filter(
       (node) =>
         (layers.baseline || !BASELINE_STATES.has(node.state)) &&
         (layers.proposed || !PROPOSED_STATES.has(node.state)) &&
         (showRetired || BASELINE_STATES.has(node.state) || PROPOSED_STATES.has(node.state)) &&
         (!group || node.group === group) &&
         (!owner || node.owner_id === owner) &&
-        (!term || (node.label ?? "").toLowerCase().includes(term)),
+        (!term || `${node.label ?? ""} ${said?.get(node.id) ?? ""}`.toLowerCase().includes(term)),
     );
     if (aroundId) {
-      const kinds = data.edges.filter((edge) => !hiddenKinds.has(edge.kind));
-      return neighbourhood(shown, kinds, aroundId, depth);
+      const near = neighbourhood(kept, data.edges, aroundId, depth);
+      return { shown: near.nodes, between: near.edges };
     }
-    const ids = new Set(shown.map((node) => node.id));
-    return {
-      nodes: shown,
-      edges: data.edges.filter(
-        (edge) => !hiddenKinds.has(edge.kind) && ids.has(edge.source) && ids.has(edge.target),
-      ),
-    };
-  }, [data, hiddenKinds, showRetired, layers, group, owner, search, aroundId, depth]);
+    const ids = new Set(kept.map((node) => node.id));
+    return { shown: kept, between: data.edges.filter((edge) => ids.has(edge.source) && ids.has(edge.target)) };
+  }, [data, showRetired, layers, group, owner, search, said, aroundId, depth]);
+  const related = useMemo(
+    () => new Set(between.filter((edge) => edge.source !== edge.target).flatMap((edge) => [edge.source, edge.target])),
+    [between],
+  );
+  const visible = useMemo(() => {
+    const edges = between.filter((edge) => !hiddenKinds.has(edge.kind));
+    if (aroundId) return neighbourhood(shown, edges, aroundId, depth);
+    // One that was opened by a link is shown whatever the key says.
+    const nodes = showUnrelated ? shown : shown.filter((node) => related.has(node.id) || node.id === focusId);
+    return { nodes, edges };
+  }, [shown, between, related, hiddenKinds, showUnrelated, aroundId, depth, focusId]);
   const groups = useMemo(
     () => [...new Set((data?.nodes ?? []).map((n) => n.group).filter((g): g is string => Boolean(g)))].sort(),
     [data],
@@ -142,7 +164,7 @@ export function MapPage() {
     if (changeRequestId) return preview.data ? overlayOf(preview.data) : null;
     return draft ? draftOverlay(draft) : null;
   }, [layers.preview, readOnly, changeRequestId, preview.data, draft]);
-  const effectiveGroupBy: GroupBy = groupBy ?? (nodes.length > CLUSTER_ABOVE ? "group" : "");
+  const effectiveGroupBy: GroupBy = groupBy ?? (shown.length > CLUSTER_ABOVE ? "group" : "");
   const groupOf = useMemo(() => {
     if (!effectiveGroupBy) return null;
     return (node: GraphNode): string | null => {
@@ -151,6 +173,19 @@ export function MapPage() {
       return node.owner_id ? (names.get(node.owner_id) ?? "Another member") : "Unassigned";
     };
   }, [effectiveGroupBy, names]);
+
+  // The shared layout, or one of its own for a view that is not the whole map: around one
+  // requirement, or in groups. Those are never saved.
+  const ownLayout = Boolean(aroundId) || groupOf !== null;
+  const { nodes, edges } = useMemo(() => {
+    let places = layout.places;
+    if (groupOf) places = arrangeBy(visible.nodes, visible.edges, groupOf);
+    else if (aroundId) places = arrange(visible.nodes.map((node) => node.id), visible.edges);
+    return {
+      nodes: visible.nodes.map((node) => ({ ...node, ...places.get(node.id) })),
+      edges: visible.edges,
+    };
+  }, [visible, layout.places, groupOf, aroundId]);
 
   const toggleKinds = (values: EdgeKind[]) => {
     const next = new Set(hiddenKinds);
@@ -169,12 +204,16 @@ export function MapPage() {
           <p className="page-sub">
             {data
               ? readOnly
-                ? `${data.nodes.length} requirements · ${historic.data?.label ?? ""} (read-only)`
-                : `${data.nodes.length} requirements · revision ${graph.data?.revision ?? ""}`
-              : "Requirements and how they hang together"}
+                ? `The map as it was at ${historic.data?.label ?? "that point"}. It cannot be changed, and the cards show today's wording.`
+                : summary(data.nodes, data.edges)
+              : "Requirements and how they are related"}
           </p>
         </div>
         <div className="page-actions">
+          <Button aria-expanded={changesOpen} onClick={() => setChangesOpen(!changesOpen)}>
+            <Icon name="clock" />
+            Latest changes
+          </Button>
           <Button aria-pressed={table} onClick={() => setTable(!table)}>
             <Icon name="list" />
             Table view
@@ -186,17 +225,16 @@ export function MapPage() {
       <div className="map-explore">
         <RequirementPicker
           projectId={projectId}
-          label="Show the relationships of one requirement"
+          label="See one requirement and what it is related to"
           value={aroundId ?? ""}
           onChange={(id) => explore(id || null)}
           lazy
         />
-        <Legend />
         {aroundId && data && (
           <p role="status">
             {nodes.length === 0
               ? `${around ? (around.label ?? "This requirement") : "This requirement"} is not on the map with these filters.`
-              : `Showing ${around?.label ?? "one requirement"} and ${nodes.length - 1} related within ${depth === 1 ? "1 hop" : "2 hops"}.`}{" "}
+              : `Showing ${around?.label ?? "one requirement"} and ${nodes.length - 1} related to it${depth === 1 ? "" : ", up to two steps away"}.`}{" "}
             <Button size="sm" variant="ghost" onClick={() => explore(null)}>
               Show the whole map
             </Button>
@@ -211,7 +249,7 @@ export function MapPage() {
       >
         <summary>
           <Icon name="filter" size={15} />
-          Layers and filters
+          More filters
         </summary>
         <div className="map-toolbar" role="toolbar" aria-label="Map filters">
           <PreviewLayer
@@ -224,23 +262,9 @@ export function MapPage() {
             onClearDraft={() => setDraft(null)}
             readOnly={readOnly}
           />
-          <fieldset className="pill-group">
-            <legend className="sr-only">Show relationships</legend>
-            {KIND_FILTERS.map((filter) => (
-              <button
-                key={filter.label}
-                type="button"
-                className="pill"
-                aria-pressed={!filter.kinds.every((k) => hiddenKinds.has(k))}
-                onClick={() => toggleKinds(filter.kinds)}
-              >
-                {filter.label}
-              </button>
-            ))}
-            <button type="button" className="pill" aria-pressed={showRetired} onClick={() => setShowRetired(!showRetired)}>
-              Rejected / deprecated
-            </button>
-          </fieldset>
+          <button type="button" className="pill" aria-pressed={showRetired} onClick={() => setShowRetired(!showRetired)}>
+            Rejected / deprecated
+          </button>
           <label>
             <span className="sr-only">Group</span>
             <select className="select" value={group} onChange={(e) => setGroup(e.target.value)}>
@@ -264,7 +288,7 @@ export function MapPage() {
             </select>
           </label>
           <label className="small">
-            Group by{" "}
+            Put in boxes by{" "}
             <select className="select" value={effectiveGroupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)}>
               <option value="">nothing</option>
               <option value="group">stakeholder group</option>
@@ -273,20 +297,20 @@ export function MapPage() {
             </select>
           </label>
           <label>
-            <span className="sr-only">Search by ID</span>
+            <span className="sr-only">Filter by ID or words</span>
             <input
               className="input"
               type="search"
-              placeholder="Search REQ-…"
+              placeholder="ID or words…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </label>
           <label className="small">
-            Relationships within{" "}
+            Around a requirement, show{" "}
             <select className="select" value={depth} onChange={(e) => setDepth(Number(e.target.value) as 1 | 2)}>
-              <option value={1}>1 hop</option>
-              <option value={2}>2 hops</option>
+              <option value={1}>what it is related to</option>
+              <option value={2}>two steps from it</option>
             </select>
           </label>
         </div>
@@ -294,8 +318,21 @@ export function MapPage() {
 
       {(readOnly ? historic.isLoading : graph.isLoading) && <Loading label="Loading the map…" lines={8} />}
       {graph.isError && <p role="alert">The map could not be loaded.</p>}
-      <div className="map-body">
+      <div className={changesOpen ? "map-body map-body-changes" : "map-body"}>
         <div className="map-main">
+          {data && data.nodes.length > 0 && !table && (
+            <div className="map-bar">
+              <MapKey
+                edges={between}
+                hidden={hiddenKinds}
+                onToggle={toggleKinds}
+                unrelated={aroundId ? 0 : shown.length - related.size}
+                showUnrelated={showUnrelated}
+                onUnrelated={() => setShowUnrelated(!showUnrelated)}
+              />
+              <Legend />
+            </div>
+          )}
           {data &&
             (table ? (
               <TableView nodes={nodes} edges={edges} names={names} onSelect={select} />
@@ -303,15 +340,18 @@ export function MapPage() {
               <GraphCanvas
                 nodes={nodes}
                 edges={edges}
+                texts={said}
                 pulsing={pulse}
                 focusId={focusId}
                 focusDepth={depth}
                 onSelect={select}
-                onMoved={!readOnly && can("req.comment") ? (positions) => save.mutate(positions) : null}
+                onMoved={mayMove && !ownLayout ? save.mutate : null}
+                onTidy={ownLayout ? null : layout.tidy}
+                onUndoTidy={ownLayout ? null : layout.undo}
                 preview={overlay}
                 onHover={setHovered}
                 groupOf={groupOf}
-                subject={aroundId ? `${aroundId} ${depth}` : null}
+                subject={`${aroundId ?? ""} ${depth} ${effectiveGroupBy} ${snapshotId ?? ""} ${layout.tidied}`}
               />
             ))}
           {data && data.nodes.length === 0 && (
@@ -326,13 +366,15 @@ export function MapPage() {
           />
           {!readOnly && <ChangesFeed items={feed} onSelect={(ids) => setHighlight(new Set(ids))} />}
         </div>
-        <ChangesPanel
-          projectId={projectId}
-          names={names}
-          untilRevision={readOnly && point ? point.graph_revision : null}
-          hoveredNode={hovered}
-          onSelect={(ids) => setHighlight(new Set(ids))}
-        />
+        <div className="map-side" hidden={!changesOpen}>
+          <ChangesPanel
+            projectId={projectId}
+            names={names}
+            untilRevision={readOnly && point ? point.graph_revision : null}
+            hoveredNode={changesOpen ? hovered : null}
+            onSelect={(ids) => setHighlight(new Set(ids))}
+          />
+        </div>
       </div>
       <NodeDrawer projectId={projectId} requirementId={focusId} names={names} onClose={() => select(null)} onExplore={explore} />
     </div>

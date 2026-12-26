@@ -314,7 +314,7 @@ describe("PreviewLayer (US-50)", () => {
   it("toggles a layer and lists the open change requests to preview", async () => {
     mockApi({ "GET /api/v1/projects/p1/change-requests": OPEN_CRS });
     const { user, onLayers, onChangeRequest } = renderLayer();
-    await user.click(screen.getByRole("button", { name: "Baseline" }));
+    await user.click(screen.getByRole("button", { name: "Approved" }));
     expect(onLayers).toHaveBeenCalledWith({ baseline: false, proposed: true, preview: true });
 
     const select = screen.getByRole("combobox", { name: /Preview/ });
@@ -333,7 +333,7 @@ describe("PreviewLayer (US-50)", () => {
     });
     renderLayer({ changeRequestId: "cr1" });
     expect(await screen.findByText("It would resolve one conflict.")).toBeInTheDocument();
-    expect(screen.getByText("The ghost edges appear when the checks finish.")).toBeInTheDocument();
+    expect(screen.getByText("New relationships appear when the checks finish.")).toBeInTheDocument();
   });
 
   it("omits the pending-checks note once the checks finished", async () => {
@@ -384,7 +384,7 @@ describe("PreviewLayer (US-50)", () => {
   it("has no preview over a frozen map", () => {
     mockApi({});
     renderLayer({ readOnly: true });
-    expect(screen.getByRole("button", { name: "Preview" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Preview a change" })).toBeDisabled();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });
 

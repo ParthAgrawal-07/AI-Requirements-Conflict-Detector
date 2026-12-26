@@ -77,11 +77,15 @@ const TOPICS: Topic[] = [
     title: "Reading the map",
     body: (
       <>
-        <p>The map draws requirements as boxes and their links as arrows. Click a box for details.</p>
+        <p>
+          Every card is one requirement: its ID, its state and what it says. Lines join the ones that are related, and
+          the words on a line say how: conflicts with, may duplicate, depends on. Click a card for its details.
+        </p>
         <ul>
-          <li><strong className="text-approved">Green</strong> — approved. <strong className="text-proposed">Amber</strong> — proposed.</li>
-          <li><strong className="text-conflict">Red</strong> — has an open conflict. <strong>Grey</strong> — deprecated or archived.</li>
-          <li>Arrows are labelled with the link: depends on, conflicts with, duplicates.</li>
+          <li>A <strong className="text-conflict">red</strong> card has a conflict that nobody has settled yet. A dashed border means it is not approved yet.</li>
+          <li>The key above the map counts each kind of line. Press one to hide or show it.</li>
+          <li><strong>See one requirement and what it is related to</strong> leaves out everything else.</li>
+          <li>Drag a card to move it. <strong>Tidy up</strong> lines all cards up again. Both change the map for everyone.</li>
         </ul>
       </>
     ),

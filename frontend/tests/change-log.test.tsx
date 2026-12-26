@@ -179,7 +179,7 @@ describe("TimeSlider", () => {
     const onChange = vi.fn();
     const { rerender } = render(<TimeSlider points={points} value={null} onChange={onChange} />);
 
-    const slider = screen.getByRole("slider", { name: "Map at" });
+    const slider = screen.getByRole("slider", { name: "Go back in time" });
     expect(slider).toHaveValue("2");
     expect(screen.queryByText(/read-only/)).not.toBeInTheDocument();
     fireEvent.change(slider, { target: { value: "1" } });
@@ -193,7 +193,7 @@ describe("TimeSlider", () => {
   it("explains itself until there is a past to show", () => {
     render(<TimeSlider points={[point(null, "now", "Now", 1)]} value={null} onChange={vi.fn()} />);
     expect(screen.queryByRole("slider")).not.toBeInTheDocument();
-    expect(screen.getByText(/fills in as changes are merged/)).toBeInTheDocument();
+    expect(screen.getByText(/look at earlier versions of the map/)).toBeInTheDocument();
   });
 });
 
