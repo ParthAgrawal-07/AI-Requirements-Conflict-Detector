@@ -22,6 +22,7 @@ recomputed by :func:`app.services.change_requests.refresh_status`.
 """
 
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from sqlalchemy import func, select
@@ -33,7 +34,6 @@ from app.models import (
     AuditAction,
     AuditLog,
     ChangeRequest,
-    Membership,
     Project,
     Requirement,
     Review,
@@ -45,7 +45,7 @@ from app.models.change_request import ACTIVE, DRAFT
 from app.models.change_review import APPROVE, COMMENT, REQUEST_CHANGES
 from app.search.relations import RelationKind
 from app.services import decision_rules
-from app.services.access import AccessContext, Scope, build_access_context
+from app.services.access import AccessContext, Scope, access_of_members
 from app.webhooks import events as outside
 
 
@@ -58,14 +58,8 @@ class Wanted:
 
 def holders(db: Session, project: Project, permission: str) -> list[User]:
     """Current members whose effective role in ``project`` grants ``permission`` freely."""
-    users = db.scalars(
-        select(User)
-        .join(Membership, Membership.user_id == User.id)
-        .where(Membership.workspace_id == project.workspace_id, Membership.ended_at.is_(None))
-        .order_by(User.full_name, User.id)
-    )
-    scope = Scope(project.workspace_id, project.id)
-    return [u for u in users if build_access_context(db, u, scope).can(permission)]
+    everybody = access_of_members(db, Scope(project.workspace_id, project.id))
+    return [person.user for person in everybody if person.can(permission)]
 
 
 class ReviewPolicy:
@@ -207,15 +201,60 @@ def comments_of(db: Session, review_ids: list[uuid.UUID]) -> dict[uuid.UUID, lis
 def current_decisions(db: Session, change_request: ChangeRequest) -> dict[uuid.UUID, Review]:
     """Each reviewer's latest approve / request-changes on the current proposal revision and
     base version. Comments decide nothing; older revisions are dismissed."""
-    latest: dict[uuid.UUID, Review] = {}
-    for review in reviews_of(db, change_request.id):
-        if (
-            review.decision != COMMENT
-            and review.proposal_revision == change_request.proposal_revision
-            and review.reviewed_base_version == change_request.base_version
-        ):
-            latest[review.reviewer_id] = review
+    return decisions_of(db, [change_request])[change_request.id]
+
+
+def decisions_of(
+    db: Session, change_requests: Sequence[ChangeRequest]
+) -> dict[uuid.UUID, dict[uuid.UUID, Review]]:
+    """:func:`current_decisions` of several change requests, in one query."""
+    latest: dict[uuid.UUID, dict[uuid.UUID, Review]] = {c.id: {} for c in change_requests}
+    current = {c.id: (c.proposal_revision, c.base_version) for c in change_requests}
+    if not current:
+        return latest
+    for review in db.scalars(
+        select(Review)
+        .where(Review.change_request_id.in_(current), Review.decision != COMMENT)
+        .order_by(Review.created_at, Review.id)
+    ):
+        about = (review.proposal_revision, review.reviewed_base_version)
+        if about == current[review.change_request_id]:
+            latest[review.change_request_id][review.reviewer_id] = review
     return latest
+
+
+@dataclass(frozen=True)
+class Asked:
+    """Somebody who was asked to review, and whether they approved what is proposed now."""
+
+    reviewer: User | None  # None: the account is gone
+    required: bool
+    reason: str
+    approved: bool
+
+
+def asked_of(db: Session, change_requests: Sequence[ChangeRequest]) -> dict[uuid.UUID, list[Asked]]:
+    """Who each of these change requests waits for, in two queries for all of them together."""
+    result: dict[uuid.UUID, list[Asked]] = {c.id: [] for c in change_requests}
+    if not result:
+        return result
+    decisions = decisions_of(db, change_requests)
+    for request, person in db.execute(
+        select(ReviewRequest, User)
+        .outerjoin(User, User.id == ReviewRequest.reviewer_id)
+        .where(ReviewRequest.change_request_id.in_(result))
+        .order_by(ReviewRequest.required.desc(), ReviewRequest.created_at)
+    ):
+        decided = decisions[request.change_request_id].get(request.reviewer_id)
+        result[request.change_request_id].append(
+            Asked(
+                reviewer=person,
+                required=request.required,
+                reason=request.reason,
+                approved=decided is not None and decided.decision == APPROVE,
+            )
+        )
+    return result
 
 
 def add_reviewer(

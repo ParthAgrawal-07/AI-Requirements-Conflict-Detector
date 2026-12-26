@@ -6,10 +6,11 @@ compliance approval answers ``409 compliance_missing``), approvals in ``test_lif
 """
 
 from collections.abc import Callable, Iterator
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select, text
+from sqlalchemy import insert, select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
@@ -213,3 +214,29 @@ def test_the_trail_exports_as_json_and_csv_is_audited_and_immutable(
                       headers=outsider).status_code == 404  # fmt: skip
     with pytest.raises(DBAPIError), db_session.begin_nested():
         db_session.execute(text("UPDATE audit_log SET action = 'x'"))
+
+
+def test_the_trail_comes_in_pages_or_whole_and_is_never_cut_short(
+    client: TestClient, db_session: Session, project: Project, user: User, reviewer: User,
+    make_user: Callable[..., User], make_requirement: Callable[..., Requirement],
+) -> None:  # fmt: skip
+    requirement = make_requirement("x", source_req_id="REQ-7", is_protected=True)
+    at = datetime(2026, 1, 1, tzinfo=UTC)
+    db_session.execute(
+        insert(AuditLog),
+        [
+            {"workspace_id": project.workspace_id, "actor_id": user.id, "action": "viewed_protected",
+             "requirement_id": requirement.id, "details": {"n": n}, "at": at + timedelta(minutes=n)}
+            for n in range(5005)
+        ],
+    )  # fmt: skip
+    db_session.commit()
+    headers = headers_for(make_user(role=DefaultRole.OWNER))
+    trail = url("projects", project.id, "compliance", "audit")
+
+    page = client.get(trail, params={"limit": 3, "offset": 2}, headers=headers).json()
+    assert [row["details"]["n"] for row in page] == [2, 3, 4]
+    assert client.get(trail, params={"limit": 1001}, headers=headers).status_code == 422
+
+    whole = client.get(trail, params={"format": "csv"}, headers=headers).text.splitlines()
+    assert len(whole) == 1 + 5005  # it used to stop at the oldest 5,000 without a word

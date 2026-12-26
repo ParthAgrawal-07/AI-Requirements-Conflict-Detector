@@ -22,7 +22,7 @@ Other modules add their own path parameters (``channel_id``, ``issue_id``,
 
 import logging
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 
 from fastapi.exceptions import RequestValidationError
@@ -213,21 +213,32 @@ def build_access_context(db: Session, user: User, scope: Scope) -> AccessContext
         # Not a member (or removed): the tenant's resources do not exist for this user.
         raise NotFoundError()
 
-    role = membership.role
-    if scope.project_id is not None:
-        override = _project_role_override(db, user.id, scope.project_id)
-        if override is not None:
-            role = override
+    override = (
+        _project_role_override(db, user.id, scope.project_id)
+        if scope.project_id is not None
+        else None
+    )
+    personal = db.scalars(
+        select(MemberPermissionOverride).where(
+            MemberPermissionOverride.membership_id == membership.id
+        )
+    )
+    return _context(user, scope, membership, override, personal)
 
+
+def _context(
+    user: User,
+    scope: Scope,
+    membership: Membership,
+    project_role: Role | None,
+    personal: Iterable[MemberPermissionOverride],
+) -> AccessContext:
+    role = project_role or membership.role
     grants = role.permissions
     permissions = {grant.permission for grant in grants}
     protected_only = {grant.permission for grant in grants if grant.protected_only}
     # Per-person grants and revokes on top of the role (an Owner's fine-tuning of one member).
-    for permission_override in db.scalars(
-        select(MemberPermissionOverride).where(
-            MemberPermissionOverride.membership_id == membership.id
-        )
-    ):
+    for permission_override in personal:
         if permission_override.granted:
             permissions.add(permission_override.permission)
             protected_only.discard(permission_override.permission)
@@ -243,3 +254,45 @@ def build_access_context(db: Session, user: User, scope: Scope) -> AccessContext
         permissions=frozenset(permissions),
         protected_only=frozenset(protected_only),
     )
+
+
+def access_of_members(db: Session, scope: Scope) -> list[AccessContext]:
+    """The :class:`AccessContext` of every current member of the workspace, by name.
+
+    The same answer as :func:`build_access_context` for each of them, in a fixed number of queries:
+    "who may approve this?" asked once per member took seconds in a large workspace.
+    """
+    members = db.execute(
+        select(Membership, User)
+        .join(User, User.id == Membership.user_id)
+        .where(Membership.workspace_id == scope.workspace_id, Membership.ended_at.is_(None))
+        .order_by(User.full_name, User.id)
+        .options(selectinload(Membership.role).selectinload(Role.permissions))
+        .execution_options(populate_existing=True)
+    ).all()
+    project_roles: dict[uuid.UUID, Role] = {}
+    if scope.project_id is not None:
+        project_roles = dict(
+            db.execute(
+                select(ProjectMember.user_id, Role)
+                .join(Role, ProjectMember.role_override_id == Role.id)
+                .where(ProjectMember.project_id == scope.project_id)
+                .options(selectinload(Role.permissions))
+                .execution_options(populate_existing=True)
+            )
+            .tuples()
+            .all()
+        )
+    personal: dict[uuid.UUID, list[MemberPermissionOverride]] = {}
+    for row in db.scalars(
+        select(MemberPermissionOverride)
+        .join(Membership, Membership.id == MemberPermissionOverride.membership_id)
+        .where(Membership.workspace_id == scope.workspace_id, Membership.ended_at.is_(None))
+    ):
+        personal.setdefault(row.membership_id, []).append(row)
+    return [
+        _context(
+            user, scope, membership, project_roles.get(user.id), personal.get(membership.id, ())
+        )
+        for membership, user in members
+    ]

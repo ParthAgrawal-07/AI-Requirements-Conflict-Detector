@@ -232,9 +232,16 @@ def get_audit(
     requirement: uuid.UUID | None = None,
     since: datetime | None = None,
     until: datetime | None = None,
+    limit: Annotated[
+        int | None, Query(ge=1, le=1000, description="One page; without it the whole trail")
+    ] = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[TrailRowRead] | Response:
     project = _project(db, project_id)
-    rows = compliance.trail(db, project, requirement_id=requirement, since=since, until=until)
+    rows = compliance.trail(
+        db, project, requirement_id=requirement, since=since, until=until,
+        limit=limit, offset=offset,
+    )  # fmt: skip
     compliance.record_export(db, ctx, project, fmt=format, rows=len(rows),
                              requirement=requirement, since=since, until=until)  # fmt: skip
     if format == "csv":

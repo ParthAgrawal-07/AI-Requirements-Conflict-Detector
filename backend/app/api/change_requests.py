@@ -80,6 +80,22 @@ class IssueRef(BaseModel):
     status: Literal["open", "closed"]
 
 
+class ReviewRequestRead(BaseModel):
+    reviewer: UserRef | None
+    required: bool
+    reason: str
+    approved: bool  # approved the current revision
+
+    @classmethod
+    def from_asked(cls, asked: reviews.Asked) -> "ReviewRequestRead":
+        return cls(
+            reviewer=_ref(asked.reviewer),
+            required=asked.required,
+            reason=asked.reason,
+            approved=asked.approved,
+        )
+
+
 class ChangeRequestRead(BaseModel):
     id: uuid.UUID
     project_id: uuid.UUID
@@ -103,9 +119,15 @@ class ChangeRequestRead(BaseModel):
     source_suggestion_id: uuid.UUID | None = None
     created_at: datetime
     updated_at: datetime
+    # Who was asked to review. In lists only: for one request, ``GET …/reviews`` has the reviews too.
+    review_requests: list[ReviewRequestRead] | None = None
 
     @classmethod
-    def from_view(cls, item: change_intake.ChangeRequestView) -> "ChangeRequestRead":
+    def from_view(
+        cls,
+        item: change_intake.ChangeRequestView,
+        asked: list[reviews.Asked] | None = None,
+    ) -> "ChangeRequestRead":
         cr, requirement = item.change_request, item.requirement
         return cls(
             id=cr.id,
@@ -147,6 +169,9 @@ class ChangeRequestRead(BaseModel):
             source_suggestion_id=cr.source_suggestion_id,
             created_at=cr.created_at,
             updated_at=cr.updated_at,
+            review_requests=None
+            if asked is None
+            else [ReviewRequestRead.from_asked(a) for a in asked],
         )
 
 
@@ -258,8 +283,9 @@ def list_change_requests(
         offset=offset,
     )
     _audit_protected(db, ctx, (v.requirement for v in views))
+    asked = reviews.asked_of(db, [v.change_request for v in views])
     return Page[ChangeRequestRead](
-        items=[ChangeRequestRead.from_view(v) for v in views],
+        items=[ChangeRequestRead.from_view(v, asked[v.change_request.id]) for v in views],
         total=total,
         limit=limit,
         offset=offset,
@@ -363,13 +389,6 @@ class ReviewRead(BaseModel):
     created_at: datetime
 
 
-class ReviewRequestRead(BaseModel):
-    reviewer: UserRef | None
-    required: bool
-    reason: str
-    approved: bool  # approved the current revision
-
-
 class ReviewsRead(BaseModel):
     requests: list[ReviewRequestRead]
     reviews: list[ReviewRead]
@@ -448,23 +467,13 @@ def list_reviews(
 ) -> ReviewsRead:
     change_request = change_request_or_404(db, change_request_id)
     rows = reviews.reviews_of(db, change_request.id)
-    requested = reviews.requests_of(db, change_request.id)
-    wanted = {r.reviewer_id for r in rows} | {r.reviewer_id for r in requested}
+    asked = reviews.asked_of(db, [change_request])[change_request.id]
+    wanted = {r.reviewer_id for r in rows}
     people = {u.id: u for u in db.scalars(select(User).where(User.id.in_(wanted)))}
     comments = reviews.comments_of(db, [r.id for r in rows])
-    decisions = reviews.current_decisions(db, change_request)
     current = (change_request.proposal_revision, change_request.base_version)
     return ReviewsRead(
-        requests=[
-            ReviewRequestRead(
-                reviewer=_ref(people.get(r.reviewer_id)),
-                required=r.required,
-                reason=r.reason,
-                approved=r.reviewer_id in decisions
-                and decisions[r.reviewer_id].decision == "approve",
-            )
-            for r in requested
-        ],
+        requests=[ReviewRequestRead.from_asked(a) for a in asked],
         reviews=[
             ReviewRead(
                 id=r.id,

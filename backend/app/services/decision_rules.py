@@ -51,7 +51,7 @@ from app.models import (
     User,
 )
 from app.models.decision_rule import MATCH_FIELDS, REQUIREMENT_OWNER, ROLE, USER, DecisionRule
-from app.services.access import Scope, build_access_context
+from app.services.access import AccessContext, Scope, access_of_members
 
 DEFAULT_NAME = "Default: the requirement owner decides"
 
@@ -185,8 +185,11 @@ def facts_for_change_request(db: Session, change_request: ChangeRequest) -> Fact
 
 # ── the engine ──────────────────────────────────────────────────────────────────────────────
 class DecisionRuleEngine:
+    """Made for one request or report, never kept: it reads the members once."""
+
     def __init__(self, db: Session) -> None:
         self.db = db
+        self._teams: dict[uuid.UUID, list[AccessContext]] = {}
 
     def resolve(self, project_id: uuid.UUID, facts: Facts) -> Decision:
         candidates = [rule for rule in rules_of(self.db, project_id) if matches(rule, facts)]
@@ -195,34 +198,25 @@ class DecisionRuleEngine:
         best = sorted(candidates, key=lambda r: (-r.specificity, r.priority, r.created_at))[0]
         return Decision.of(best)
 
-    def _members(self, project: Project) -> list[User]:
-        return list(
-            self.db.scalars(
-                select(User)
-                .join(Membership, Membership.user_id == User.id)
-                .where(
-                    Membership.workspace_id == project.workspace_id, Membership.ended_at.is_(None)
-                )
-                .order_by(User.full_name, User.id)
-            )
-        )
+    def _team(self, project: Project) -> list[AccessContext]:
+        if project.id not in self._teams:
+            scope = Scope(project.workspace_id, project.id)
+            self._teams[project.id] = access_of_members(self.db, scope)
+        return self._teams[project.id]
 
     def spec_users(self, project: Project, spec: dict[str, str]) -> list[User]:
         """The current members a ``{"kind": "role" | "user", "id": …}`` spec names."""
-        members = self._members(project)
-        if spec.get("kind") == USER:
-            return [u for u in members if str(u.id) == spec.get("id")]
-        scope = Scope(project.workspace_id, project.id)
+        by_user = spec.get("kind") == USER
         return [
-            u
-            for u in members
-            if str(build_access_context(self.db, u, scope).role.id) == spec.get("id")
+            person.user
+            for person in self._team(project)
+            if str(person.user.id if by_user else person.role.id) == spec.get("id")
         ]
 
     def owners(self, project: Project, decision: Decision, facts: Facts) -> list[User]:
         """Who may make the decision now."""
         if decision.owner_kind == REQUIREMENT_OWNER:
-            return [u for u in self._members(project) if u.id in facts.owner_ids]
+            return [p.user for p in self._team(project) if p.user.id in facts.owner_ids]
         spec_id = decision.owner_role_id if decision.owner_kind == ROLE else decision.owner_user_id
         return self.spec_users(project, {"kind": decision.owner_kind, "id": spec_id or ""})
 
