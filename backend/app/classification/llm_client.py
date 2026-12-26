@@ -83,6 +83,11 @@ class LLMUnavailableError(LLMError):
     """No usable provider (not configured, or it kept failing after the SDK's retries)."""
 
 
+class LLMPausedError(LLMUnavailableError):
+    """The provider did not answer the last calls, so it was not asked (ADR-60). An outage like any
+    other to the caller, except that nothing was sent."""
+
+
 class LLMRateLimitedError(LLMUnavailableError):
     """The provider answers, but not us, for now: a rate limit or a used-up quota.
     ``retry_after`` is how many seconds it asks to wait, when it says so."""
@@ -503,8 +508,9 @@ class LLMClient:
         started = time.monotonic()
         try:
             reply = _send(transport, system, user, json_output=json_output)
-        except (LLMRateLimitedError, AIKeyError):
-            # The provider did no work, so it counts towards nothing. It stands on the key.
+        except (LLMRateLimitedError, LLMPausedError, AIKeyError):
+            # The provider did no work, so it counts towards nothing. It stands on the key, or for
+            # a pause on the breaker.
             self._budget.release(project_id)
             raise
         except Exception as exc:

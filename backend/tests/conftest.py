@@ -127,6 +127,25 @@ def _fast_password_hashing(monkeypatch: pytest.MonkeyPatch) -> None:
     security.dummy_password_hash.cache_clear()
 
 
+class OpenRoad:
+    """A circuit breaker that lets everything through and remembers nothing."""
+
+    def allows(self) -> bool:
+        return True
+
+    def worked(self) -> None: ...
+
+    def failed(self) -> None: ...
+
+
+@pytest.fixture(autouse=True)
+def _no_shared_breaker(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The real one is in Redis: outages played in one test would stop the calls of the next."""
+    from app.classification import own_key
+
+    monkeypatch.setattr(own_key, "groq_breaker", OpenRoad)
+
+
 @pytest.fixture(autouse=True)
 def followups(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, list[str]]]:
     """Tasks the orchestrator queues by name after a run (``analysis.after_run``), recorded
