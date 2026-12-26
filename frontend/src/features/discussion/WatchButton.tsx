@@ -22,7 +22,6 @@ export function WatchButton({ subject, id }: WatchButtonProps) {
       size="sm"
       variant="ghost"
       aria-pressed={watching}
-      loading={setWatch.isPending}
       disabled={watch.isLoading}
       onClick={() =>
         setWatch.mutate(!watching, {

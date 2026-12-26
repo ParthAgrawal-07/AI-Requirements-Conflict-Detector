@@ -21,6 +21,8 @@ export type ChangeKind = "modify" | "deprecate";
 export type ChangeStatus = "draft" | "open" | "needs_update" | "approved" | "merged" | "closed" | "withdrawn";
 
 export interface ChangeRequest {
+  /** In a list: who was asked to review. Missing for one request, and from an older server. */
+  review_requests?: ReviewRequest[] | null;
   id: UUID;
   project_id: UUID;
   number: number;
@@ -241,9 +243,11 @@ export function useReviews(id: string) {
   });
 }
 
-/** The review requests of several change requests: who each one still waits for. One that could not
- *  be read has no entry. */
-export function useReviewRequests(ids: UUID[]) {
+/** The review requests of several change requests: who each one still waits for. They come with the
+ *  list; only for a server that does not send them yet, each is read on its own. One that could not be
+ *  read has no entry. */
+export function useReviewRequests(changes: ChangeRequest[]) {
+  const ids = changes.filter((change) => !change.review_requests).map((change) => change.id);
   const all = useQueries({
     queries: ids.map((id) => ({
       queryKey: ["change-request", id, "reviews"],
@@ -252,7 +256,10 @@ export function useReviewRequests(ids: UUID[]) {
   });
   return {
     loading: all.some((one) => one.isLoading),
-    requests: new Map(ids.flatMap((id, index) => (all[index].data ? [[id, all[index].data.requests] as const] : []))),
+    requests: new Map([
+      ...changes.flatMap((change) => (change.review_requests ? [[change.id, change.review_requests] as const] : [])),
+      ...ids.flatMap((id, index) => (all[index].data ? [[id, all[index].data.requests] as const] : [])),
+    ]),
   };
 }
 
@@ -349,7 +356,10 @@ export function useAddReviewer(id: string) {
   return useMutation({
     mutationFn: (reviewerId: UUID) =>
       apiFetch<ReviewRequest>(`/change-requests/${id}/reviewers`, { method: "POST", json: { reviewer_id: reviewerId } }),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["change-request", id] }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["change-request", id] });
+      void queryClient.invalidateQueries({ queryKey: ["change-requests"] });
+    },
   });
 }
 

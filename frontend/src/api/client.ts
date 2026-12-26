@@ -100,12 +100,47 @@ export function refreshAccessToken(): Promise<string | null> {
   return refreshing;
 }
 
+// ── A repeated request creates its thing once (backend app/core/idempotency.py, ADR-59) ──────────
+// Every POST carries a key. When no answer came, nobody knows whether the server did the work, so the
+// same request, sent again, carries the same key and gets the first answer instead of a second issue.
+const RETRY_WINDOW_MS = 10 * 60_000; // the server remembers for an hour
+const unanswered = new Map<string, { key: string; since: number }>();
+
+function newKey(): string {
+  // randomUUID exists on https and localhost only.
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function fingerprint(path: string, options: RequestOptions): string {
+  const form = options.form
+    ? Array.from(options.form.entries(), ([name, value]) =>
+        typeof value === "string" ? [name, value] : [name, value.name, value.size, value.lastModified],
+      )
+    : null;
+  return JSON.stringify([apiUrl(path, options.query), options.json ?? null, form]);
+}
+
+/** How long to wait for an answer. A read is quick or something is wrong; a POST may wait for the AI;
+ *  a file takes as long as the connection needs. */
+export const TIMEOUT_MS = { read: 30_000, write: 150_000, download: 120_000 };
+
+function timeoutOf(options: RequestOptions): number | null {
+  if (options.form instanceof FormData) return null;
+  return options.timeoutMs ?? (methodOf(options) === "GET" ? TIMEOUT_MS.read : TIMEOUT_MS.write);
+}
+
+function methodOf(options: RequestOptions): string {
+  return options.method ?? (options.json !== undefined || options.form ? "POST" : "GET");
+}
+
 export interface RequestOptions {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   json?: unknown;
   form?: FormData | URLSearchParams;
   query?: Record<string, string | number | boolean | null | undefined>;
   signal?: AbortSignal;
+  timeoutMs?: number;
 }
 
 export function apiUrl(path: string, query?: RequestOptions["query"]): string {
@@ -132,15 +167,32 @@ async function toError(response: Response): Promise<ApiError> {
 }
 
 export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  if (methodOf(options) !== "POST" || COOKIE_ROUTES.includes(path)) return request<T>(path, options);
+  const what = fingerprint(path, options);
+  const earlier = unanswered.get(what);
+  const key = earlier && Date.now() - earlier.since < RETRY_WINDOW_MS ? earlier.key : newKey();
+  try {
+    const answer = await request<T>(path, options, key);
+    unanswered.delete(what);
+    return answer;
+  } catch (error) {
+    const open = !(error instanceof ApiError) || error.status === 0 || error.code === "request_in_progress";
+    if (open) unanswered.set(what, { key, since: Date.now() });
+    else unanswered.delete(what);
+    throw error;
+  }
+}
+
+async function request<T>(path: string, options: RequestOptions, idempotencyKey?: string): Promise<T> {
   const cookieRoute = COOKIE_ROUTES.includes(path);
   const sentToken = accessToken;
-  let response = await send(path, options, sentToken, cookieRoute);
+  let response = await send(path, options, sentToken, cookieRoute, idempotencyKey);
 
   if (response.status === 401 && sentToken && !cookieRoute) {
     // Another call may have refreshed while this one was in flight: then just use its token.
     const token = accessToken !== sentToken ? accessToken : await refreshAccessToken();
     if (token) {
-      response = await send(path, options, token, cookieRoute);
+      response = await send(path, options, token, cookieRoute, idempotencyKey);
     }
     if (response.status === 401) {
       onUnauthorized?.();
@@ -163,7 +215,7 @@ export async function apiDownload(
   filename: string,
   query?: RequestOptions["query"],
 ): Promise<void> {
-  const options: RequestOptions = { query };
+  const options: RequestOptions = { query, timeoutMs: TIMEOUT_MS.download };
   const cookieRoute = COOKIE_ROUTES.includes(path);
   const sentToken = accessToken;
   let response = await send(path, options, sentToken, cookieRoute);
@@ -199,8 +251,10 @@ async function send(
   options: RequestOptions,
   token: string | null,
   cookieRoute: boolean,
+  idempotencyKey?: string,
 ): Promise<Response> {
   const headers: Record<string, string> = cookieRoute ? { ...CSRF_HEADERS } : {};
+  if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
@@ -212,17 +266,36 @@ async function send(
     body = options.form; // the browser sets the multipart / urlencoded content type
   }
 
+  const limit = timeoutOf(options);
+  const controller = new AbortController();
+  const stop = () => controller.abort(options.signal?.reason);
+  if (options.signal?.aborted) stop();
+  options.signal?.addEventListener("abort", stop, { once: true });
+  let timedOut = false;
+  const timer =
+    limit === null
+      ? undefined
+      : window.setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, limit);
+
   try {
     return await fetch(apiUrl(path, options.query), {
-      method: options.method ?? (body ? "POST" : "GET"),
+      method: methodOf(options),
       headers,
       body,
-      signal: options.signal,
+      signal: controller.signal,
       // Cross-origin, the browser stores and sends the refresh cookie only with "include".
       ...(cookieRoute ? { credentials: "include" as const } : {}),
     });
   } catch (error) {
+    if (timedOut) {
+      throw new ApiError(0, "timeout", "The server took too long to answer. Try again in a moment.");
+    }
     if (error instanceof DOMException && error.name === "AbortError") throw error;
     throw new ApiError(0, "network_error", "Cannot reach the server. Check your connection.");
+  } finally {
+    window.clearTimeout(timer);
   }
 }

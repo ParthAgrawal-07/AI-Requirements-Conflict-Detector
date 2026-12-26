@@ -9,8 +9,9 @@ export function createQueryClient(): QueryClient {
       queries: {
         staleTime: 30_000,
         refetchOnWindowFocus: true,
+        // Nor is a request that ran into its time limit: the person has waited long enough.
         retry: (failureCount, error) =>
-          !(error instanceof ApiError && error.status >= 400 && error.status < 500) &&
+          !(error instanceof ApiError && ((error.status >= 400 && error.status < 500) || error.code === "timeout")) &&
           failureCount < 2,
       },
       mutations: { retry: false },

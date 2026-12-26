@@ -104,15 +104,54 @@ export function useVotes(subject: VoteSubject, id: string) {
   });
 }
 
+/** The tally as it will be once the vote is saved. The names and reasons come with the answer. */
+export function withVote(tally: Tally, stance: Stance | null): Tally {
+  const next = { ...tally, mine: stance };
+  if (tally.mine) next[tally.mine] = Math.max(0, next[tally.mine] - 1);
+  if (stance) next[stance] += 1;
+  return next;
+}
+
+export function withWatch(watch: Watch, on: boolean): Watch {
+  if (watch.watching === on) return watch;
+  return { watching: on, watchers: Math.max(0, watch.watchers + (on ? 1 : -1)) };
+}
+
 export function useVote(subject: VoteSubject, id: string) {
   const queryClient = useQueryClient();
+  const mutationKey = ["vote", subject, id];
   return useMutation({
+    mutationKey,
+    scope: { id: mutationKey.join("/") }, // two quick clicks are saved in their order
     mutationFn: (input: { stance: Stance; reason?: string } | null) =>
       input
         ? apiFetch<Tally>(`/${subject}/${id}/vote`, { method: "PUT", json: input })
         : apiFetch<Tally>(`/${subject}/${id}/vote`, { method: "DELETE" }),
+    // Shown at once and taken back if it could not be saved.
+    onMutate: async (input) => {
+      const votes = ["votes", subject, id];
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: votes }),
+        queryClient.cancelQueries({ queryKey: ["social", id] }),
+      ]);
+      const before = { tally: queryClient.getQueryData<Tally>(votes), social: queryClient.getQueryData<Social>(["social", id]) };
+      const stance = input?.stance ?? null;
+      queryClient.setQueryData<Tally>(votes, (tally) => tally && withVote(tally, stance));
+      queryClient.setQueryData<Social>(["social", id], (social) => social && { ...social, votes: withVote(social.votes, stance) });
+      return before;
+    },
+    onError: (_error, _input, before) => {
+      if (before?.tally) queryClient.setQueryData(["votes", subject, id], before.tally);
+      if (before?.social) queryClient.setQueryData(["social", id], before.social);
+    },
     onSuccess: (tally) => {
+      if (queryClient.isMutating({ mutationKey }) > 1) return; // a newer click is already shown
       queryClient.setQueryData(["votes", subject, id], tally);
+      queryClient.setQueryData<Social>(["social", id], (social) => social && { ...social, votes: tally });
+    },
+    onSettled: () => {
+      if (queryClient.isMutating({ mutationKey }) > 1) return;
+      void queryClient.invalidateQueries({ queryKey: ["votes", subject, id] });
       if (subject === "requirements") void queryClient.invalidateQueries({ queryKey: ["social", id] });
     },
   });
@@ -127,10 +166,24 @@ export function useWatch(subject: WatchSubject, id: string) {
 
 export function useSetWatch(subject: WatchSubject, id: string) {
   const queryClient = useQueryClient();
+  const queryKey = ["watch", subject, id];
+  const mutationKey = ["set-watch", subject, id];
   return useMutation({
+    mutationKey,
+    scope: { id: mutationKey.join("/") },
     mutationFn: (on: boolean) => apiFetch<Watch>(`/${subject}/${id}/watch`, { method: on ? "PUT" : "DELETE" }),
+    onMutate: async (on) => {
+      await queryClient.cancelQueries({ queryKey });
+      const before = queryClient.getQueryData<Watch>(queryKey);
+      queryClient.setQueryData<Watch>(queryKey, (watch) => watch && withWatch(watch, on));
+      return before;
+    },
+    onError: (_error, _on, before) => {
+      if (before) queryClient.setQueryData(queryKey, before);
+    },
     onSuccess: (watch) => {
-      queryClient.setQueryData(["watch", subject, id], watch);
+      if (queryClient.isMutating({ mutationKey }) > 1) return;
+      queryClient.setQueryData(queryKey, watch);
       if (subject === "requirements") void queryClient.invalidateQueries({ queryKey: ["social", id] });
     },
   });

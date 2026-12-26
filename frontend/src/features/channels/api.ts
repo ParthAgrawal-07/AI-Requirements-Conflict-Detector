@@ -15,6 +15,7 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 import { apiFetch } from "../../api/client";
+import { useAuth } from "../../app/auth";
 import type { RoleRef, UUID } from "../../api/types";
 
 export interface Channel {
@@ -50,6 +51,8 @@ export interface Message {
   reply_count: number;
   last_reply_at: string | null;
   cursor: string;
+  /** Only in this browser: shown before the server has it. */
+  sending?: boolean;
 }
 
 export interface MessagePage {
@@ -182,14 +185,101 @@ export function useMessage(id: string | null) {
 
 export function usePostMessage(channelId: string, parentId: string | null = null) {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   return useMutation({
     mutationFn: (body: string) =>
       apiFetch<Message>(`/channels/${channelId}/messages`, {
         method: "POST",
         json: { body, parent_id: parentId },
       }),
-    onSuccess: (message) => upsertMessage(queryClient, message),
+    // The message is in the list at once. If it cannot be sent it leaves again, and the composer
+    // puts the text back into the box.
+    onMutate: async (body) => {
+      if (!user) return undefined;
+      await queryClient.cancelQueries({ queryKey: parentId ? ["thread", parentId] : ["messages", channelId] });
+      const message = notSentYet(channelId, parentId, body, { id: user.id, full_name: user.full_name });
+      insertMessage(queryClient, message);
+      return message;
+    },
+    onError: (_error, _body, shown) => {
+      if (shown) removeMessage(queryClient, shown);
+    },
+    onSuccess: (message, _body, shown) => {
+      if (shown) removeMessage(queryClient, shown);
+      upsertMessage(queryClient, message);
+    },
   });
+}
+
+let unsent = 0;
+
+function notSentYet(
+  channelId: string,
+  parentId: string | null,
+  body: string,
+  author: { id: UUID; full_name: string },
+): Message {
+  unsent += 1;
+  return {
+    id: `sending-${unsent}`,
+    channel_id: channelId,
+    parent_id: parentId,
+    kind: "chat",
+    body,
+    author: { ...author, is_member: true },
+    mentions: [],
+    created_at: new Date().toISOString(),
+    edited_at: null,
+    deleted: false,
+    reply_count: 0,
+    last_reply_at: null,
+    cursor: "",
+    sending: true,
+  };
+}
+
+type Lists = InfiniteData<MessagePage> | undefined;
+type Threads = InfiniteData<Message[]> | undefined;
+
+function insertMessage(queryClient: QueryClient, message: Message): void {
+  if (message.parent_id === null) {
+    queryClient.setQueryData<Lists>(["messages", message.channel_id], (data) =>
+      data && {
+        ...data,
+        pages: data.pages.map((page, index) => (index === 0 ? { ...page, items: [...page.items, message] } : page)),
+      },
+    );
+    return;
+  }
+  queryClient.setQueryData<Threads>(["thread", message.parent_id], (thread) => {
+    const last = thread?.pages[thread.pages.length - 1];
+    // On a full page the reply belongs to one that is not loaded; it shows once it is sent.
+    if (!thread || !last || last.length >= THREAD_PAGE) return thread;
+    return { ...thread, pages: [...thread.pages.slice(0, -1), [...last, message]] };
+  });
+}
+
+function removeMessage(queryClient: QueryClient, message: Message): void {
+  const others = (item: Message) => item.id !== message.id;
+  if (message.parent_id === null) {
+    queryClient.setQueryData<Lists>(["messages", message.channel_id], (data) =>
+      data && { ...data, pages: data.pages.map((page) => ({ ...page, items: page.items.filter(others) })) },
+    );
+    return;
+  }
+  queryClient.setQueryData<Threads>(["thread", message.parent_id], (thread) =>
+    thread && { ...thread, pages: thread.pages.map((page) => page.filter(others)) },
+  );
+}
+
+/** The live event can arrive before the answer to the request: then the copy that is still being
+ *  sent makes room for the real message, so it never shows twice. */
+function dropUnsentCopy(queryClient: QueryClient, message: Message): void {
+  const lists = message.parent_id
+    ? queryClient.getQueryData<Threads>(["thread", message.parent_id])?.pages.flat()
+    : queryClient.getQueryData<Lists>(["messages", message.channel_id])?.pages.flatMap((page) => page.items);
+  const copy = lists?.find((item) => item.sending && item.author?.id === message.author?.id && item.body === message.body);
+  if (copy) removeMessage(queryClient, copy);
 }
 
 export function useEditMessage() {
@@ -214,6 +304,7 @@ export function useDeleteMessage() {
 /** Put a message into whatever cache shows it: the channel history (top-level messages) or its
  *  thread (replies, and the root itself). Used by mutations and by realtime events alike. */
 export function upsertMessage(queryClient: QueryClient, message: Message): void {
+  dropUnsentCopy(queryClient, message);
   if (message.parent_id === null) {
     queryClient.setQueryData<InfiniteData<MessagePage>>(["messages", message.channel_id], (data) => {
       if (!data) return data;

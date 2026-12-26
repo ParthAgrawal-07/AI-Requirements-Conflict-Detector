@@ -49,7 +49,7 @@ export function ChannelView() {
   const threadId = search.get("thread") ?? (target ? (target.parent_id ?? target.id) : null);
   const linkedRoot = useMessage(threadId && !messages.isLoading && !inHistory(messages.data, threadId) ? threadId : null);
 
-  const newestPage = messages.data?.pages[0]?.items ?? [];
+  const newestPage = (messages.data?.pages[0]?.items ?? []).filter((message) => !message.sending);
   const newest = newestPage[newestPage.length - 1]?.id;
   const loaded = Boolean(channel.data);
   useEffect(() => {

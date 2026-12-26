@@ -73,11 +73,19 @@ export function Composer({
     if (!body || sending) return;
     setSending(true);
     setError(null);
-    try {
-      await onSend(body);
+    const editing = onCancel !== undefined;
+    if (!editing) {
+      // The message is already in the list (usePostMessage), so the box is free for the next one.
       setText("");
       setPicked([]);
+    }
+    try {
+      await onSend(body);
     } catch (failure) {
+      if (!editing) {
+        setText((typed) => (typed ? `${text}\n${typed}` : text));
+        setPicked((later) => [...picked, ...later.filter((p) => !picked.some((q) => q.userId === p.userId))]);
+      }
       setError(failure instanceof ApiError ? failure.message : "The message could not be sent.");
     } finally {
       setSending(false);

@@ -47,7 +47,7 @@ export function MessageItem({ message, members, canPost, onOpenThread }: Message
   const names = new Map(members.map((m) => [m.user.id, m.user.full_name]));
   const author = message.author;
   const mine = author !== null && user?.id === author.id;
-  const editable = mine && canPost && message.kind === "chat" && !message.deleted;
+  const editable = mine && canPost && message.kind === "chat" && !message.deleted && !message.sending;
 
   return (
     <article
@@ -62,6 +62,7 @@ export function MessageItem({ message, members, canPost, onOpenThread }: Message
           <time className="muted" dateTime={message.created_at} title={fullDateTime(message.created_at)}>
             {time(message.created_at)}
           </time>
+          {message.sending && <span className="muted"> · sending…</span>}
           {message.edited_at && !message.deleted && <span className="muted"> · edited</span>}
           {message.kind === "requirement_post" && (
             <Badge tone="proposed" icon="file">
@@ -91,7 +92,7 @@ export function MessageItem({ message, members, canPost, onOpenThread }: Message
           <MessageBody message={message} names={names} />
         )}
         <footer className="message-actions">
-          {onOpenThread && message.parent_id === null && !message.deleted && (
+          {onOpenThread && message.parent_id === null && !message.deleted && !message.sending && (
             <Button variant="ghost" size="sm" onClick={() => onOpenThread(message)}>
               {message.reply_count > 0
                 ? `${message.reply_count} ${message.reply_count === 1 ? "reply" : "replies"}`

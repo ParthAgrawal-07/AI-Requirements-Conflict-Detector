@@ -86,7 +86,7 @@ export function ChangeRequestList() {
   const items = list.data?.items ?? [];
   const total = list.data?.total ?? 0;
   // Read from the requests themselves: a notification is gone once it is read, the review is not done.
-  const waiting = view === "progress" ? items.filter((change) => change.status === "open").map((change) => change.id) : [];
+  const waiting = view === "progress" ? items.filter((change) => change.status === "open") : [];
   const { loading, requests } = useReviewRequests(waiting);
   const pending = (change: ChangeRequest) => (requests.get(change.id) ?? []).filter((request) => !request.approved);
   const asked = (change: ChangeRequest) => pending(change).find((request) => request.reviewer?.id === user?.id);

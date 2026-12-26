@@ -106,12 +106,12 @@ function Votes({ projectId, requirementId }: { projectId: string; requirementId:
             value={reason}
             onChange={(e) => setReason(e.target.value)}
           />
-          <Button size="sm" aria-pressed={tally.mine === "support"} loading={vote.isPending}
+          <Button size="sm" aria-pressed={tally.mine === "support"}
             onClick={() => cast("support")}>
             <Icon name="up" size={13} />
             Support
           </Button>
-          <Button size="sm" aria-pressed={tally.mine === "oppose"} loading={vote.isPending}
+          <Button size="sm" aria-pressed={tally.mine === "oppose"}
             onClick={() => cast("oppose")}>
             <Icon name="down" size={13} />
             Oppose
