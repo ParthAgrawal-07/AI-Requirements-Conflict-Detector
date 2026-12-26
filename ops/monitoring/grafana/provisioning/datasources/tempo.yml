@@ -1,0 +1,3 @@
+apiVersion: 1
+datasources:
+  - {name: Traces, uid: tempo, type: tempo, url: "http://tempo:3200", editable: false}

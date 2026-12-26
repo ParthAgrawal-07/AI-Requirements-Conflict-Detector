@@ -26,7 +26,7 @@ The full set, with exact versions, is in [`backend/requirements.lock`](backend/r
 | LGPL with exceptions | psycopg2-binary |
 | MIT | FastAPI, Pydantic, pydantic-settings, PyJWT, argon2-cffi, SQLAlchemy, Alembic, pgvector, redis-py, sentry-sdk, azure-storage-blob, python-docx, spaCy |
 | BSD-3-Clause | Uvicorn, Celery |
-| Apache-2.0 | python-multipart, google-genai, groq, sentence-transformers, Typst (writes PDF exports) |
+| Apache-2.0 | OpenTelemetry SDK and OTLP exporter, python-multipart, google-genai, groq, sentence-transformers, Typst (writes PDF exports) |
 | Several permissive licenses | PyTorch (Apache-2.0, BSD, MIT and others), cryptography (Apache-2.0 or BSD-3-Clause), PDF Oxide (MIT or Apache-2.0; reads uploaded PDFs), prometheus-client (Apache-2.0 and BSD-2-Clause) |
 | Unlicense | email-validator |
 

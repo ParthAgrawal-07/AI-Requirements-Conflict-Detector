@@ -24,9 +24,11 @@ from celery.signals import (
     worker_shutdown,
 )
 
+from app.core import tracing
 from app.core.config import get_settings
 from app.core.error_reporting import configure_error_reporting
 from app.core.logging import configure_logging, request_id_var
+from app.core.tracing import configure_tracing
 
 settings = get_settings()
 
@@ -108,10 +110,12 @@ def _configure_worker_logging(**_: object) -> None:
 @worker_process_init.connect
 def _configure_worker_error_reporting(**_: object) -> None:
     configure_error_reporting(get_settings(), service="worker")
+    configure_tracing(get_settings(), service="worker")
 
 
 # ── One request ID from the click to the last task it caused (ADR-45) ────────
 REQUEST_ID = "request_id"
+TRACE = "traceparent"  # W3C Trace Context, how a trace goes on in the worker (ADR-61)
 
 
 @before_task_publish.connect
@@ -120,6 +124,8 @@ def _send_request_id(headers: dict[str, Any] | None = None, **_: object) -> None
     request_id = request_id_var.get()
     if headers is not None and request_id is not None:
         headers[REQUEST_ID] = request_id
+    if headers is not None:
+        tracing.send_trace(headers)
 
 
 @task_prerun.connect
@@ -128,10 +134,15 @@ def _take_request_id(task: Any = None, task_id: str | None = None, **_: object) 
     sent = getattr(getattr(task, "request", None), "headers", None) or {}
     direct = getattr(getattr(task, "request", None), REQUEST_ID, None)
     request_id_var.set(sent.get(REQUEST_ID) or direct or task_id)
+    if task is not None:
+        parent = sent.get(TRACE) or getattr(getattr(task, "request", None), TRACE, None)
+        tracing.task_started(task, {TRACE: parent})
 
 
 @task_postrun.connect
-def _drop_request_id(**_: object) -> None:
+def _drop_request_id(task: Any = None, state: str | None = None, **_: object) -> None:
+    if task is not None:
+        tracing.task_finished(task, state)
     request_id_var.set(None)
 
 

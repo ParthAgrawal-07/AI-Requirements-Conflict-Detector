@@ -4,7 +4,9 @@
 * Staging/production: one JSON object per line, ready for Railway/Render/Loki/CloudWatch.
 
 Every record carries the current ``request_id`` (set by the request middleware) so a single
-user action can be traced across API logs and error responses.
+user action can be traced across API logs and error responses, and the ``trace_id`` when traces are
+on (ADR-61). Numbers somebody will filter by go into ``extra={"fields": {...}}`` and become fields
+of their own in JSON; the message stays a sentence for people.
 """
 
 import json
@@ -14,6 +16,8 @@ from contextvars import ContextVar
 from datetime import UTC, datetime
 from typing import Any
 
+from opentelemetry import trace
+
 from app.core.config import Settings
 
 request_id_var: ContextVar[str | None] = ContextVar("request_id", default=None)
@@ -21,9 +25,15 @@ request_id_var: ContextVar[str | None] = ContextVar("request_id", default=None)
 _CONSOLE_FORMAT = "%(asctime)s %(levelname)-8s [%(request_id)s] %(name)s: %(message)s"
 
 
+def current_trace_id() -> str | None:
+    running = trace.get_current_span().get_span_context()
+    return trace.format_trace_id(running.trace_id) if running.is_valid else None
+
+
 class RequestIdFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         record.request_id = getattr(record, "request_id", None) or request_id_var.get() or "-"
+        record.trace_id = getattr(record, "trace_id", None) or current_trace_id()
         return True
 
 
@@ -36,6 +46,12 @@ class JsonFormatter(logging.Formatter):
             "message": record.getMessage(),
             "request_id": getattr(record, "request_id", None),
         }
+        if getattr(record, "trace_id", None):
+            payload["trace_id"] = record.trace_id  # type: ignore[attr-defined]
+        # What a log store filters and sums up: ``extra={"fields": {"status": 200}}``. The names
+        # above win, so a field can never pose as the level or the request ID.
+        for name, value in getattr(record, "fields", {}).items():
+            payload.setdefault(name, value)
         if record.exc_info:
             payload["exception"] = self.formatException(record.exc_info)
         return json.dumps(payload, default=str)

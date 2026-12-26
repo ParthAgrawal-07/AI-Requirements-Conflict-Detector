@@ -77,7 +77,16 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
                 request.url.path,
                 response.status_code,
                 elapsed_ms,
-                extra={"request_id": request_id},
+                extra={
+                    "request_id": request_id,
+                    "fields": {
+                        "method": request.method,
+                        # The template: one name for all requirements, and no ids to group by.
+                        "route": getattr(request.scope.get("route"), "path", "unmatched"),
+                        "status": response.status_code,
+                        "duration_ms": round(elapsed_ms, 1),
+                    },
+                },
             )
         return response
 

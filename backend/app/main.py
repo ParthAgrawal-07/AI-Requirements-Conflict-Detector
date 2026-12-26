@@ -29,6 +29,7 @@ from app.core.middleware import (
     MaxBodySizeMiddleware,
     RequestContextMiddleware,
 )
+from app.core.tracing import TracingMiddleware, configure_tracing
 from app.realtime import gateway
 from app.services.documents import too_large_message
 
@@ -66,6 +67,9 @@ def create_app() -> FastAPI:
         docs_url=None if settings.is_production else "/docs",
         redoc_url=None if settings.is_production else "/redoc",
         openapi_url=None if settings.is_production else "/openapi.json",
+        # FastAPI traces requests by itself as soon as a collector is set up, with the search words
+        # of the address and with exception messages. Ours leave those out (app/core/tracing.py).
+        telemetry={"tracing": False, "metrics": False, "logs": False},
     )
 
     app.add_middleware(IdempotencyMiddleware)  # innermost: it keeps the answer uncompressed
@@ -107,7 +111,9 @@ def create_app() -> FastAPI:
         RequestContextMiddleware,
         hsts=settings.environment in (Environment.STAGING, Environment.PRODUCTION),
     )
-    app.add_middleware(MetricsMiddleware)  # outermost: the time a client waits for
+    app.add_middleware(MetricsMiddleware)  # outside the others: the time a client waits for
+    if configure_tracing(settings, service="api"):
+        app.add_middleware(TracingMiddleware)
 
     install_exception_handlers(app)
     install_replay_handler(app)

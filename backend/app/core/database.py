@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from starlette.concurrency import run_in_threadpool
 
 from app.core.config import get_settings
+from app.core.tracing import trace_queries
 
 logger = logging.getLogger("app.db.slow")
 
@@ -68,6 +69,8 @@ def get_engine() -> Engine:
         max_overflow=POOL_OVERFLOW,
     )
     watch_slow_queries(engine)
+    if get_settings().otel_exporter_otlp_endpoint:
+        trace_queries(engine)
     return engine
 
 
@@ -101,6 +104,7 @@ def watch_slow_queries(engine: Engine, threshold_ms: float = SLOW_QUERY_MS) -> N
                 "Slow query (%.0f ms): %s",
                 elapsed_ms,
                 " ".join(statement.split())[:_STATEMENT_PREVIEW_CHARS],
+                extra={"fields": {"duration_ms": round(elapsed_ms, 1)}},
             )
 
 

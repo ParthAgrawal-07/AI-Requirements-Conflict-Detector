@@ -7,7 +7,7 @@
 # (see backend/Dockerfile) so we don't pull ~2 GB of CUDA libraries we can't use.
 
 # ── API ──────────────────────────────────────────────────
-fastapi>=0.115,<1
+fastapi>=0.168,<1
 uvicorn[standard]>=0.30,<1
 pydantic>=2.7,<3
 pydantic-settings>=2.7,<3          # >=2.7 needed for NoDecode (comma-separated env lists)
@@ -31,6 +31,8 @@ redis>=5.0,<9
 
 # ── Monitoring (ADR-45) ──────────────────────────────────
 prometheus-client>=0.21,<1         # GET /metrics, off unless METRICS_ENABLED
+opentelemetry-sdk>=1.40,<2          # traces, off unless OTEL_EXPORTER_OTLP_ENDPOINT (ADR-61)
+opentelemetry-exporter-otlp-proto-http>=1.40,<2
 sentry-sdk>=3.1,<4                 # unexpected errors without their content, off unless SENTRY_DSN
 
 # ── File storage (ADR-41) ────────────────────────────────

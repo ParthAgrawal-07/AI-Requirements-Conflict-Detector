@@ -1,0 +1,22 @@
+# Where traces are kept (ADR-61): on the host's disk, for a week. Read through Grafana.
+server:
+  http_listen_port: 3200
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        http:
+          endpoint: 0.0.0.0:4318
+storage:
+  trace:
+    backend: local
+    local: {path: /var/tempo/blocks}
+    wal: {path: /var/tempo/wal}
+usage_report:
+  reporting_enabled: false
+backend_worker:
+  compaction: {block_retention: 168h}
+backend_scheduler:
+  provider:
+    compaction:
+      compaction: {block_retention: 168h}
