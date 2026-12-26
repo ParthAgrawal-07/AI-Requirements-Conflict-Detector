@@ -43,6 +43,23 @@
 no longer exist; documents belong to a project, and requirements are listed per project
 (`GET /projects/{p}/requirements?document_id=`). `GET /documents/{id}` is unchanged apart from new fields.
 
+### Limits and repeated requests  *(ADR-59)*
+
+Every signed-in person has 600 requests a minute over all routes (`API_REQUESTS_PER_MINUTE`); after that the answer is
+`429 too_many_requests` with `Retry-After`. A query that takes longer than 30 seconds is ended: `503 query_timeout`.
+
+A request that creates something can be **sent again without creating it twice**. Send a header
+`Idempotency-Key` with 16 to 128 letters, digits, `-` or `_` (a random UUID), and the same key again when no answer came.
+The first answer is given back with `Idempotency-Replayed: true`. A key belongs to one person and one route for an hour.
+It works on `POST` of projects, documents, requirements, change requests, issues, comments, concerns, messages,
+requirement posts, baselines and SRS drafts.
+
+| Answer | Meaning |
+|---|---|
+| `409 request_in_progress` | The first request still runs. Ask again with the same key a moment later |
+| `422 idempotency_key_reused` | The same key with other content. Take a new key |
+| `400 invalid_idempotency_key` | The key has another form |
+
 ### `POST /auth/login`  *(US-19)*
 
 OAuth2 password form (`username` = e-mail). One answer, `401 invalid_credentials`, for an unknown e-mail, a wrong

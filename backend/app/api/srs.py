@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import DbSession, requires
 from app.core.errors import ConflictError, NotFoundError
+from app.core.idempotency import OncePerKey
 from app.export import open_items, srs_docx, srs_pdf, template
 from app.models import Baseline, Project, User
 from app.models.srs import SrsDocument, SrsSection
@@ -280,6 +281,7 @@ def get_readiness(
 
 @router.post(
     "/projects/{project_id}/srs",
+    dependencies=[OncePerKey],
     response_model=SrsDetail,
     status_code=status.HTTP_201_CREATED,
     summary="Start an updated SRS draft (sections are written in the background)",

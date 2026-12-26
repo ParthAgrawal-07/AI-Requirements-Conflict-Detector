@@ -12,9 +12,15 @@ from fastapi.middleware.gzip import GZipMiddleware
 from app.api import auth, health, metrics
 from app.api.router import api_router
 from app.core.config import Environment, get_settings
-from app.core.database import get_engine
+from app.core.database import get_engine, limit_statements
 from app.core.error_reporting import configure_error_reporting
 from app.core.errors import install_exception_handlers
+from app.core.idempotency import (
+    IDEMPOTENCY_HEADER,
+    REPLAYED_HEADER,
+    IdempotencyMiddleware,
+    install_replay_handler,
+)
 from app.core.logging import configure_logging
 from app.core.metrics import MetricsMiddleware
 from app.core.middleware import (
@@ -50,6 +56,7 @@ def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging(settings)
     configure_error_reporting(settings, service="api")
+    limit_statements(settings.api_statement_timeout_seconds)
 
     app = FastAPI(
         title="CohereSpace API",
@@ -61,6 +68,7 @@ def create_app() -> FastAPI:
         openapi_url=None if settings.is_production else "/openapi.json",
     )
 
+    app.add_middleware(IdempotencyMiddleware)  # innermost: it keeps the answer uncompressed
     # Middleware order: the last one added is outermost. The body-size guard is added first so
     # it sits *inside* CORS — its 413 responses still carry CORS headers and stay readable by
     # the browser — and request-id/logging (added last) wraps everything.
@@ -82,8 +90,14 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=settings.cors_allowed_origins,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type", REQUEST_ID_HEADER, auth.CSRF_HEADER],
-        expose_headers=[REQUEST_ID_HEADER],
+        allow_headers=[
+            "Authorization",
+            "Content-Type",
+            REQUEST_ID_HEADER,
+            auth.CSRF_HEADER,
+            IDEMPOTENCY_HEADER,
+        ],
+        expose_headers=[REQUEST_ID_HEADER, "Retry-After", REPLAYED_HEADER],
         # Only for the refresh cookie (US-19): it is HttpOnly and scoped to /api/v1/auth, and every
         # other route authenticates with the bearer header. Origins are always explicit here (`*`
         # is refused outside development), which credentialed CORS requires.
@@ -96,6 +110,7 @@ def create_app() -> FastAPI:
     app.add_middleware(MetricsMiddleware)  # outermost: the time a client waits for
 
     install_exception_handlers(app)
+    install_replay_handler(app)
     app.include_router(health.router)
     app.include_router(metrics.router)
     app.include_router(api_router)

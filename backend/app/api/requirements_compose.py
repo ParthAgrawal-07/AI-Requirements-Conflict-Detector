@@ -16,6 +16,7 @@ from app.api.deps import DbSession, requires
 from app.api.intake import RequirementPostCreate, RequirementPostRead
 from app.core.config import get_settings
 from app.core.errors import NotFoundError
+from app.core.idempotency import OncePerKey
 from app.core.rate_limit import RateLimiter, enforce, get_rate_limiter
 from app.intake import posts as post_service
 from app.models import Project
@@ -33,6 +34,7 @@ _ERRORS: dict[int | str, dict[str, Any]] = {
 
 @router.post(
     "/projects/{project_id}/requirements",
+    dependencies=[OncePerKey],
     status_code=201,
     response_model=RequirementPostRead,
     summary="Propose a requirement from the composer (posted as a card, analysed live)",

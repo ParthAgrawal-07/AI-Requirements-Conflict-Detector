@@ -109,6 +109,14 @@ def _require_csrf_header(
         raise ForbiddenError(f"The {CSRF_HEADER} header is required")
 
 
+def _limit_session_calls(
+    request: Request, limiter: Annotated[RateLimiter, Depends(get_rate_limiter)]
+) -> None:
+    limit = get_settings().api_requests_per_minute
+    if limit:
+        enforce(limiter, f"session:ip:{client_ip(request)}", limit=limit)
+
+
 RefreshCookie = Annotated[str | None, Cookie(alias=REFRESH_COOKIE)]
 SessionStoreDep = Annotated[sessions.SessionStore, Depends(sessions.get_session_store)]
 
@@ -173,7 +181,7 @@ def login(
     "/refresh",
     response_model=TokenResponse,
     summary="Trade the refresh cookie for a new access token (silent re-login)",
-    dependencies=[PublicRoute, Depends(_require_csrf_header)],
+    dependencies=[PublicRoute, Depends(_require_csrf_header), Depends(_limit_session_calls)],
     responses={
         401: {"model": ErrorResponse, "description": "`session_expired` — sign in again"},
         403: {"model": ErrorResponse, "description": "The X-Requested-With header is missing"},
@@ -202,7 +210,7 @@ def refresh(
     "/logout",
     status_code=204,
     summary="End this browser's session (revokes the refresh cookie)",
-    dependencies=[PublicRoute, Depends(_require_csrf_header)],
+    dependencies=[PublicRoute, Depends(_require_csrf_header), Depends(_limit_session_calls)],
     responses={403: {"model": ErrorResponse}},
 )
 def logout(

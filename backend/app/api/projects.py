@@ -11,6 +11,7 @@ from fastapi import APIRouter, Query, Response
 
 from app.api.deps import DbSession, requires
 from app.core.errors import NotFoundError
+from app.core.idempotency import OncePerKey
 from app.models import ProjectMember
 from app.schemas.auth import RoleRef
 from app.schemas.common import ErrorResponse, Page
@@ -34,6 +35,7 @@ _NOT_FOUND: dict[int | str, dict[str, Any]] = {
 
 @router.post(
     "/workspaces/{workspace_id}/projects",
+    dependencies=[OncePerKey],
     status_code=201,
     response_model=ProjectRead,
     summary="Create a project (starts in Setup)",

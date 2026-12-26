@@ -28,6 +28,8 @@ from app.core.errors import AppError, ServiceUnavailableError
 
 logger = logging.getLogger(__name__)
 
+REDIS_PAUSE_SECONDS = 5.0
+
 
 class TooManyRequestsError(AppError):
     status_code = 429
@@ -136,12 +138,20 @@ class FallbackRateLimiter:
         self._fallback = fallback
         self._clock = clock
         self._warned_at: float | None = None  # None: not warned yet (never compare with 0.0)
+        self._skip_until: float | None = None
 
     def hit(self, key: str, *, limit: int, window_seconds: int) -> int | None:
+        now = self._clock()
+        # Every request counts (ADR-59), and an unreachable Redis takes seconds to say so: after a
+        # failure it is left alone for a moment instead of being asked, and waited for, each time.
+        if self._skip_until is not None and now < self._skip_until:
+            return self._fallback.hit(key, limit=limit, window_seconds=window_seconds)
         try:
-            return self._primary.hit(key, limit=limit, window_seconds=window_seconds)
+            allowed = self._primary.hit(key, limit=limit, window_seconds=window_seconds)
+            self._skip_until = None
+            return allowed
         except RateLimitUnavailableError:
-            now = self._clock()
+            self._skip_until = now + REDIS_PAUSE_SECONDS
             if (
                 self._warned_at is None or now - self._warned_at > 60
             ):  # once a minute, not per request
