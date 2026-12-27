@@ -12,12 +12,14 @@ import uuid
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request, Response
+from sqlalchemy.orm import Session
 
 from app.api.deps import Authenticated, DbSession, requires
 from app.core.config import get_settings
 from app.core.errors import ForbiddenError
 from app.core.rate_limit import RateLimiter, client_ip, enforce, get_rate_limiter
-from app.models import JoinRequest, JoinRequestStatus, Membership
+from app.core.row_security import unrestricted
+from app.models import JoinRequest, JoinRequestStatus, Membership, User
 from app.notifications import hooks as notification_hooks
 from app.schemas.common import ErrorResponse
 from app.schemas.join_codes import (
@@ -132,8 +134,13 @@ def join_with_code(
     enforce(limiter, f"join:ip:{client_ip(request)}", limit=limit, window_seconds=window)
     enforce(limiter, f"join:user:{user.id}", limit=limit, window_seconds=window)
 
+    with unrestricted(db):  # the code belongs to a workspace they are not in yet
+        return _join(db, body.code, user, response)
+
+
+def _join(db: Session, code: str, user: User, response: Response) -> JoinResult:
     try:
-        outcome = join_code_service.redeem(db, body.code, user)
+        outcome = join_code_service.redeem(db, code, user)
         db.commit()
     except Exception:
         db.rollback()
@@ -143,7 +150,7 @@ def join_with_code(
         return JoinResult(
             status="joined",
             workspace_id=outcome.workspace_id,
-            project_id=join_code_service.project_of(db, body.code),
+            project_id=join_code_service.project_of(db, code),
         )
     assert isinstance(outcome, JoinRequest)  # noqa: S101 — redeem returns one of the two
     notification_hooks.join_requested(db, outcome)  # Madhav (US-38): managers are told

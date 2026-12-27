@@ -20,7 +20,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 from starlette.testclient import WebSocketTestSession
 
-from app.core import security
+from app.core import row_security, security
 from app.core.permissions import DefaultRole
 from app.embeddings.model import HashingEmbedder, get_embedder
 from app.models import (
@@ -200,10 +200,11 @@ def test_map_deltas_and_cards_stay_in_their_workspace(
     other_workspace: Workspace,
     make_project: Callable[..., Project],
 ) -> None:
-    elsewhere = make_project(workspace=other_workspace)
+    elsewhere = make_project(workspace=other_workspace).id
     with client.websocket_connect("/ws") as inside, client.websocket_connect("/ws") as outside:
         subscribe(inside, home.member, home.project.id)
-        subscribe(outside, outsider, elsewhere.id)
+        subscribe(outside, outsider, elsewhere)
+        row_security.lift(db_session)  # one session for both sockets and this test (ADR-66)
 
         moved = client.put(
             f"/api/v1/projects/{home.project.id}/graph/positions",

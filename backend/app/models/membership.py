@@ -58,7 +58,9 @@ class Membership(UUIDPrimaryKeyMixin, Base):
         ForeignKey("workspaces.id", ondelete="RESTRICT")
     )
     # RESTRICT: a role referenced by a membership cannot be deleted (design update §4.2).
-    role_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("roles.id", ondelete="RESTRICT"))
+    role_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("roles.id", ondelete="RESTRICT"), index=True
+    )
     stakeholder_group: Mapped[str | None] = mapped_column(String(120))  # DR-11
     joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     # NULL while active. Removal sets it (FR-45); content stays attributed to the former member.
@@ -78,11 +80,13 @@ class ProjectMember(Base):
     __table_args__ = (PrimaryKeyConstraint("project_id", "user_id"),)
 
     project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
-    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), index=True
+    )
     # Overrides the workspace role inside this project only (never above the PM's own rights,
     # enforced by the service that writes it — US-49, Sprint 2).
     role_override_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("roles.id", ondelete="RESTRICT")
+        ForeignKey("roles.id", ondelete="RESTRICT"), index=True
     )
     added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

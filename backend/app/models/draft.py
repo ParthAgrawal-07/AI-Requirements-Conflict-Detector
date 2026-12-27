@@ -22,5 +22,7 @@ class RequirementDraft(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
 
     author_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True
+    )
     fields: Mapped[dict[str, Any]] = mapped_column(JSONB)

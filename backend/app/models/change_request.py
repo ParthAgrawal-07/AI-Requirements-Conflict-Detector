@@ -76,7 +76,7 @@ class ChangeRequest(UUIDPrimaryKeyMixin, Base):
     close_reason: Mapped[str | None] = mapped_column(Text)
     # The AI suggestion it was pre-filled from (US-45, migration 0008); people wrote the rest.
     source_suggestion_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("suggestions.id", ondelete="SET NULL")
+        ForeignKey("suggestions.id", ondelete="SET NULL"), index=True
     )
     # Who decides, as resolved by the project's decision rules (US-57, migration 0010c);
     # refreshed at the item's next update, never retroactively.

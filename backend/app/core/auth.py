@@ -41,6 +41,7 @@ from fastapi import Depends, Request
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
+from app.core import row_security
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.errors import ForbiddenError, NotAuthenticatedError
@@ -117,6 +118,7 @@ def get_current_user(
     if user is None or not user.is_active:
         # Same message as a bad token: don't reveal whether the account exists or was disabled.
         raise NotAuthenticatedError("Invalid or expired token")
+    row_security.restrict(db, user.id)  # ADR-66: the database keeps to this person's workspaces
     return user
 
 

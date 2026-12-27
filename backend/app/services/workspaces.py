@@ -10,6 +10,7 @@ import uuid
 
 from sqlalchemy.orm import Session
 
+from app.core import row_security
 from app.core.permissions import DefaultRole
 from app.models import AuditAction, AuditLog, User, Workspace
 from app.services.membership import add_member, get_default_role
@@ -18,26 +19,27 @@ from app.services.membership import add_member, get_default_role
 def create_workspace(db: Session, *, owner: User, name: str) -> Workspace:
     """Create a workspace owned by ``owner``, in one transaction."""
     workspace = Workspace(name=name.strip())
-    db.add(workspace)
-    db.flush()
+    with row_security.unrestricted(db):  # nobody is a member of it yet
+        db.add(workspace)
+        db.flush()
 
-    add_member(
-        db,
-        workspace_id=workspace.id,
-        user_id=owner.id,
-        role_id=get_default_role(db, DefaultRole.OWNER).id,
-        actor_id=owner.id,
-        commit=False,
-    )
-    db.add(
-        AuditLog(
+        add_member(
+            db,
             workspace_id=workspace.id,
+            user_id=owner.id,
+            role_id=get_default_role(db, DefaultRole.OWNER).id,
             actor_id=owner.id,
-            action=AuditAction.WORKSPACE_CREATED,
-            details={"workspace_id": str(workspace.id)},
+            commit=False,
         )
-    )
-    db.commit()
+        db.add(
+            AuditLog(
+                workspace_id=workspace.id,
+                actor_id=owner.id,
+                action=AuditAction.WORKSPACE_CREATED,
+                details={"workspace_id": str(workspace.id)},
+            )
+        )
+        db.commit()
     return workspace
 
 

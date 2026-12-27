@@ -149,10 +149,10 @@ class Finding(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         ForeignKey("documents.id", ondelete="CASCADE")
     )
     analysis_run_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("analysis_runs.id", ondelete="SET NULL")
+        ForeignKey("analysis_runs.id", ondelete="SET NULL"), index=True
     )
     candidate_pair_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("candidate_pairs.id", ondelete="CASCADE")
+        ForeignKey("candidate_pairs.id", ondelete="CASCADE"), index=True
     )
     requirement_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("requirements.id", ondelete="CASCADE"), index=True
@@ -203,7 +203,7 @@ class Finding(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # A merged finding was folded into this one (US-10, FR-18); its history is in finding_reviews.
     merged_into_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("findings.id", ondelete="SET NULL")
+        ForeignKey("findings.id", ondelete="SET NULL"), index=True
     )
     # The project context version the classifier was given (FR-105, migration 0011).
     context_version: Mapped[int | None]
@@ -242,7 +242,7 @@ class Clarification(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     llm_model: Mapped[str | None] = mapped_column(String(80))
     # The thread reply it was posted as (posted requirements only).
     message_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("messages.id", ondelete="SET NULL")
+        ForeignKey("messages.id", ondelete="SET NULL"), index=True
     )
     resolution: Mapped[str | None] = mapped_column(Text)
     resolved_by: Mapped[uuid.UUID | None] = mapped_column(

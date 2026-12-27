@@ -36,6 +36,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
+from app.core import row_security
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.errors import AppError
@@ -197,6 +198,7 @@ def _load_active_user(db: Session, subject: uuid.UUID) -> tuple[User, list[uuid.
                 )
             )
         )
+        row_security.restrict(db, user.id)
         return user, workspaces
 
 

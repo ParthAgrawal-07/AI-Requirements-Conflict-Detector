@@ -61,7 +61,7 @@ class DecisionRule(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     match_protected: Mapped[bool | None]
     owner_kind: Mapped[str] = mapped_column(String(24))
     owner_role_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("roles.id", ondelete="RESTRICT")
+        ForeignKey("roles.id", ondelete="RESTRICT"), index=True
     )
     owner_user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT")

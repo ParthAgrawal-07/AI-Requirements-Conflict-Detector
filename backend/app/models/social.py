@@ -62,7 +62,9 @@ class Watch(CreatedAtMixin, Base):
     )
     subject_type: Mapped[str] = mapped_column(String(16), primary_key=True)
     subject_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
-    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True
+    )
 
 
 class RequirementLink(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):

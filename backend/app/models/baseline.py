@@ -39,7 +39,7 @@ class BaselineItem(Base):
         ForeignKey("baselines.id", ondelete="CASCADE"), primary_key=True
     )
     requirement_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("requirements.id", ondelete="CASCADE"), primary_key=True
+        ForeignKey("requirements.id", ondelete="CASCADE"), primary_key=True, index=True
     )
     version_no: Mapped[int]
     label: Mapped[str | None] = mapped_column(String(64))  # the printed ID then, e.g. "REQ-014"

@@ -10,6 +10,7 @@ unreachable they are skipped locally; set ``REQUIRE_DB=1`` (CI does) to make tha
 instead, so a broken service container can never masquerade as a green build.
 """
 
+import contextlib
 import os
 import uuid
 from collections.abc import Callable, Iterator
@@ -20,10 +21,10 @@ from alembic import command
 from alembic.config import Config
 from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, create_engine, text
-from sqlalchemy.engine import make_url
-from sqlalchemy.exc import OperationalError
-from sqlalchemy.orm import Session
+from sqlalchemy import Engine, create_engine, event, text
+from sqlalchemy.engine import Connection, make_url
+from sqlalchemy.exc import DBAPIError, OperationalError
+from sqlalchemy.orm import Session, SessionTransaction
 
 
 def _ensure_psycopg2_driver(url_str: str) -> str:
@@ -69,7 +70,7 @@ os.environ.setdefault("REDIS_URL", "redis://localhost:6379/0")
 for _key in ("GEMINI_API_KEY", "GROQ_API_KEY", "LLM_API_KEY"):
     os.environ[_key] = ""
 
-from app.core import security  # noqa: E402
+from app.core import row_security, security  # noqa: E402
 from app.core.permissions import DefaultRole  # noqa: E402
 from app.models import (  # noqa: E402
     Document,
@@ -265,6 +266,15 @@ def scratch_engine() -> Iterator[Engine]:
     admin.dispose()
 
 
+def _start_unrestricted(
+    session: Session, transaction: SessionTransaction, connection: Connection
+) -> None:
+    """In the app a commit or rollback ends the row limits of ADR-66. Here it only ends a savepoint
+    and the real transaction goes on, so each new one starts from the beginning."""
+    if not transaction.nested and not row_security.is_restricted(session):
+        connection.execute(row_security.LEAVE)
+
+
 @pytest.fixture
 def db_session(db_engine: Engine) -> Iterator[Session]:
     """A session inside a transaction that is rolled back after the test.
@@ -280,6 +290,7 @@ def db_session(db_engine: Engine) -> Iterator[Session]:
         autoflush=False,
         expire_on_commit=False,
     )
+    event.listen(session, "after_begin", _start_unrestricted)
 
     try:
         yield session
@@ -315,7 +326,16 @@ def client(db_session: Session) -> Iterator[TestClient]:
     from app.graph.snapshot_cache import SnapshotCache, get_snapshot_cache
     from app.main import app
 
-    app.dependency_overrides[get_db] = lambda: db_session
+    def request_session() -> Iterator[Session]:
+        """A real request ends with its transaction, and the row limits (ADR-66) with it. Here the
+        transaction goes on, so they are taken off for the test's own queries."""
+        try:
+            yield db_session
+        finally:
+            with contextlib.suppress(DBAPIError):
+                row_security.lift(db_session)
+
+    app.dependency_overrides[get_db] = request_session
     limiter = InMemoryRateLimiter(clock=lambda: 30.0)
 
     def fresh_limiter() -> InMemoryRateLimiter:

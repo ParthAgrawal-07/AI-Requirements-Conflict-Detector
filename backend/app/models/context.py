@@ -59,7 +59,7 @@ class ProjectContext(UUIDPrimaryKeyMixin, Base):
 
     # The initial SRS the AI draft came from, if any (FR-104).
     source_document_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("documents.id", ondelete="SET NULL")
+        ForeignKey("documents.id", ondelete="SET NULL"), index=True
     )
     # Per brief field: "ai_drafted" or "confirmed". Empty fields have no entry.
     field_status: Mapped[dict[str, str]] = mapped_column(
