@@ -26,6 +26,7 @@
 | `POST /auth/logout` | refresh cookie (optional) | Revoke this browser's session and clear the cookie | US-19 |
 | `GET /auth/me` | signed in | The user and every workspace they belong to, with their role in each | US-19, US-24 |
 | `GET /me/permissions?project={p}` or `?workspace={w}` | signed in | The caller's effective permissions there (drives the UI; never the gate) | US-27 |
+| `GET /admin/flags`, `PUT /admin/flags/{name}` | platform admin | Features that can be switched off, or on for some workspaces, without a release | ADR-67 |
 | `POST /workspaces` | platform admin (or any user if `ALLOW_USER_WORKSPACE_CREATION`) | Create a workspace; you become its Owner | US-24 |
 | `GET /workspaces` | signed in | The caller's workspaces with their role | US-24 |
 | `GET /workspaces/{w}` | `view` | One workspace | US-24 |
@@ -189,10 +190,24 @@ GET /me/permissions?project=<uuid>          (or ?workspace=<uuid>)
 Response 200: { "workspace_id", "project_id" | null,
                 "role": { "id", "name", "is_default" },       // effective role: the project override if any
                 "permissions": ["view", "doc.upload", ...],   // sorted catalogue names
-                "protected_only": ["finding.review"] }        // held for protected requirements only
+                "protected_only": ["finding.review"],         // held for protected requirements only
+                "flags": { "batch_edit": true, ... } }        // what is switched on in this workspace
 ```
 
 `400 scope_required` if neither parameter is given; `404` if the caller is not a member.
+
+### Feature flags: `/admin/flags`  *(ADR-67)*
+
+```
+GET /admin/flags              Response 200: [{ "name", "title", "about", "percent", "shared_out",
+                                               "updated_at" | null, "updated_by" | null }]
+PUT /admin/flags/{name}       { "percent": 0-100 }   → the changed flag
+```
+
+Platform admins only (`403` for everybody else, `404` for an unknown name). `percent` is the share of **workspaces** that
+have the feature: a workspace always lands on the same side, so 0 is off, 100 is on and 20 is the same fifth every time.
+A change reaches every process within 15 seconds. What is switched off answers `503 feature_off`. The page for it is
+`/admin/features`.
 
 ### Projects  *(US-24)*
 

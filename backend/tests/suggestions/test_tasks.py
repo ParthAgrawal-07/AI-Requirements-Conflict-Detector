@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from app.services import analysis_orchestrator
+from app.services import analysis_orchestrator, flags
 from app.suggestions import service
 from app.suggestions import tasks as suggestion_tasks
 
@@ -31,6 +31,9 @@ class FakeDb:
     def scalars(self, _query: Any) -> FakeScalars:
         return FakeScalars(self.findings)
 
+    def get(self, _model: Any, _id: uuid.UUID) -> Any:
+        return SimpleNamespace(workspace_id=uuid.uuid4())
+
 
 def test_only_newly_requested_suggestions_are_queued(monkeypatch: pytest.MonkeyPatch) -> None:
     fresh, existing = SimpleNamespace(id=uuid.uuid4()), SimpleNamespace(id=uuid.uuid4())
@@ -39,11 +42,13 @@ def test_only_newly_requested_suggestions_are_queued(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(
         service, "request", lambda _db, finding, requested_by: answers[finding.name]
     )
+    monkeypatch.setattr(flags, "is_on", lambda *_: True)
     sent: list[tuple[str, list[str]]] = []
     monkeypatch.setattr(analysis_orchestrator, "send", lambda name, args: sent.append((name, args)))
 
     queued = suggestion_tasks.for_run(
-        FakeDb([first, second]), SimpleNamespace(id=uuid.uuid4(), started_by=None)
+        FakeDb([first, second]),
+        SimpleNamespace(id=uuid.uuid4(), project_id=uuid.uuid4(), started_by=None),
     )  # type: ignore[arg-type]
 
     assert queued == [fresh.id]

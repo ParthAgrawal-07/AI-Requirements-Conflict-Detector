@@ -34,6 +34,7 @@ from app.api import (
     drafts,
     exports,
     findings,
+    flags,
     intake,
     issues,
     jobs,
@@ -79,6 +80,7 @@ _unauthorized: dict[int | str, dict[str, Any]] = {401: {"model": ErrorResponse}}
 for _router in (
     me.router,
     ai_key.router,
+    flags.router,
     workspaces.router,
     roles.router,
     projects.router,

@@ -162,6 +162,14 @@ def _no_shared_breaker(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _flags_from_the_database() -> None:
+    """Feature switches are kept for a few seconds; one test's must not count in the next."""
+    from app.services import flags
+
+    flags.forget()
+
+
+@pytest.fixture(autouse=True)
 def followups(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, list[str]]]:
     """Tasks the orchestrator queues by name after a run (``analysis.after_run``), recorded
     instead of sent: unit tests have no worker. A test runs them itself when it cares."""

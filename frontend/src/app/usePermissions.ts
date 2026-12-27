@@ -11,8 +11,13 @@ export type Scope = { projectId: string } | { workspaceId: string };
 
 export interface Permissions {
   can: (permission: string) => boolean;
+  /** Whether a feature is switched on here (ADR-67); on until the server says otherwise. */
+  isOn: (flag: "ai_suggestions" | "batch_edit") => boolean;
   role: string | null;
   isLoading: boolean;
+  /** Whether the server has answered at least once. Unlike ``isLoading`` it stays true when a failed
+   *  request is tried again, so it is safe to show or hide a component by it. */
+  answered: boolean;
 }
 
 export function permissionsKey(scope: Scope | null): unknown[] {
@@ -39,7 +44,9 @@ export function usePermissions(scope: Scope | null): Permissions {
   for (const restricted of query.data?.protected_only ?? []) granted.delete(restricted);
   return {
     can: (permission: string) => granted.has(permission),
+    isOn: (flag) => query.data?.flags?.[flag] ?? true,
     role: query.data?.role?.name ?? null,
     isLoading: query.isLoading,
+    answered: query.isFetched,
   };
 }

@@ -21,10 +21,11 @@ from app.classification.llm_client import (
 from app.classification.own_key import come_back
 from app.core.celery_app import celery_app
 from app.core.database import session_scope
-from app.models import AnalysisRun, Finding, Suggestion
+from app.models import AnalysisRun, Finding, Project, Suggestion
 from app.models.suggestion import FAILED
-from app.services import ai_keys
+from app.services import ai_keys, flags
 from app.services.ai_keys import State
+from app.services.flags import Flag
 from app.suggestions import service
 
 logger = logging.getLogger(__name__)
@@ -39,6 +40,9 @@ def enqueue(suggestion_id: uuid.UUID) -> None:
 
 def for_run(db: Session, run: AnalysisRun) -> list[uuid.UUID]:
     """Request a suggestion for every live finding of the run; returns those queued."""
+    project = db.get(Project, run.project_id)
+    if project is None or not flags.is_on(db, Flag.AI_SUGGESTIONS, project.workspace_id):
+        return []
     findings = db.scalars(
         select(Finding)
         .where(Finding.analysis_run_id == run.id, ~Finding.is_stale)

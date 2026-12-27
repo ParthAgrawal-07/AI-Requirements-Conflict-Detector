@@ -22,6 +22,7 @@ from app.models import (
     CandidatePair,
     Document,
     DocumentFormat,
+    FeatureFlag,
     Finding,
     FindingCategory,
     Project,
@@ -165,6 +166,28 @@ def test_after_a_run_each_new_finding_is_queued(
     queued = tasks.for_run(db_session, run)
     assert followups == [("suggestions.generate", [str(queued[0])])]
     assert tasks.for_run(db_session, run) == []  # idempotent
+
+
+def test_switched_off_nothing_new_is_asked_for(
+    client: TestClient, db_session: Session, project: Project, conflict: Finding,
+    make_user: Any, followups: list[Any],
+) -> None:  # fmt: skip
+    """ADR-67: neither by a person nor after a run."""
+    db_session.add(FeatureFlag(name="ai_suggestions", percent=0))
+    run = AnalysisRun(project_id=project.id, scope=AnalysisScope.DOCUMENT,
+                      subject_id=project.id, status=AnalysisRunStatus.DONE)  # fmt: skip
+    db_session.add(run)
+    db_session.flush()
+    conflict.analysis_run_id = run.id
+    db_session.commit()
+
+    assert tasks.for_run(db_session, run) == []
+    headers = headers_for(make_user(role=DefaultRole.PROJECT_MANAGER))
+    asked = client.get(url("findings", conflict.id, "suggestions"), headers=headers)
+    again = client.post(url("findings", conflict.id, "suggestions", "regenerate"),
+                        json={"instruction": "Shorter"}, headers=headers)  # fmt: skip
+    assert [r.json()["error"]["code"] for r in (asked, again)] == ["feature_off"] * 2
+    assert followups == []
 
 
 # ── feedback (append-only) ──────────────────────────────────────────────────────────────────

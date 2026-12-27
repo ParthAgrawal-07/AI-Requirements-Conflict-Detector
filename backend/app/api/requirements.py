@@ -52,9 +52,10 @@ from app.schemas.requirements import (
     RequirementUpdate,
     SignOffRequest,
 )
-from app.services import change_requests, compliance, lifecycle, requirement_batch
+from app.services import change_requests, compliance, flags, lifecycle, requirement_batch
 from app.services import requirements as requirement_service
 from app.services.access import AccessContext
+from app.services.flags import Flag
 
 router = APIRouter(tags=["requirements"])
 
@@ -207,6 +208,7 @@ def update_several(
     ctx: Annotated[AccessContext, requires_any("baseline.manage", "req.implement", "req.propose")],
     db: DbSession,
 ) -> RequirementBatchResult:
+    flags.require(db, Flag.BATCH_EDIT, ctx.workspace_id)
     outcome = requirement_batch.update_many(
         db,
         ctx,

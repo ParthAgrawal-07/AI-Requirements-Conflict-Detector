@@ -106,6 +106,8 @@ export interface MyPermissions {
   role: RoleRef;
   permissions: string[];
   protected_only: string[];
+  /** Feature switches in this workspace (ADR-67). Absent from a server that has none yet. */
+  flags?: Record<string, boolean>;
 }
 
 export type DocumentStatus = "queued" | "processing" | "done" | "failed";

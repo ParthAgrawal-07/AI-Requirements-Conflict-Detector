@@ -65,6 +65,9 @@ AUTHENTICATED_ONLY = {
     ("PATCH", "/api/v1/me/drafts/{draft_id}"),
     ("DELETE", "/api/v1/me/drafts/{draft_id}"),
     ("GET", "/api/v1/permissions"),  # the static permission catalogue (US-49)
+    # Feature switches: the handler asks for a platform administrator (ADR-67).
+    ("GET", "/api/v1/admin/flags"),
+    ("PUT", "/api/v1/admin/flags/{name}"),
     # Any member may leave whatever their role; the handler requires the membership (US-26).
     ("POST", "/api/v1/workspaces/{workspace_id}/leave"),
 }

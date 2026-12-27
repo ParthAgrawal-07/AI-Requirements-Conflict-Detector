@@ -39,6 +39,7 @@ from app.models.enums import (
     RequirementState,
     Severity,
 )
+from app.models.feature_flag import FeatureFlag
 from app.models.graph import ChangeLogVisit, GraphEvent, GraphState, NodePosition
 from app.models.issue import Comment, Issue, IssueAssignee, IssueRequirement
 from app.models.job import BackgroundJob
@@ -94,6 +95,7 @@ __all__ = [
     "DocumentFormat",
     "DocumentStatus",
     "Embedding",
+    "FeatureFlag",
     "Finding",
     "FindingReview",
     "FindingCategory",

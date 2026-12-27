@@ -322,6 +322,14 @@ Expired rows are deleted on the next registration. Nothing references this table
 `analysis_runs.started_by` and `background_jobs.requested_by` (UUID, FK -> users, SET NULL; 0024) say whose key the work
 runs on.
 
+### feature_flags (migration 0027, ADR-67)
+
+| Column | Type | Notes |
+|---|---|---|
+| name | varchar (PK) | A member of `Flag` in `app/services/flags.py`; no row means the default there |
+| percent | int, 0-100 | Share of workspaces it is on for |
+| updated_at, updated_by | timestamptz, UUID (FK -> users, SET NULL) | Who changed it last |
+
 ## 3. Indexing Notes
 
 - Every foreign key has an index, except keys to `users` (ADR-65, migration `0025`); `tests/db/test_row_security.py` checks it.
