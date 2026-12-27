@@ -39,12 +39,14 @@ class JoinCode(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
     # Set for a project-scoped code: joining also adds the user to this project's team.
     project_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("projects.id", ondelete="CASCADE")
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True
     )
     # HMAC-SHA256 of the canonical code, keyed with JOIN_CODE_PEPPER (hex).
     code_hash: Mapped[str] = mapped_column(String(64), unique=True)
     code_hint: Mapped[str] = mapped_column(String(4))
-    role_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("roles.id", ondelete="RESTRICT"))
+    role_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("roles.id", ondelete="RESTRICT"), index=True
+    )
     created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     max_uses: Mapped[int | None]  # NULL = unlimited until expiry
@@ -84,9 +86,11 @@ class JoinRequest(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     # Denormalised from the code so "pending requests of this workspace" needs no join.
     workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
     project_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("projects.id", ondelete="CASCADE")
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True
     )
-    join_code_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("join_codes.id", ondelete="CASCADE"))
+    join_code_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("join_codes.id", ondelete="CASCADE"), index=True
+    )
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     status: Mapped[JoinRequestStatus] = mapped_column(
         enum_column(JoinRequestStatus, "join_request_status"),
@@ -94,7 +98,9 @@ class JoinRequest(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         server_default=JoinRequestStatus.PENDING.value,
     )
     # The role the member gets if approved: the code's role unless the manager picks another.
-    role_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("roles.id", ondelete="RESTRICT"))
+    role_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("roles.id", ondelete="RESTRICT"), index=True
+    )
     decided_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
     )

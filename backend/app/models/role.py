@@ -54,7 +54,7 @@ class Role(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     # NULL for the platform defaults; the owning workspace for custom roles.
     workspace_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("workspaces.id", ondelete="CASCADE")
+        ForeignKey("workspaces.id", ondelete="CASCADE"), index=True
     )
     name: Mapped[str] = mapped_column(String(80))
     description: Mapped[str | None] = mapped_column(Text)

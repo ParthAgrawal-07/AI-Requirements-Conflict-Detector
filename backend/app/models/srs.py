@@ -65,7 +65,7 @@ class SrsDocument(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
     # The labelled baseline it was built from (US-40), or NULL for "the current baseline".
     baseline_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("baselines.id", ondelete="SET NULL")
+        ForeignKey("baselines.id", ondelete="SET NULL"), index=True
     )
     baseline_revision: Mapped[int]
     version_label: Mapped[str | None] = mapped_column(String(16))  # "v1.1": set when published

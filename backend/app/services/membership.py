@@ -26,6 +26,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
+from app.core import row_security
 from app.core.errors import BadRequestError, ConflictError, ForbiddenError, NotFoundError
 from app.core.permissions import (
     PERMISSIONS,
@@ -373,16 +374,17 @@ def leave(db: Session, *, user: User, workspace_id: uuid.UUID) -> None:
     """Leave a workspace. The last Owner must hand ownership to someone else first."""
     membership = _target(db, workspace_id, user.id)
     _ensure_not_last_owner(db, membership, keeps=None)
-    _end(db, membership)
-    db.add(
-        AuditLog(
-            workspace_id=workspace_id,
-            actor_id=user.id,
-            action=AuditAction.MEMBER_LEFT,
-            details={"user_id": str(user.id), "role_id": str(membership.role_id)},
+    with row_security.unrestricted(db):  # once it has ended, the rest is out of their sight
+        _end(db, membership)
+        db.add(
+            AuditLog(
+                workspace_id=workspace_id,
+                actor_id=user.id,
+                action=AuditAction.MEMBER_LEFT,
+                details={"user_id": str(user.id), "role_id": str(membership.role_id)},
+            )
         )
-    )
-    db.commit()
+        db.commit()
     bus.publish(membership_revoked(workspace_id=workspace_id, user_id=user.id))
 
 

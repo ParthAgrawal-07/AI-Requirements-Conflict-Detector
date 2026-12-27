@@ -324,6 +324,36 @@ runs on.
 
 ## 3. Indexing Notes
 
+- Every foreign key has an index, except keys to `users` (ADR-65, migration `0025`); `tests/db/test_row_security.py` checks it.
 - `embeddings.vector` needs an IVFFlat or HNSW pgvector index for similarity search to stay within the NFR-01/NFR-02 performance targets at scale.
 - `candidate_pairs` should be indexed on `(requirement_a_id, requirement_b_id)` to support fast lookups from the graph view (FR-29).
 - `audit_log` should be append-only with no update/delete permission at the application layer, consistent with FR-36 (exportable, complete audit trail).
+
+## 4. Row level security
+
+Migration `0026` (ADR-66). The API's requests run as the role `coherespace_member`, which sees rows by these rules:
+
+| Table has | Rule |
+|---|---|
+| `project_id` or `workspace_id` | The person is an active member of that workspace |
+| neither, but a parent (versions, messages, reviews, embeddings...) | The parent is visible |
+| `user_id` only (two-step sign-in, sessions, Groq key) | It is the person's own |
+| `memberships`, `notifications` | As above, and always the person's own |
+| `roles`, `role_permissions` | Default roles for everyone, custom ones by workspace |
+| `users` | Read by everyone signed in, changed by their owner |
+| `pending_registrations` | Never |
+
+`audit_log` can be read and added to, not changed. **A new table needs a policy** in the migration that creates it, or
+`test_every_table_has_row_security_and_a_rule` fails:
+
+```python
+op.execute("ALTER TABLE things ENABLE ROW LEVEL SECURITY")
+op.execute(
+    "CREATE POLICY member_rows ON things TO coherespace_member "
+    "USING (project_id = ANY ((SELECT rls_project_ids())::uuid[])) "
+    "WITH CHECK (project_id = ANY ((SELECT rls_project_ids())::uuid[]))"
+)
+```
+
+A route that has to look past the caller's workspaces says so with `row_security.unrestricted(db)` and checks by itself
+what the person may do.

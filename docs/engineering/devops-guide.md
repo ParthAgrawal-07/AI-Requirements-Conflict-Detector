@@ -86,6 +86,7 @@ lint, typecheck, migrations).
 | `CORS_ALLOWED_ORIGINS` | Comma-separated frontend origin(s) allowed to call the API |
 | `API_REQUESTS_PER_MINUTE` | Requests of one signed-in person per minute over all routes (ADR-59), default 600, 0 = no limit |
 | `API_STATEMENT_TIMEOUT_SECONDS` | How long one SQL statement of an API request may take (ADR-59), default 30, 0 = no limit |
+| `DB_ROW_SECURITY` | PostgreSQL's own wall between workspaces (ADR-66), default true |
 | `MAX_UPLOAD_SIZE_MB` | Upload size cap enforced at the API (FR-02), default 25 |
 
 See [`.env.example`](../../.env.example) for the complete, commented list.

@@ -59,6 +59,10 @@ class Settings(BaseSettings):
     # 503 instead of holding a connection. Workers and migrations have no such limit. 0 = off.
     api_statement_timeout_seconds: int = Field(default=30, ge=0, le=600)
 
+    # ADR-66: PostgreSQL itself refuses rows of workspaces the person is not in (row level security,
+    # app/core/row_security.py). Off only to find out whether it is the cause of a problem.
+    db_row_security: bool = True
+
     # ── Auth (FR-37, NFR-11, NFR-12) ──────────────────────
     jwt_secret: SecretStr
     access_token_expire_minutes: int = Field(default=60, ge=1, le=24 * 60)

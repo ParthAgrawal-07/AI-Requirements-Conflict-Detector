@@ -522,7 +522,7 @@ storage. Railway/Render and Vercel were the original plan ([`devops-guide.md`](d
 | Token forgery | JWT pinned to HS256 (no `alg=none`/algorithm confusion); issuer, audience, expiry, type and `jti` required | ✅ |
 | Stale privileges | Role and active flag re-read from the database on every request | ✅ |
 | Session theft | Access token in memory only; refresh token in an HttpOnly cookie scoped to `/api/v1/auth`, single-use and rotated, a replay revokes the whole session; logout revokes it; refresh/logout need a custom header (CSRF) | ✅ |
-| Cross-tenant access | Workspace filter in every query; 404 for foreign rows; an invariant test fails if any `/api/v1` route lacks authentication | ✅ |
+| Cross-tenant access | Workspace filter in every query; row level security in PostgreSQL behind it (ADR-66); 404 for foreign rows; an invariant test fails if any `/api/v1` route lacks authentication | ✅ |
 | Privilege escalation | Every `/api/v1` route declares one of `requires("perm")`, `requires_any(...)`, `Authenticated` or `PublicRoute`, checked by `tests/api/test_access_invariants.py`; permission names, never role names; no one grants a permission they do not hold. Sign-up needs a join code; open sign-up with e-mail verification exists for public deployments and is off by default (ADR-37) | ✅ |
 | Malicious uploads | Extension allow-list, **content sniffing** (never the client `Content-Type`), PDF end-marker check, DOCX structure and zip-bomb limits, sanitised filename used for display only, files stored under generated keys, storage keys cannot escape the root | ✅ |
 | Upload DoS | Size limit refused before the body is read, plus byte counting for chunked bodies | ✅ |

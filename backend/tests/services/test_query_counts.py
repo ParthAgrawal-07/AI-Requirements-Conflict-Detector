@@ -37,7 +37,7 @@ def queries(db_engine: Engine) -> Callable[..., object]:
         seen: list[str] = []
 
         def note(_c: object, _cur: object, statement: str, *_: object) -> None:
-            if not statement.startswith("SAVEPOINT"):
+            if not statement.startswith(("SAVEPOINT", "SELECT set_config(")):  # ADR-66
                 seen.append(statement)
 
         event.listen(db_engine, "before_cursor_execute", note)

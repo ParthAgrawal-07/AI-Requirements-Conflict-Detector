@@ -119,7 +119,7 @@ class Requirement(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     # composer's type and priority, and the composer fields as submitted (template, slots,
     # acceptance criteria, tags, rationale) so the statement can always be traced to its input.
     origin_message_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("messages.id", ondelete="SET NULL")
+        ForeignKey("messages.id", ondelete="SET NULL"), index=True
     )
     req_type: Mapped[str | None] = mapped_column(String(32))
     priority: Mapped[str | None] = mapped_column(String(32))
@@ -164,7 +164,7 @@ class RequirementVersion(UUIDPrimaryKeyMixin, Base):
     # The change request this version was merged from (US-12, migration 0007c); NULL for the
     # extracted or posted first version.
     change_request_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("change_requests.id", ondelete="SET NULL")
+        ForeignKey("change_requests.id", ondelete="SET NULL"), index=True
     )
 
     requirement: Mapped[Requirement] = relationship(back_populates="versions")

@@ -95,6 +95,15 @@ Adds `background_jobs` and a job for every document that is `queued` or `process
 processed within a minute: that includes uploads stranded long ago, so expect a short burst of work. Celery beat must be
 running (`jobs.deliver`). Older code ignores the table, so a rollback needs nothing.
 
+### Indexes and row level security (0025, 0026)
+
+`0025` builds 30 indexes; writes to a table wait while its index is built, a second or less on tables of this size.
+`0026` makes the role `coherespace_member`, so the user in `DATABASE_URL` must be a superuser (the Docker image's is) or
+have `CREATEROLE`. The release before connects as the owner of the tables, for whom the policies do not count, so a
+rollback needs nothing. If the API answers `404` for things people should see, or logs `permission denied`, set
+`DB_ROW_SECURITY=false` and restart the API: access checks in the code go on as before. Restoring a dump into another
+server: run `CREATE ROLE coherespace_member NOLOGIN` first, and leave out `--no-acl`.
+
 ## 7. Expand, then contract
 
 A rollback keeps the database where it is and starts the **previous** code on it (`scripts/deploy/release.sh`, migrations

@@ -68,7 +68,7 @@ class Issue(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     close_reason: Mapped[str | None] = mapped_column(String(32))
     auto: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     finding_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("findings.id", ondelete="SET NULL")
+        ForeignKey("findings.id", ondelete="SET NULL"), index=True
     )
     author_id: Mapped[uuid.UUID | None] = mapped_column(  # NULL for an auto issue
         ForeignKey("users.id", ondelete="SET NULL")

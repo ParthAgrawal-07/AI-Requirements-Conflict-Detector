@@ -72,6 +72,6 @@ class FindingReview(UUIDPrimaryKeyMixin, Base):
     )
     reason: Mapped[str | None] = mapped_column(Text)
     merged_into_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("findings.id", ondelete="SET NULL")
+        ForeignKey("findings.id", ondelete="SET NULL"), index=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
