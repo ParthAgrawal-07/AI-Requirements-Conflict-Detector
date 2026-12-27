@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ApiError } from "../../api/client";
 import { fetchAllPages } from "../../api/pages";
 import { usePermissions } from "../../app/usePermissions";
+import { useUndo } from "../../app/useUndo";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
@@ -33,6 +34,8 @@ export interface ReviewActionsProps extends ReviewControl {
 }
 
 const LIVE = new Set(["flagged", "confirmed", "reclassified"]);
+/** What "reopen" takes back completely. */
+const UNDOABLE = new Set<ReviewAction>(["confirm", "dismiss", "merge"]);
 const DONE: Record<ReviewAction, string> = {
   confirm: "Finding accepted",
   dismiss: "Finding dismissed",
@@ -50,6 +53,7 @@ const DONE: Record<ReviewAction, string> = {
 export function ReviewActions({ finding, projectId, mode: givenMode, onMode, onDone }: ReviewActionsProps) {
   const { can } = usePermissions({ projectId });
   const notify = useToast();
+  const undoable = useUndo();
   const review = useReviewFinding(projectId);
   const [ownMode, setOwnMode] = useState<ReviewMode>(null);
   const mode = givenMode === undefined ? ownMode : givenMode;
@@ -77,7 +81,10 @@ export function ReviewActions({ finding, projectId, mode: givenMode, onMode, onD
         onSuccess: () => {
           setMode(null);
           setReason("");
-          notify(DONE[action], "success");
+          // The Review Center has its own line with Undo, which goes back to the finding.
+          if (!onDone && UNDOABLE.has(action) && finding.status === "flagged") {
+            undoable(DONE[action], () => review.mutateAsync({ findingId: finding.id, input: { action: "reopen" } }));
+          } else notify(DONE[action], "success");
           onDone?.(finding, action);
         },
         onError: (error) => notify(error instanceof ApiError ? error.message : "Review failed", "error"),

@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../app/auth";
 import { Button } from "../../components/Button";
+import { AppearanceCard } from "../../app/ThemeControls";
 import { DevicesCard } from "./DevicesCard";
 import { GroqKeyCard } from "./GroqKeyCard";
 import { TwoStepCard } from "./TwoStepCard";
@@ -93,6 +94,7 @@ export function AccountPage() {
       <GroqKeyCard />
       <TwoStepCard />
       <DevicesCard />
+      <AppearanceCard />
     </div>
   );
 }

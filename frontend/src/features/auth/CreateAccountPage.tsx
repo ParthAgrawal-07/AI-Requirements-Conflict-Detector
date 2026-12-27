@@ -112,7 +112,7 @@ export function CreateAccountPage() {
           {error}
         </p>
       )}
-      <form onSubmit={submit} noValidate>
+      <form onSubmit={submit}>
         <Field id="register-workspace" label="Organisation or team name" error={fieldErrors.workspace_name}>
           <input
             id="register-workspace"

@@ -12,6 +12,7 @@ import cytoscape, {
   type ElementDefinition,
   type StylesheetStyle,
 } from "cytoscape";
+import { useTheme } from "../../app/theme";
 import type { EdgeKind, GraphEdge, GraphNode } from "./api";
 import type { PreviewOverlay } from "./history";
 import { CARD, goesRound } from "./layout";
@@ -437,6 +438,15 @@ export function GraphCanvas({ nodes, edges, texts = NO_TEXTS, pulsing, focusId, 
       cy.current = null;
     };
   }, []);
+
+  // The canvas knows no CSS variables: it is painted again when the colours change.
+  const theme = useTheme();
+  const painted = useRef(theme);
+  useEffect(() => {
+    if (painted.current === theme) return;
+    painted.current = theme;
+    cy.current?.style(graphStyle(readTokens()));
+  }, [theme]);
 
   // Data: add, change and remove by id — never rebuild. Every node comes with its place.
   useEffect(() => {

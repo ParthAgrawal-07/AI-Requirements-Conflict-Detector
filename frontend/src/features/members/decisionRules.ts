@@ -40,7 +40,33 @@ export interface RuleInput {
   match_protected?: boolean | null;
   owner_kind: OwnerKind;
   owner_id?: UUID | null;
-  required_reviewers?: { kind: "role" | "user"; id: UUID }[];
+  required_reviewers?: ReviewerSpec[];
+  optional_reviewers?: ReviewerSpec[];
+  priority?: number;
+}
+
+interface ReviewerSpec {
+  kind: "role" | "user";
+  id: UUID;
+}
+
+/** What would make this rule again. */
+export function asInput(rule: DecisionRule): RuleInput {
+  const reviewers = (refs: NamedRef[]) =>
+    refs.flatMap(({ kind, id }) => (id && (kind === "role" || kind === "user") ? [{ kind, id } as ReviewerSpec] : []));
+  return {
+    name: rule.name,
+    priority: rule.priority,
+    match_category: rule.match_category,
+    match_label: rule.match_label,
+    match_group: rule.match_group,
+    match_req_type: rule.match_req_type,
+    match_protected: rule.match_protected,
+    owner_kind: rule.owner.kind as OwnerKind,
+    owner_id: rule.owner.id,
+    required_reviewers: reviewers(rule.required_reviewers),
+    optional_reviewers: reviewers(rule.optional_reviewers),
+  };
 }
 
 export interface Decision {

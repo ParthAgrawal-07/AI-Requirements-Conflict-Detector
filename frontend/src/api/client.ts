@@ -153,14 +153,48 @@ export function apiUrl(path: string, query?: RequestOptions["query"]): string {
   return url.toString();
 }
 
+// How the server's checks (Pydantic) put it, and how a person would.
+const IN_WORDS: [RegExp, string][] = [
+  [/^field required$/i, "Fill this in."],
+  [/should have at least 1 (?:character|item)\b/, "Fill this in."],
+  [/should have at least (\d+) characters?/, "Use at least $1 characters."],
+  [/should have at most (\d+) characters?/, "Use at most $1 characters."],
+  [/should have at least (\d+) items?/, "Choose at least $1."],
+  [/should have at most (\d+) items?/, "Choose at most $1."],
+  [/should be greater than or equal to ([\d.-]+)/, "Enter $1 or more."],
+  [/should be less than or equal to ([\d.-]+)/, "Enter $1 or less."],
+  [/should be a valid (?:integer|number|decimal)/, "Enter a number."],
+  [/should be a valid (?:date|datetime)/, "Enter a date."],
+  [/is not a valid email address/, "Enter an e-mail address, like name@example.com."],
+];
+
+export function problemInWords(message: string): string {
+  for (const [pattern, words] of IN_WORDS) {
+    const found = pattern.exec(message);
+    if (found) return words.replace("$1", found[1] ?? "");
+  }
+  return message.replace(/^Value error, /, "");
+}
+
+/** "workspace_name" → "Workspace name"; of a path only the last name, and no list numbers. */
+function fieldLabel(field: string): string {
+  const name = field.split(".").filter((part) => !/^\d+$/.test(part)).pop() ?? "";
+  return (name.charAt(0).toUpperCase() + name.slice(1)).replace(/_/g, " ");
+}
+
 async function toError(response: Response): Promise<ApiError> {
   try {
-    const body = (await response.json()) as ApiErrorBody;
+    const { error } = (await response.json()) as ApiErrorBody;
+    const details = error.details ?? [];
     const fields: Record<string, string> = {};
-    for (const detail of body.error.details ?? []) {
-      if (detail.field) fields[detail.field] = detail.message;
+    for (const detail of details) {
+      if (detail.field) fields[detail.field] = problemInWords(detail.message);
     }
-    return new ApiError(response.status, body.error.code, body.error.message, fields, body.error.details ?? []);
+    // This one helps nobody: say which field and what about it.
+    const vague = error.message === "Request validation failed";
+    const listed = Object.entries(fields).slice(0, 3).map(([field, problem]) => `${fieldLabel(field)}: ${problem}`);
+    const message = vague && listed.length > 0 ? listed.join(" ") : error.message;
+    return new ApiError(response.status, error.code, message, fields, details);
   } catch {
     return new ApiError(response.status, "http_error", response.statusText || "Request failed");
   }

@@ -13,6 +13,7 @@ import { Button } from "../../components/Button";
 import { Loading } from "../../components/Loading";
 import { SourceBadge } from "../../components/SourceBadge";
 import { useToast } from "../../components/Toast";
+import { useUndo } from "../../app/useUndo";
 import { useMembers } from "../channels/api";
 import {
   CLOSE_REASON_TEXT,
@@ -46,6 +47,7 @@ export function IssuePage() {
 function IssueDetail({ issue, workspaceId, projectId }: { issue: Issue; workspaceId: string; projectId: string }) {
   const { can } = usePermissions({ projectId });
   const notify = useToast();
+  const undoable = useUndo();
   const update = useUpdateIssue(issue.id, projectId);
   const source = sourceOf(issue);
   const severity = severityOf(issue);
@@ -108,7 +110,9 @@ function IssueDetail({ issue, workspaceId, projectId }: { issue: Issue; workspac
                 update.mutate(
                   { status: issue.status === "open" ? "closed" : "open" },
                   {
-                    onSuccess: (next) => notify(`${next.key} ${next.status === "open" ? "reopened" : "closed"}`, "success"),
+                    onSuccess: (next) =>
+                      undoable(`${next.key} ${next.status === "open" ? "reopened" : "closed"}`, () =>
+                        update.mutateAsync({ status: next.status === "open" ? "closed" : "open" })),
                     onError: fail,
                   },
                 )

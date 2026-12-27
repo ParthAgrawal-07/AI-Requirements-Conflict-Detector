@@ -82,7 +82,7 @@ export function SignupWithCodePage() {
           {error}
         </p>
       )}
-      <form onSubmit={submit} noValidate>
+      <form onSubmit={submit}>
         <Field id="signup-code" label="Join code" error={fieldErrors.code}>
           <input
             id="signup-code"

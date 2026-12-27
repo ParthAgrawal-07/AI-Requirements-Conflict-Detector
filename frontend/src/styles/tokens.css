@@ -130,50 +130,49 @@
   --topbar-height: 60px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --paper: #0b1426;
-    --paper-raised: #111e34;
-    --paper-sunken: #18273f;
-    --grid-line: rgba(228, 233, 239, 0.06);
-    --ink: #edf3ff;
-    --ink-soft: #becde5;
-    --ink-faint: #9bacca;
-    --line: #263955;
-    --line-strong: #405473;
-    --hover: rgba(148, 181, 255, 0.07);
-    --on-ink: #11161c;
+/* The attribute is set by index.html and src/app/theme.ts: the device's choice or the person's. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #0b1426;
+  --paper-raised: #111e34;
+  --paper-sunken: #18273f;
+  --grid-line: rgba(228, 233, 239, 0.06);
+  --ink: #edf3ff;
+  --ink-soft: #becde5;
+  --ink-faint: #9bacca;
+  --line: #263955;
+  --line-strong: #405473;
+  --hover: rgba(148, 181, 255, 0.07);
+  --on-ink: #11161c;
 
-    --accent: #94b5ff;
-    --accent-soft: #1c2f55;
-    --accent-hover: #b1c9ff;
-    --on-accent: #0d1420;
+  --accent: #94b5ff;
+  --accent-soft: #1c2f55;
+  --accent-hover: #b1c9ff;
+  --on-accent: #0d1420;
 
-    --approved: #4fc28a;
-    --approved-soft: #15332f;
-    --proposed: #e2aa45;
-    --proposed-soft: #322b24;
-    --conflict: #ff8f86;
-    --conflict-soft: #3a2230;
-    --duplicate: #4cc6cf;
-    --duplicate-soft: #143344;
-    --ai: #b9a6ff;
-    --ai-soft: #262a50;
-    --danger: #ff8f86;
-    --attention: #f39a5f;
-    --on-attention: #22140a;
+  --approved: #4fc28a;
+  --approved-soft: #15332f;
+  --proposed: #e2aa45;
+  --proposed-soft: #322b24;
+  --conflict: #ff8f86;
+  --conflict-soft: #3a2230;
+  --duplicate: #4cc6cf;
+  --duplicate-soft: #143344;
+  --ai: #b9a6ff;
+  --ai-soft: #262a50;
+  --danger: #ff8f86;
+  --attention: #f39a5f;
+  --on-attention: #22140a;
 
-    --mark-conflict: #e05f63;
-    --mark-accent: #4a7cf6;
-    --mark-duplicate: #12a3a3;
-    --mark-proposed: #bd8420;
-    --mark-approved: #3fb487;
-    --mark-implemented: #24805d;
-    --mark-quiet: #50627f;
+  --mark-conflict: #e05f63;
+  --mark-accent: #4a7cf6;
+  --mark-duplicate: #12a3a3;
+  --mark-proposed: #bd8420;
+  --mark-approved: #3fb487;
+  --mark-implemented: #24805d;
+  --mark-quiet: #50627f;
 
-    --shadow-overlay: 0 16px 48px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.3);
-  }
+  --shadow-overlay: 0 16px 48px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.3);
 }
 
 *,
@@ -441,6 +440,11 @@ input[type="file"]::file-selector-button {
   font-size: var(--text-sm);
   color: var(--danger);
 }
+
+/* From src/app/formMessages.ts: under the field, also inside a label or a one-line form. */
+.field-problem { flex: 1 0 100%; display: block; font-weight: 450; }
+:is(input, select, textarea)[aria-invalid="true"] { border-color: var(--danger); }
+[type="checkbox"][aria-invalid="true"] { outline: 2px solid var(--danger); outline-offset: 1px; }
 
 .form-error {
   background: var(--conflict-soft);

@@ -4,6 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
+    <script>
+      // Before the first paint, or a dark page would flash white: see src/app/theme.ts.
+      (function () {
+        var kept = null;
+        try { kept = localStorage.getItem("rcd.theme"); } catch (error) { /* storage is off */ }
+        var dark = kept ? kept === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+      })();
+    </script>
     <link rel="icon" type="image/png" sizes="32x32" href="/brand/coherespace-icon-32.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/brand/coherespace-icon-192.png" />
     <link rel="apple-touch-icon" href="/brand/coherespace-icon-180.png" />

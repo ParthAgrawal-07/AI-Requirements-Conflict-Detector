@@ -12,6 +12,7 @@ import { Drawer } from "../components/Drawer";
 import { Button } from "../components/Button";
 import { Icon, type IconName } from "../components/Icon";
 import { useAuth } from "./auth";
+import { ThemeToggle } from "./ThemeControls";
 import { usePageFocus } from "./usePageFocus";
 import { usePermissions } from "./usePermissions";
 
@@ -191,6 +192,7 @@ export function AppShell() {
         <NavLink to="/help" className="nav-link topbar-help" aria-label="Help and documentation" title="Help and documentation">
           <Icon name="help" size={20} />
         </NavLink>
+        <ThemeToggle />
         <Bell />
         <span className="topbar-user">{user?.full_name}</span>
         <NavLink

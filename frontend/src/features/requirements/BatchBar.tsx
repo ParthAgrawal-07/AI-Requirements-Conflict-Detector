@@ -3,6 +3,7 @@ import type { RequirementRead, RequirementState } from "../../api/types";
 import { ApiError } from "../../api/client";
 import { Button } from "../../components/Button";
 import { useToast } from "../../components/Toast";
+import { useUndo } from "../../app/useUndo";
 import { useBatchUpdate, useProtectSeveral, type BatchChange, type BatchResult } from "./api";
 
 type Action = "owner" | "group" | "Under_Review" | "Approved" | "Rejected" | "Implemented" | "protect";
@@ -47,6 +48,7 @@ export function BatchBar({ projectId, selected, people, groups, can, onSelectPag
   const update = useBatchUpdate(projectId);
   const protect = useProtectSeveral(projectId);
   const notify = useToast();
+  const undoable = useUndo();
   const listId = useId();
   const busy = update.isPending || protect.isPending;
 
@@ -54,8 +56,24 @@ export function BatchBar({ projectId, selected, people, groups, can, onSelectPag
     const row = selected.find((item) => item.requirement_id === id);
     return row?.source_req_id ?? (row ? `“${row.body.slice(0, 40)}”` : "One of them");
   };
+  /** Owner and group can be put back: one request for each old value. A new state is a decision, with
+   *  its own way back. */
+  const putBack = async (field: "owner_id" | "stakeholder_group", rows: RequirementRead[]) => {
+    for (const old of new Set(rows.map((row) => row[field]))) {
+      const items = rows
+        .filter((row) => row[field] === old)
+        .map((row) => ({ requirement_id: row.requirement_id, version: row.current_version }));
+      const change = field === "owner_id" ? { owner_id: old } : { stakeholder_group: old };
+      const { skipped: left } = await update.mutateAsync({ items, ...change });
+      if (left.length > 0) throw new ApiError(409, "skipped", left[0].message);
+    }
+  };
   const finish = (result: BatchResult) => {
-    if (result.changed.length > 0) notify(`${plural(result.changed.length)} changed`, "success");
+    const said = `${plural(result.changed.length)} changed`;
+    if (result.changed.length > 0 && (action === "owner" || action === "group")) {
+      const rows = selected.filter((row) => result.changed.includes(row.requirement_id));
+      undoable(said, () => putBack(action === "owner" ? "owner_id" : "stakeholder_group", rows));
+    } else if (result.changed.length > 0) notify(said, "success");
     const reasons = new Map<string, string[]>(); // one line per reason, however many share it
     for (const item of result.skipped)
       reasons.set(item.message, [...(reasons.get(item.message) ?? []), label(item.requirement_id)]);

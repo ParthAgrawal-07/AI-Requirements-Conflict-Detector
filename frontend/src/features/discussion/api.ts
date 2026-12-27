@@ -202,15 +202,30 @@ export function useAddLink(requirementId: string, projectId: string) {
   });
 }
 
-export function useRemoveLink(requirementId: string, projectId: string) {
+function useLinkChange<T>(projectId: string, change: (link: Link) => Promise<T>) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (link: Link) =>
-      apiFetch<void>(`/requirements/${requirementId}/links/${link.id}`, { method: "DELETE" }),
+    mutationFn: change,
     onSuccess: (_, link) => {
       void queryClient.invalidateQueries({ queryKey: ["social", link.source_id] });
       void queryClient.invalidateQueries({ queryKey: ["social", link.target_id] });
       void queryClient.invalidateQueries({ queryKey: ["graph", projectId] });
     },
   });
+}
+
+export function useRemoveLink(requirementId: string, projectId: string) {
+  return useLinkChange(projectId, (link) =>
+    apiFetch<void>(`/requirements/${requirementId}/links/${link.id}`, { method: "DELETE" }),
+  );
+}
+
+/** The same link again, also when it came from the other requirement. */
+export function useRestoreLink(projectId: string) {
+  return useLinkChange(projectId, ({ source_id, target_id, kind, note }) =>
+    apiFetch<Link>(`/requirements/${source_id}/links`, {
+      method: "POST",
+      json: { target_id, kind, ...(note ? { note } : {}) },
+    }),
+  );
 }
