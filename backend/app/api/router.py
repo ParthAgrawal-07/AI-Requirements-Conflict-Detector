@@ -24,6 +24,7 @@ from app.api import (
     change_summary,
     channels,
     clarifications,
+    client_errors,
     compliance,
     concerns,
     consequences,
@@ -72,6 +73,7 @@ api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(auth.router)  # /auth/login and /auth/signup must stay public
 api_router.include_router(two_step.router)
 api_router.include_router(devices.router)
+api_router.include_router(client_errors.router)  # public: signing in can crash too (ADR-68)
 
 _authenticated = [Depends(get_current_user)]
 _unauthorized: dict[int | str, dict[str, Any]] = {401: {"model": ErrorResponse}}

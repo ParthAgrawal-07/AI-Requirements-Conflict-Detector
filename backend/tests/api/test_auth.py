@@ -215,6 +215,7 @@ PUBLIC_PATHS = {
     "/api/v1/auth/signup-options",
     "/api/v1/auth/refresh",
     "/api/v1/auth/logout",
+    "/api/v1/client-errors",  # the sign-in page can crash too, ADR-68
 }
 
 

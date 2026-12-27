@@ -28,6 +28,7 @@ PUBLIC = {
     ("GET", "/api/v1/auth/signup-options"),  # one boolean the sign-in screen needs
     ("POST", "/api/v1/auth/refresh"),  # the access token may have expired: the cookie authenticates
     ("POST", "/api/v1/auth/logout"),
+    ("POST", "/api/v1/client-errors"),  # the sign-in page can crash too; takes no text (ADR-68)
 }
 # Any signed-in user, no workspace involved. Keep this list short and think before extending it.
 AUTHENTICATED_ONLY = {

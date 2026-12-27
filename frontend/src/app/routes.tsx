@@ -13,12 +13,18 @@ import { prototypeRoutes } from "../features/prototypes/routes";
 import { ProjectSetupLayout } from "../features/setup/SetupBanner";
 import { AppShell } from "./AppShell";
 import { useAuth } from "./auth";
+import { CrashPage } from "./CrashPage";
 
 // Every page is its own chunk, fetched the first time its route is visited, so signing in never
 // downloads the map's graph library, the prototypes or screens the user does not open. Layouts
 // and the sign-in pages stay in the main bundle: they are on the way to everything else.
 function page<M>(load: () => Promise<M>, pick: (module: M) => ComponentType) {
   return async () => ({ Component: pick(await load()) });
+}
+
+/** A page that crashes leaves the menu around it standing (ADR-68). */
+function insideShell(pages: RouteObject[]): RouteObject[] {
+  return [{ errorElement: <CrashPage />, children: pages }];
 }
 
 /** Routes behind sign-in; a signed-out visitor goes to /login and comes back afterwards. */
@@ -132,7 +138,7 @@ export const routes: RouteObject[] = [
     children: [
       {
         element: <AppShell />,
-        children: [
+        children: insideShell([
           {
             path: "/workspaces/new",
             lazy: page(
@@ -338,7 +344,7 @@ export const routes: RouteObject[] = [
               },
             ],
           },
-        ],
+        ]),
       },
     ],
   },
