@@ -4,6 +4,7 @@ name: E2E
 # Smoke on every push to main and every PR; the Sprint 1 exit flow (code → join → upload) runs too.
 on:
   workflow_call:
+  workflow_dispatch: # dependency-updates.yml
   pull_request:
 
 # Checkout and the report upload need nothing more; keep the token read-only on PR builds.
