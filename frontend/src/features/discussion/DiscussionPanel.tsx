@@ -6,6 +6,7 @@ import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
 import { Loading } from "../../components/Loading";
 import { useToast } from "../../components/Toast";
+import { useUndo } from "../../app/useUndo";
 import { useGraph } from "../map/api";
 import {
   LINK_WORDS,
@@ -13,6 +14,7 @@ import {
   useAddLink,
   useComments,
   useRemoveLink,
+  useRestoreLink,
   useSocial,
   useVote,
   type LinkKind,
@@ -133,7 +135,9 @@ function Links({ projectId, requirementId, label }: DiscussionPanelProps) {
   const graph = useGraph(projectId);
   const add = useAddLink(requirementId, projectId);
   const remove = useRemoveLink(requirementId, projectId);
+  const restore = useRestoreLink(projectId);
   const notify = useToast();
+  const undoable = useUndo();
   const [target, setTarget] = useState("");
   const [kind, setKind] = useState<LinkKind>("depends_on");
   const links = social.data?.links ?? [];
@@ -162,7 +166,7 @@ function Links({ projectId, requirementId, label }: DiscussionPanelProps) {
             {link.created_by_name && <span className="muted small"> · {link.created_by_name}</span>}
             {can("req.link") && (
               <Button size="sm" variant="ghost" aria-label={`Remove link ${link.source_label ?? ""} ${LINK_WORDS[link.kind]} ${link.target_label ?? ""}`}
-                onClick={() => remove.mutate(link, { onError: fail })}>
+                onClick={() => remove.mutate(link, { onSuccess: () => undoable("Link removed", () => restore.mutateAsync(link)), onError: fail })}>
                 Remove
               </Button>
             )}

@@ -5,9 +5,11 @@ import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { Loading } from "../../components/Loading";
 import { useToast } from "../../components/Toast";
+import { useUndo } from "../../app/useUndo";
 import { useMembers } from "../channels/api";
 import { useRoles } from "./api";
 import {
+  asInput,
   describeMatch,
   useCreateRule,
   useDecisionRules,
@@ -32,8 +34,10 @@ const MATCH_FIELDS: { value: MatchField; label: string }[] = [
 export function DecisionRulesTab({ workspaceId, projectId }: { workspaceId: string; projectId: string }) {
   const { can } = usePermissions({ projectId });
   const rules = useDecisionRules(projectId);
+  const create = useCreateRule(projectId);
   const remove = useDeleteRule(projectId);
   const notify = useToast();
+  const undoable = useUndo();
   const manage = can("project.manage");
 
   return (
@@ -73,6 +77,7 @@ export function DecisionRulesTab({ workspaceId, projectId }: { workspaceId: stri
                           aria-label={`Delete rule ${rule.name}`}
                           onClick={() =>
                             remove.mutate(rule.id, {
+                              onSuccess: () => undoable(`Rule ${rule.name} deleted`, () => create.mutateAsync(asInput(rule))),
                               onError: (error) =>
                                 notify(error instanceof ApiError ? error.message : "Could not delete", "error"),
                             })

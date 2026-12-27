@@ -5,7 +5,8 @@ import { usePermissions } from "../../app/usePermissions";
 import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
 import { useToast } from "../../components/Toast";
-import { CATEGORY_ICONS, isProtected, SEVERITY_WORD, type Finding } from "../findings/api";
+import { useUndo } from "../../app/useUndo";
+import { CATEGORY_ICONS, isProtected, SEVERITY_WORD, useReviewFinding, type Finding } from "../findings/api";
 import { labelsOf, MAX_BATCH, useDismissSeveral } from "./api";
 
 interface ReviewQueueProps {
@@ -21,7 +22,9 @@ interface ReviewQueueProps {
 export function ReviewQueue({ projectId, items, total, currentId, onOpen }: ReviewQueueProps) {
   const { can } = usePermissions({ projectId });
   const notify = useToast();
+  const undoable = useUndo();
   const dismiss = useDismissSeveral(projectId);
+  const review = useReviewFinding(projectId);
   const [ticked, setTicked] = useState<Set<UUID>>(new Set());
   const [asking, setAsking] = useState(false);
   const [reason, setReason] = useState("");
@@ -30,6 +33,11 @@ export function ReviewQueue({ projectId, items, total, currentId, onOpen }: Revi
   const mayDismiss = (item: Finding) => (isProtected(item) ? can("protected.signoff") : can("finding.review"));
   const eligible = items.filter(mayDismiss);
 
+  /** One after the other: each is a decision with its own record. */
+  async function reopen(ids: UUID[]) {
+    for (const findingId of ids) await review.mutateAsync({ findingId, input: { action: "reopen" } });
+  }
+
   function send() {
     dismiss.mutate({ finding_ids: chosen, reason: reason.trim() }, {
       onSuccess: ({ dismissed, skipped }) => {
@@ -37,10 +45,9 @@ export function ReviewQueue({ projectId, items, total, currentId, onOpen }: Revi
         setAsking(false);
         setReason("");
         const why = [...new Set(skipped.map((s) => s.message))].join("; ");
-        notify(
-          `${dismissed.length} dismissed${skipped.length ? `, ${skipped.length} left as they were: ${why}` : ""}`,
-          skipped.length ? "info" : "success",
-        );
+        const said = `${dismissed.length} dismissed${skipped.length ? `, ${skipped.length} left as they were: ${why}` : ""}`;
+        if (dismissed.length > 0) undoable(said, () => reopen(dismissed));
+        else notify(said, "info");
         if (currentId && dismissed.includes(currentId)) onOpen(undefined);
       },
       onError: (error) => notify(error instanceof ApiError ? error.message : "Could not dismiss them", "error"),

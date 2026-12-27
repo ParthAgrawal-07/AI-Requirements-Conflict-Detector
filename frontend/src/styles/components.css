@@ -300,6 +300,7 @@ a.avatar:hover, .avatar.active { outline: 2px solid var(--accent); outline-offse
 .toast > span { flex: 1; }
 .toast .btn { color: inherit; padding: 0 8px; }
 .toast .btn:hover { background: rgba(127, 127, 127, 0.3); }
+.toast .toast-action { font-weight: 620; text-decoration: underline; text-underline-offset: 3px; }
 .toast :focus-visible { outline-color: currentColor; }
 @keyframes toast-in { from { transform: translateY(12px); opacity: 0; } }
 

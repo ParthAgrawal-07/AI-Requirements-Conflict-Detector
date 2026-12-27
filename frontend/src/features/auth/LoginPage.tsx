@@ -111,7 +111,7 @@ export function LoginPage() {
           {error}
         </p>
       )}
-      <form onSubmit={submit} noValidate>
+      <form onSubmit={submit}>
         <div className="field">
           <label htmlFor="login-email">Work email</label>
           <input

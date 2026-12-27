@@ -805,9 +805,8 @@ form .role-sentence { margin: 0; padding: 10px 14px; background: var(--accent-so
   .account > .card { padding: 16px 14px; }
   .status-list li > strong { min-width: 0; }
 }
-@media (prefers-color-scheme: dark) {
-  .tie-mark > span { color: #0b1426; }
-}
+[data-theme="dark"] .tie-mark > span { color: #0b1426; }
 @media (forced-colors: active) {
   .bar-fill, .share-bar > span, .share-dot { forced-color-adjust: none; }
 }
+.theme-choices { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 0; padding: 0; border: 0; }
