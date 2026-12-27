@@ -160,6 +160,12 @@ the queue are in PostgreSQL and Redis, uploads on the shared volume. Two limits 
 (`frontend/scripts/precompress.mjs`), and Caddy sends the one the browser asks for. Caddy has no Brotli for answers made on
 the spot, so the API's JSON goes out as zstd or gzip. Vercel compresses with Brotli by itself.
 
+**No CDN.** The web app comes from the Azure server itself: small files (above), and `Cache-Control: immutable` on
+`/assets/*`, so a browser fetches each built file once. A CDN in front of it is a paid Azure service, so there is none.
+
+**A staging site** needs a second server (`STAGING_ENABLED` in `deploy-azure.yml`), which costs money, so there is none.
+What stands in for it, free: `e2e.yml` starts the whole stack for every pull request and uses it in a browser.
+
 The SPA calls the origin that serves it, so the same `frontend` image works on any host. Set `VITE_API_BASE_URL` (compiled
 into the bundle) only when the API lives on another host. Postgres lives on the VM's disk: switch on the backups of
 [`disaster-recovery.md`](disaster-recovery.md) before anyone relies on the site.
@@ -192,6 +198,11 @@ CI, the Docker images and production install the same exact versions:
 
 `tests/core/test_dependency_locks.py` fails when a `requirements*.txt` range and its lockfile disagree, and `npm ci`
 fails when `package.json` and `package-lock.json` do.
+
+**Once a week** `dependency-updates.yml` moves the lockfiles to the newest versions the ranges allow, in one draft pull
+request that asks nobody for review (ADR-69), and starts its checks. It needs *Settings → Actions → General → Allow GitHub
+Actions to create and approve pull requests*; without it the branch is pushed and the run says so. New major versions
+are outside the ranges: raise the range by hand. It costs nothing: the repository is public, so its minutes are free.
 
 ### Releases and rollback
 

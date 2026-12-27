@@ -1,0 +1,73 @@
+name: Dependency updates
+
+# Once a week: the newest versions our ranges allow (requirements*.txt, package.json), in one draft
+# pull request that asks nobody for review (ADR-69). New major versions are outside the ranges and
+# stay a decision. Known holes do not wait for this: the audits in Backend CI and Frontend CI.
+on:
+  schedule:
+    - cron: "41 2 * * 1"
+  workflow_dispatch:
+
+concurrency: dependency-updates
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write # starts the checks: GitHub starts none for a branch that a workflow pushed
+
+env:
+  BRANCH: chore/weekly-dependency-updates
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.nvmrc
+      - name: Python lockfiles
+        run: |
+          pip install uv
+          backend/scripts/lock_requirements.sh --upgrade
+      - name: npm lockfiles
+        # Only the lockfiles: nothing of the new packages runs here, with a token that can write.
+        run: |
+          for folder in frontend e2e; do
+            (cd "$folder" && npm update --package-lock-only --ignore-scripts --no-audit --no-fund)
+          done
+      - name: Push the branch and open the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet; then
+            echo "Everything is up to date" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --create "$BRANCH"
+          git commit --all --message "chore(deps): weekly dependency updates"
+          git push --force origin "$BRANCH"
+
+          cat > /tmp/body.md <<'BODY'
+          ## What & why
+
+          The newest versions that our ranges allow, for the server, the web app and the browser tests (NFR-23, ADR-69).
+          Only lockfiles change.
+
+          ## How to test
+
+          The checks below run on this branch. Look at the changes of anything that signs people in or reads files.
+          BODY
+          if [ -z "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
+            gh pr create --draft --head "$BRANCH" --title "chore(deps): weekly dependency updates" --body-file /tmp/body.md ||
+              echo "::warning::The branch is there, but no pull request: allow it under Settings, Actions, General, \"Allow GitHub Actions to create and approve pull requests\"."
+          fi
+          for checks in backend-ci frontend-ci e2e; do
+            gh workflow run "$checks.yml" --ref "$BRANCH"
+          done

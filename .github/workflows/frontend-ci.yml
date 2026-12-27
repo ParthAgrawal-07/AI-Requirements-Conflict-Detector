@@ -2,6 +2,7 @@ name: Frontend CI
 
 on:
   workflow_call:
+  workflow_dispatch: # dependency-updates.yml
   push:
     branches-ignore: [main]
     paths:
