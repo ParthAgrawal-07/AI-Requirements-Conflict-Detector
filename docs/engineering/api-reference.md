@@ -24,6 +24,7 @@
 | `GET /auth/signup-options` | public | `{ "open_signup": bool }` — whether the sign-in screen offers "Create account" | ADR-37 |
 | `POST /auth/refresh` | refresh cookie | Silent re-login: a new access token, and a rotated cookie | US-19 |
 | `POST /auth/logout` | refresh cookie (optional) | Revoke this browser's session and clear the cookie | US-19 |
+| `POST /client-errors` | public | The web app reports that it crashed: type, route and stack, no text; 30 a minute per address (204) | NFR-08, ADR-68 |
 | `GET /auth/me` | signed in | The user and every workspace they belong to, with their role in each | US-19, US-24 |
 | `GET /me/permissions?project={p}` or `?workspace={w}` | signed in | The caller's effective permissions there (drives the UI; never the gate) | US-27 |
 | `POST /workspaces` | platform admin (or any user if `ALLOW_USER_WORKSPACE_CREATION`) | Create a workspace; you become its Owner | US-24 |

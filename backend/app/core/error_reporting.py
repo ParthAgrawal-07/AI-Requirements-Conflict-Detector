@@ -10,7 +10,7 @@ library adds anyway.
 import logging
 from typing import Any
 
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
 from app.core.logging import request_id_var
 
 logger = logging.getLogger(__name__)
@@ -35,6 +35,22 @@ def scrub(event: Any, _hint: Any = None) -> Any:
             frame.pop("vars", None)
     kept["tags"] = {"request_id": request_id_var.get() or "-"}
     return kept
+
+
+def report_browser_error(kind: str, page: str, frames: list[dict[str, Any]]) -> None:
+    """A crash of the web app (ADR-68), ``frames`` innermost first; nothing without ``SENTRY_DSN``."""
+    if not get_settings().sentry_dsn:
+        return
+    import sentry_sdk
+
+    error = {"type": kind, "value": REMOVED, "stacktrace": {"frames": frames[::-1]}}
+    event: Any = {  # the SDK's own type knows "python" only
+        "level": "error",
+        "platform": "javascript",
+        "transaction": page,
+        "exception": {"values": [error]},
+    }
+    sentry_sdk.capture_event(event)
 
 
 def _nothing(_item: Any, _hint: Any = None) -> None:

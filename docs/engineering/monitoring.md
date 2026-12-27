@@ -25,6 +25,20 @@ One machine cannot report its own death. Add an outside check of `https://<site>
 **Errors.** `SENTRY_DSN` sends unexpected errors to Sentry (or a compatible server you run): the type, the stack and
 the request ID, without the message, variables, request or user (`app/core/error_reporting.py`).
 
+A crash in the browser comes the same way (ADR-68): the web app shows a page that offers to reload and sends the type,
+the stack and the route to `POST /client-errors`. It is a line in the log, with or without Sentry:
+
+```bash
+docker compose logs --no-log-prefix backend | grep "Web app:"
+# Web app: TypeError (page) on /w/:workspaceId/p/:projectId/map at draw map-9xY.js:1:234 < ...
+```
+
+The built files are one long line. To see the place in our source, check out that release and, in `frontend/`:
+
+```bash
+npx vite build --sourcemap hidden && node scripts/where.mjs map-9xY.js:1:234
+```
+
 **Logs.** Every line has the `request_id` that the error message shows. Background tasks keep the ID of the request that
 caused them, so `docker compose logs backend worker | grep <id>` follows one click to its last task. In production a
 line is one JSON object. What somebody filters or sums up is a field of its own: a request has `method`, `route`,
