@@ -41,14 +41,62 @@
 		}
 	}
 
+	header {
+		# Every page and file of the web app; the API sends its own, stricter ones (core/middleware.py).
+		# Scripts run only from our own files and from the one block in index.html that picks dark or
+		# light, by its hash (tests/security-headers.test.ts says when it changes). Styles may be inline,
+		# because the map's library writes a <style>. An API on another host needs its address and its
+		# wss:// address in connect-src.
+		?Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-ESQb8aX26fxVbZTWviwOwMIlHlt7+BZgz0Cv6L2F/t0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' wss://{$SITE_ADDRESS:localhost}; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		?X-Frame-Options DENY
+		?X-Content-Type-Options nosniff
+		?Referrer-Policy same-origin
+		?Cross-Origin-Opener-Policy same-origin
+		?Permissions-Policy "camera=(), microphone=(), geolocation=()"
+	}
+	# Browsers use https from the first visit on. Not for localhost, where it would also catch the
+	# development servers.
+	@public not host localhost
+	header @public ?Strict-Transport-Security max-age=31536000
+
+	root * /srv
+
+	# Built files carry a hash of their content in the name: kept for a year, never asked for again.
+	@built {
+		path /assets/*
+		file
+	}
+	handle @built {
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server {
+			precompressed br gzip # made by frontend/scripts/precompress.mjs
+		}
+	}
+	# A built file of an earlier release. Answered with the start page, a browser would keep that page
+	# under the file's name for a year, and be broken after a rollback.
+	handle /assets/* {
+		header Cache-Control no-store
+		respond 404
+	}
+
+	# Fonts, icons and pictures keep their names: a week, then the browser asks whether they changed.
+	@brand {
+		path /brand/*
+		file
+	}
+	handle @brand {
+		header Cache-Control "public, max-age=604800"
+		file_server
+	}
+
 	handle {
-		root * /srv
-		@assets path /assets/*
-		header @assets Cache-Control "public, max-age=31536000, immutable"
+		# The page that names the built files: asked for every time (304 when it is still the same), so
+		# nobody runs an old release.
+		header Cache-Control no-cache
 		# The SPA uses createBrowserRouter: unknown paths are client-side routes.
 		try_files {path} /index.html
 		file_server {
-			precompressed br gzip # made by frontend/scripts/precompress.mjs
+			precompressed br gzip
 		}
 	}
 }

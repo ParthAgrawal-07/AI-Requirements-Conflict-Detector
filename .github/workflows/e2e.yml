@@ -65,7 +65,7 @@ jobs:
             -v /tmp/srv:/srv:ro caddy:2.8-alpine
           curl --retry 10 --retry-all-errors --max-time 5 -fsS "$E2E_API_URL/login" > /dev/null
           curl -fsS -o /dev/null -D - -H 'Accept-Encoding: br' "$E2E_API_URL/assets/large.json" | grep -i '^content-encoding: br'
-          npx playwright test smoke.spec.ts --grep 'production hides' --reporter=list
+          npx playwright test smoke.spec.ts --grep 'production ' --reporter=list
 
       - name: Stack logs on failure
         if: failure()
