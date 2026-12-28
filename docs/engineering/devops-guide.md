@@ -214,6 +214,10 @@ revision, waits until every API container answers `/health/ready?require=worker,
   than 15 GB is free (`WANTED_GB`). Volumes and other projects' images are never touched. The API, the worker, beat and
   the migration run one image, built once. If the build still fails, nothing that runs is changed, and the log says how
   much space was free. Then look at `docker system df` on the host, or give the VM a larger disk.
+* **Work in progress.** Before anything else is replaced, the script stops the worker and gives its running jobs up to
+  3 minutes (`stop_grace_period` in `docker-compose.prod.yml`), while the site still answers and new jobs wait in the
+  queue. The API then gets 25 seconds for the requests it is answering. A job that needs longer is cut off and starts again
+  by itself, an upload after at most 26 minutes.
 * **Going back by hand:** *Actions → Roll back (Azure VM) → Run workflow*, or `release.sh --rollback` on the host.
 * **The database does not go back.** Older code cannot migrate a newer database, so a rollback starts with
   migrations off. A migration therefore has to keep the release before it working
