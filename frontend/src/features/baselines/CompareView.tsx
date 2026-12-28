@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { BeforeAfter, withoutLabel } from "../../components/BeforeAfter";
 import { Icon, type IconName } from "../../components/Icon";
+import { LoadError } from "../../components/LoadError";
 import { useComparison } from "./api";
 
 export interface CompareViewProps {
@@ -33,7 +34,7 @@ export function CompareView({ base, target }: CompareViewProps) {
   if (!base || !target) return <p className="muted">Choose two baselines to compare.</p>;
   if (base === target) return <p className="muted">Choose two different baselines.</p>;
   if (comparison.isLoading) return <p className="muted">Comparing…</p>;
-  if (comparison.isError || !comparison.data) return <p role="alert">The comparison could not be loaded.</p>;
+  if (comparison.isError || !comparison.data) return <LoadError query={comparison}>The comparison could not be loaded.</LoadError>;
   const { added, changed, removed, unchanged } = comparison.data;
   const from = comparison.data.base.label;
   const to = comparison.data.target.label;

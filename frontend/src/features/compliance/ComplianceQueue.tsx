@@ -6,6 +6,7 @@ import { Button } from "../../components/Button";
 import { EmptyState } from "../../components/EmptyState";
 import { Badge } from "../../components/Badge";
 import { Icon } from "../../components/Icon";
+import { LoadError } from "../../components/LoadError";
 import { Loading } from "../../components/Loading";
 import { useToast } from "../../components/Toast";
 import { downloadTrail, useComplianceQueue, type QueueItem } from "./api";
@@ -119,7 +120,7 @@ export function ComplianceQueue() {
         )}
       </header>
       {queue.isLoading && <Loading />}
-      {queue.isError && <p role="alert">The compliance queue could not be loaded.</p>}
+      {queue.isError && <LoadError query={queue}>The compliance queue could not be loaded.</LoadError>}
       {data && (
         <>
           <section aria-labelledby="queue-pending">

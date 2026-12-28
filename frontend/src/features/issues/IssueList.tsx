@@ -10,6 +10,7 @@ import { Button } from "../../components/Button";
 import { Drawer } from "../../components/Drawer";
 import { EmptyState } from "../../components/EmptyState";
 import { Icon, type IconName } from "../../components/Icon";
+import { LoadError } from "../../components/LoadError";
 import { Loading } from "../../components/Loading";
 import { scopeFromParams } from "../dashboard/drilldown";
 import { ScopeNote } from "../dashboard/ScopeNote";
@@ -204,7 +205,7 @@ export function IssueList() {
       </div>
 
       {issues.isLoading && <Loading label="Loading issues…" lines={6} />}
-      {issues.isError && <p role="alert">The issues could not be loaded.</p>}
+      {issues.isError && <LoadError query={issues}>The issues could not be loaded.</LoadError>}
       {page && page.items.length === 0 && (
         <EmptyState icon="issues" title="No issues here">
           A conflict between two owners opens one by itself. You can open one for anything the team should settle.

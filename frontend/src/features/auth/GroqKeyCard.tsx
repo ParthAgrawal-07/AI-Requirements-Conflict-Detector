@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "react-router-dom";
 import { ApiError, apiFetch } from "../../api/client";
 import { Button } from "../../components/Button";
+import { LoadError } from "../../components/LoadError";
 import { useToast } from "../../components/Toast";
 import { Field } from "./Field";
 import { clock, GROQ_KEY, useGroqKey, type GroqKey } from "./groqKey";
@@ -52,7 +53,7 @@ export function GroqKeyCard() {
   return (
     <section id="groq-key" aria-labelledby="groq-key-title" className="card groq-key">
       <h2 id="groq-key-title" ref={title} tabIndex={-1}>Groq key for AI features</h2>
-      {key.isError && <p className="form-error" role="alert">Could not load this setting.</p>}
+      {key.isError && <LoadError query={key} className="form-error">Could not load this setting.</LoadError>}
       {data && step === "enter" && (
         <KeyForm replacing={data.state !== "missing"} onCancel={() => setStep("overview")}
           onSaved={(now) => {

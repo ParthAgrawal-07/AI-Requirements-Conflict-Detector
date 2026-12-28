@@ -10,6 +10,7 @@ import { EmptyState } from "../../components/EmptyState";
 import { FilterFold } from "../../components/FilterFold";
 import { Loading } from "../../components/Loading";
 import { useToast } from "../../components/Toast";
+import { LoadError } from "../../components/LoadError";
 import { useDebounced } from "../../hooks/useDebounced";
 import { DiscussionPanel } from "../discussion/DiscussionPanel";
 import { FindingBody } from "../findings/FindingDrawer";
@@ -240,7 +241,7 @@ export function ReviewCenterPage() {
             <Button size="sm" disabled={items.length === 0 || index === items.length - 1} onClick={() => step(1)}>Next</Button>
           </div>
           {!finding && (queue.isLoading || current.isLoading) && <Loading lines={6} />}
-          {current.isError && !finding && <p role="alert">This finding could not be loaded.</p>}
+          {current.isError && !finding && <LoadError query={current}>This finding could not be loaded.</LoadError>}
           {queue.isSuccess && !currentId && (
             <div aria-live="polite">
               <EmptyState icon="review" title="Nothing is waiting here">

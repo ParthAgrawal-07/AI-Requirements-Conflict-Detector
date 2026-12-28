@@ -6,6 +6,7 @@ import { usePermissions } from "../../app/usePermissions";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { Drawer } from "../../components/Drawer";
+import { LoadError } from "../../components/LoadError";
 import { Loading } from "../../components/Loading";
 import { Mark } from "../../components/Mark";
 import { SourceBadge } from "../../components/SourceBadge";
@@ -48,7 +49,7 @@ export function NodeDrawer({ projectId, requirementId, names, onClose, onExplore
   return (
     <Drawer open={requirementId !== null} onClose={onClose} title={data?.source_req_id ?? "Requirement"}>
       {requirement.isLoading && <Loading />}
-      {requirement.isError && <p role="alert">This requirement could not be loaded.</p>}
+      {requirement.isError && <LoadError query={requirement}>This requirement could not be loaded.</LoadError>}
       {requirementId && onExplore && (
         <p>
           <Button size="sm" onClick={() => onExplore(requirementId)}>

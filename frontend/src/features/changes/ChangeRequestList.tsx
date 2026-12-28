@@ -9,6 +9,7 @@ import { DiffSide, withoutLabel } from "../../components/BeforeAfter";
 import { Button } from "../../components/Button";
 import { EmptyState } from "../../components/EmptyState";
 import { Icon } from "../../components/Icon";
+import { LoadError } from "../../components/LoadError";
 import { Loading } from "../../components/Loading";
 import { scopeFromParams } from "../dashboard/drilldown";
 import { ScopeNote } from "../dashboard/ScopeNote";
@@ -140,7 +141,7 @@ export function ChangeRequestList() {
         </div>
       </div>
       {(list.isLoading || loading) && <Loading />}
-      {list.isError && <p role="alert">The change requests could not be loaded.</p>}
+      {list.isError && <LoadError query={list}>The change requests could not be loaded.</LoadError>}
       {list.isSuccess && items.length === 0 && (
         <EmptyState icon="changes" title="No change requests here">
           {view === "progress"

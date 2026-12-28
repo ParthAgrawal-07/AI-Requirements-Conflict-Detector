@@ -9,6 +9,7 @@ import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
 import { Loading } from "../../components/Loading";
 import { useToast } from "../../components/Toast";
+import { LoadError } from "../../components/LoadError";
 import {
   useArchiveChannel,
   useChannel,
@@ -61,7 +62,9 @@ export function ChannelView() {
     const missing = channel.error instanceof ApiError && channel.error.status === 404;
     return (
       <div className="page">
-        <p role="alert">{missing ? "This channel does not exist or is private." : "The channel could not be loaded."}</p>
+        <LoadError query={channel}>
+          {missing ? "This channel does not exist or is private." : "The channel could not be loaded."}
+        </LoadError>
       </div>
     );
   }

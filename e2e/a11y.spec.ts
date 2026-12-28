@@ -161,6 +161,15 @@ test.describe("core screens", () => {
     });
   }
 
+  test("the dark colours pass axe too", async () => {
+    await page.emulateMedia({ colorScheme: "dark" });
+    for (const [path, screen] of [["", "Project home"], ["/map", "Map"], ["/requirements", "Requirements"], ["/findings", "Findings"], ["/issues", "Issues"], ["/settings", "Settings"]]) {
+      await page.goto(`${base}${path}`);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+      await expectAccessible(page, `${screen}, dark`);
+    }
+  });
+
   test("the pages outside a project pass axe and fit every width", async () => {
     const workspace = base.split("/p/")[0];
     for (const [path, screen] of [

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Button } from "../../components/Button";
 import { Drawer } from "../../components/Drawer";
+import { LoadError } from "../../components/LoadError";
 import { threadMessages, usePostMessage, useThread, type Member, type Message } from "./api";
 import { Composer } from "./Composer";
 import { MessageItem } from "./MessageItem";
@@ -37,7 +38,7 @@ export function Thread({ root, members, canPost, readOnly, highlightId = null, o
 
   return (
     <Drawer open={root !== null} title="Thread" onClose={onClose}>
-      {thread.isError && <p role="alert">The thread could not be loaded.</p>}
+      {thread.isError && <LoadError query={thread}>The thread could not be loaded.</LoadError>}
       <div className="thread" role="log" aria-label="Thread messages">
         {items.map((message) =>
           message.id === highlightId ? (

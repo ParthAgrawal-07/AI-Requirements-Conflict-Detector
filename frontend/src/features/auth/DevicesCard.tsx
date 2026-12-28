@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, apiFetch } from "../../api/client";
 import { Button } from "../../components/Button";
+import { LoadError } from "../../components/LoadError";
 import { useToast } from "../../components/Toast";
 
 interface Device {
@@ -40,7 +41,7 @@ export function DevicesCard() {
   return (
     <section aria-labelledby="devices-title" className="card">
       <h2 id="devices-title">Where you are signed in</h2>
-      {devices.isError && <p className="form-error" role="alert">Could not load your devices.</p>}
+      {devices.isError && <LoadError query={devices} className="form-error">Could not load your devices.</LoadError>}
       {rows.length > 0 && (
         <div className="table-wrap" tabIndex={0} role="region" aria-label="Your devices">
           <table className="table">

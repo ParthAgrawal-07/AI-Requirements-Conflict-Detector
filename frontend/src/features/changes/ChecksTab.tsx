@@ -1,6 +1,7 @@
 import { ApiError } from "../../api/client";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
+import { LoadError } from "../../components/LoadError";
 import { Loading } from "../../components/Loading";
 import { Mark, type MarkState } from "../../components/Mark";
 import { useToast } from "../../components/Toast";
@@ -35,7 +36,7 @@ export function ChecksTab({ changeRequestId, canRerun }: ChecksTabProps) {
   const rerun = useRerunChecks(changeRequestId);
   const notify = useToast();
   if (checks.isLoading) return <Loading label="Loading the checks…" />;
-  if (checks.isError || !checks.data) return <p role="alert">The checks could not be loaded.</p>;
+  if (checks.isError || !checks.data) return <LoadError query={checks}>The checks could not be loaded.</LoadError>;
   const { state, stale_reasons, report } = checks.data;
 
   const rerunButton = canRerun && (

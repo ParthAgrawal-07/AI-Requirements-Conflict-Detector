@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Button } from "../../components/Button";
 import { EmptyState } from "../../components/EmptyState";
+import { LoadError } from "../../components/LoadError";
 import { Loading } from "../../components/Loading";
 import { useMessages, type Member, type Message } from "./api";
 import { dayLabel, startsNewDay } from "./dates";
@@ -48,7 +49,7 @@ export function MessageList({ channelId, members, canPost, onOpenThread }: Messa
   }, [channelId]);
 
   if (query.isLoading) return <div className="message-list"><Loading label="Loading messages…" lines={5} /></div>;
-  if (query.isError) return <p role="alert">The messages could not be loaded.</p>;
+  if (query.isError) return <LoadError query={query}>The messages could not be loaded.</LoadError>;
 
   // A divider names the day wherever it changes (and above the first message loaded).
   const item = (message: Message, index: number) => (

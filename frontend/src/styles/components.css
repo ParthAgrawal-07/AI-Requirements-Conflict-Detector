@@ -310,6 +310,7 @@ a.avatar:hover, .avatar.active { outline: 2px solid var(--accent); outline-offse
 .sidebar .skeleton { border: 0; background: none; gap: 6px; padding-inline: 10px; }
 .sidebar .skeleton span { height: 20px; border-radius: 5px; }
 @keyframes shimmer { to { background-position: -200% 0; } }
+.load-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-block: 8px; }
 .placeholder { display: grid; justify-items: center; gap: 4px; padding: 44px var(--space-5); text-align: center; border: 1px dashed var(--line-strong); border-radius: var(--radius-lg); }
 .placeholder p { margin: 0; max-width: 56ch; }
 .placeholder-icon { display: grid; place-items: center; width: 42px; height: 42px; margin-bottom: 8px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
