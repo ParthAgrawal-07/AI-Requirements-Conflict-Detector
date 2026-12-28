@@ -1,6 +1,7 @@
 """Database engine and session management (Role 5).
 
 * ``get_db``        — FastAPI dependency: one session per request.
+* ``get_socket_db`` — the same for a live connection, which takes its turn per query instead.
 * ``session_scope`` — context manager for Celery tasks, the CLI and scripts.
 
 Queries slower than ``SLOW_QUERY_MS`` are logged with the request id, so a slow request in the
@@ -15,7 +16,7 @@ import asyncio
 import logging
 import time
 from collections.abc import AsyncGenerator, Iterator
-from contextlib import contextmanager
+from contextlib import asynccontextmanager, contextmanager
 from functools import lru_cache
 from typing import Any
 from weakref import WeakKeyDictionary
@@ -26,6 +27,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from starlette.concurrency import run_in_threadpool
 
 from app.core.config import get_settings
+from app.core.errors import ServerBusyError
 from app.core.tracing import trace_queries
 
 logger = logging.getLogger("app.db.slow")
@@ -37,6 +39,9 @@ POOL_OVERFLOW = 10
 # Requests that may hold a session at once. The rest of the pool stays free for work that opens a
 # session of its own while a request runs (usage log, sockets, health, metrics).
 REQUEST_SLOTS = POOL_SIZE + POOL_OVERFLOW - 4
+# How long a request waits for its turn before it is told to come back (503, Retry-After). Well above
+# what a full house costs (200 people on one process: 2.3 s, load/reports/large_project.md).
+SLOT_WAIT_SECONDS = 10.0
 _STATEMENT_PREVIEW_CHARS = 300
 
 
@@ -123,6 +128,22 @@ def _request_slots() -> asyncio.Semaphore:
     return _slots[loop]
 
 
+@asynccontextmanager
+async def request_slot() -> AsyncGenerator[None, None]:
+    """A turn at the database. Raises :class:`ServerBusyError` when none comes free in time, so a
+    crowd that keeps growing gets an answer instead of waiting without end (NFR-02, NFR-28)."""
+    slots = _request_slots()
+    try:
+        await asyncio.wait_for(slots.acquire(), SLOT_WAIT_SECONDS)
+    except TimeoutError:
+        logger.warning("No database connection came free in %.0f s", SLOT_WAIT_SECONDS)
+        raise ServerBusyError() from None
+    try:
+        yield
+    finally:
+        slots.release()
+
+
 async def get_db() -> AsyncGenerator[Session, None]:
     """FastAPI dependency yielding a request-scoped session.
 
@@ -131,12 +152,25 @@ async def get_db() -> AsyncGenerator[Session, None]:
     thread waited for a connection whose owner needed a thread to finish, and the API answered
     nothing for 30 seconds at a time (load/reports/large_project.md, NFR-02).
     """
-    async with _request_slots():
+    async with request_slot():
         session = get_sessionmaker()()
         try:
             yield session
         finally:
             await run_in_threadpool(session.close)
+
+
+async def get_socket_db() -> AsyncGenerator[Session, None]:
+    """FastAPI dependency yielding the session of a live connection.
+
+    It lives as long as the browser tab, so it must not keep a turn: sixteen open tabs would hold
+    all of them, and no other request would be answered. Every query takes :func:`request_slot`.
+    """
+    session = get_sessionmaker()()
+    try:
+        yield session
+    finally:
+        await run_in_threadpool(session.close)
 
 
 @contextmanager

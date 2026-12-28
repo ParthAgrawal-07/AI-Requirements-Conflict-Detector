@@ -27,7 +27,7 @@ import json
 import logging
 import uuid
 from collections.abc import AsyncIterator, Callable, Collection, Generator
-from typing import Annotated, Any, Protocol
+from typing import Annotated, Any, Protocol, TypeVar
 
 import redis.asyncio as aioredis
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
@@ -38,8 +38,8 @@ from starlette.concurrency import run_in_threadpool
 
 from app.core import row_security
 from app.core.config import get_settings
-from app.core.database import get_db
-from app.core.errors import AppError
+from app.core.database import get_socket_db, request_slot
+from app.core.errors import AppError, ServerBusyError
 from app.core.metrics import LIVE_CONNECTIONS, LIVE_CONNECTIONS_OPENED
 from app.core.security import TokenError, decode_access_token
 from app.models import Membership, User
@@ -57,6 +57,9 @@ router = APIRouter()
 AUTH_TIMEOUT_SECONDS = 10
 CLOSE_UNAUTHENTICATED = 4401
 CLOSE_REVOKED = 4403
+CLOSE_TRY_AGAIN = 1013  # the client connects again by itself, a little later each time
+
+T = TypeVar("T")
 
 
 # ── Fan-out: where a socket's events come from ──────────────────────────────────────────────
@@ -186,6 +189,13 @@ def _released(db: Session) -> Generator[None, None, None]:
             db.rollback()
 
 
+async def _in_turn(query: Callable[..., T], *args: Any) -> T:
+    """Run a query like a request does: with a turn at the database, given back right after it.
+    An idle socket holds no turn, so any number of open tabs leaves the API free (NFR-24)."""
+    async with request_slot():
+        return await run_in_threadpool(query, *args)
+
+
 def _load_active_user(db: Session, subject: uuid.UUID) -> tuple[User, list[uuid.UUID]] | None:
     with _released(db):
         user = get_user(db, subject)
@@ -223,9 +233,9 @@ async def _authenticate(
         payload = decode_access_token(str(frame.get("token", "")))
     except TokenError:
         return None
-    if await run_in_threadpool(_signed_out, db, payload.session_id):
+    if await _in_turn(_signed_out, db, payload.session_id):
         return None
-    loaded = await run_in_threadpool(_load_active_user, db, payload.subject)
+    loaded = await _in_turn(_load_active_user, db, payload.subject)
     return (*loaded, payload.session_id) if loaded else None
 
 
@@ -262,8 +272,18 @@ def _check_subscription(
 
 
 @router.websocket("/ws")
-async def websocket_endpoint(websocket: WebSocket, db: Annotated[Session, Depends(get_db)]) -> None:
+async def websocket_endpoint(
+    websocket: WebSocket, db: Annotated[Session, Depends(get_socket_db)]
+) -> None:
     await websocket.accept()
+    try:
+        await _serve(websocket, db)
+    except ServerBusyError:
+        with contextlib.suppress(RuntimeError):  # closed by the client in the meantime
+            await websocket.close(code=CLOSE_TRY_AGAIN)
+
+
+async def _serve(websocket: WebSocket, db: Session) -> None:
     signed_in = await _authenticate(websocket, db)
     if signed_in is None:
         await websocket.close(code=CLOSE_UNAUTHENTICATED)
@@ -290,7 +310,7 @@ async def websocket_endpoint(websocket: WebSocket, db: Annotated[Session, Depend
                 continue
             if frame.get("type") == "ping":
                 # The client pings every 25 seconds: that is how long a signed-out one can listen.
-                if await run_in_threadpool(_signed_out, db, session_id):
+                if await _in_turn(_signed_out, db, session_id):
                     await websocket.close(code=CLOSE_UNAUTHENTICATED)
                     break
                 await websocket.send_json({"type": "pong"})
@@ -312,9 +332,11 @@ async def _subscribe(
     websocket: WebSocket, db: Session, fanout: Fanout, state: _Session, frame: dict[str, Any]
 ) -> None:
     try:
-        workspace_id, project_id, channel_id = await run_in_threadpool(
+        workspace_id, project_id, channel_id = await _in_turn(
             _check_subscription, db, state.user, frame
         )
+    except ServerBusyError:
+        raise
     except AppError as error:
         await websocket.send_json({"type": "error", "code": error.code})
         return

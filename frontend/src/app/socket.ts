@@ -167,7 +167,9 @@ export class RealtimeConnection {
       return;
     }
     if (!this.token || this.attempts >= MAX_ATTEMPTS) return;
-    const delay = Math.min(MAX_BACKOFF_MS, 1000 * 2 ** this.attempts);
+    // Spread by half either way: a release ends every connection at the same moment, and all browsers
+    // together would ask for everything on their screens at once.
+    const delay = Math.min(MAX_BACKOFF_MS, 1000 * 2 ** this.attempts) * (0.5 + Math.random());
     this.attempts += 1;
     this.retryTimer = setTimeout(() => this.open(), delay);
   }
