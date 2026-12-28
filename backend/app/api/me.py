@@ -15,6 +15,7 @@ from app.core.errors import BadRequestError
 from app.schemas.auth import RoleRef
 from app.schemas.common import ErrorResponse
 from app.schemas.permissions import MyPermissions
+from app.services import flags
 from app.services.access import Scope, build_access_context, resolve_scope
 
 router = APIRouter(prefix="/me", tags=["me"])
@@ -53,4 +54,5 @@ def my_permissions(
         ),
         permissions=sorted(context.permissions),
         protected_only=sorted(context.protected_only),
+        flags=flags.all_for(db, context.workspace_id),
     )

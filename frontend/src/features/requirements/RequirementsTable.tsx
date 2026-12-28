@@ -163,13 +163,13 @@ function RequirementList({ projectId, extractionFailed }: { projectId: string; e
   const selected = ownership
     ? (data?.items.find((item) => item.requirement_id === ownership.requirement_id) ?? ownership)
     : null;
-  const { can } = usePermissions({ projectId });
+  const { can, isOn } = usePermissions({ projectId });
   // Only rows on this page can be selected: nobody changes what they do not see.
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [batched, setBatched] = useState(false); // keeps the reasons of the last batch on the screen
   const rows = data?.items ?? [];
   const chosen = rows.filter((row) => picked.has(row.requirement_id));
-  const selecting = mayBatch(can);
+  const selecting = isOn("batch_edit") && mayBatch(can);
   const pick = (id: string, on: boolean) => {
     setBatched(true);
     setPicked(new Set(on ? [...picked, id] : [...picked].filter((other) => other !== id)));

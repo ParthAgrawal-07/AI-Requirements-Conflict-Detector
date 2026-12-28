@@ -91,6 +91,13 @@ export function AccountPage() {
         )}
       </section>
 
+      {user?.platform_role === "platform_admin" && (
+        <section aria-labelledby="platform-title" className="card">
+          <h2 id="platform-title">Platform administration</h2>
+          <p><Link to="/admin/features">Feature switches</Link>: turn a feature on or off without a release.</p>
+        </section>
+      )}
+
       <GroqKeyCard />
       <TwoStepCard />
       <DevicesCard />

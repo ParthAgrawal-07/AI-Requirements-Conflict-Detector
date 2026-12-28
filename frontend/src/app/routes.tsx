@@ -161,6 +161,13 @@ export const routes: RouteObject[] = [
             ),
           },
           {
+            path: "/admin/features",
+            lazy: page(
+              () => import("../features/admin/FlagsPage"),
+              (m) => m.FlagsPage,
+            ),
+          },
+          {
             path: "/help",
             lazy: page(
               () => import("../features/help/HelpPage"),

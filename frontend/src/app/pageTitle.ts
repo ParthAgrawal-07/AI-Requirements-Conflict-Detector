@@ -12,6 +12,7 @@ const TITLES: [path: string, title: string][] = [
   ["/join", "Join your team"],
   ["/inbox", "Inbox"],
   ["/account", "Your account"],
+  ["/admin/features", "Feature switches"],
   ["/help", "Help"],
   ["/workspaces/new", "New workspace"],
   ["/w/:workspaceId/members", "Members and roles"],

@@ -15,3 +15,5 @@ class MyPermissions(BaseModel):
     permissions: list[str]
     # Held for protected requirements only (e.g. Compliance Reviewer's ``finding.review``).
     protected_only: list[str]
+    # ADR-67: which feature switches are on in this workspace. The server checks them as well.
+    flags: dict[str, bool]

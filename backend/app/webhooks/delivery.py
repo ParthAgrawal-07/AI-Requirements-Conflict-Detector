@@ -25,6 +25,8 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.models.webhook import DELIVERED, FAILED, PENDING, Webhook, WebhookDelivery
+from app.services import flags
+from app.services.flags import Flag
 from app.webhooks import secrets
 from app.webhooks.sender import Message, Result, send
 
@@ -48,6 +50,8 @@ Send = Callable[[Message], Result]
 
 def deliver_due(db: Session, *, post: Send = send) -> int:
     """One round. Returns how many messages arrived."""
+    if not flags.is_on(db, Flag.ALERTS_TO_APPS):
+        return 0  # ADR-67: they stay due and go out once it is on again
     groups = _claim(db)
     if not groups:
         return 0

@@ -51,10 +51,18 @@ function Heading() {
   );
 }
 
+/** The panel, unless AI suggestions are switched off here (ADR-67). */
+export function SuggestionPanel({ findingId }: { findingId: string }) {
+  const { projectId = "" } = useParams();
+  const { isOn, answered } = usePermissions({ projectId });
+  if (!answered) return <p className="muted small">Loading suggestions…</p>;
+  return isOn("ai_suggestions") ? <Suggestions findingId={findingId} /> : null;
+}
+
 /** Suggested solutions (US-45, interface design §8a): up to three AI options with their
  *  trade-off and AI score; people accept, edit, reject with a reason, defer, mark a preference
  *  or regenerate. Accepting opens a pre-filled change — it never changes a requirement itself. */
-export function SuggestionPanel({ findingId }: { findingId: string }) {
+function Suggestions({ findingId }: { findingId: string }) {
   const { workspaceId = "", projectId = "" } = useParams();
   const navigate = useNavigate();
   const notify = useToast();

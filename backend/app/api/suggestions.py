@@ -35,8 +35,9 @@ from app.models.suggestion import (
     Suggestion,
 )
 from app.schemas.common import ErrorResponse
-from app.services import ai_keys
+from app.services import ai_keys, flags
 from app.services.access import AccessContext, Scope, register_scope_resolver
+from app.services.flags import Flag
 from app.suggestions import service, tasks
 from app.suggestions.schemas import (
     FeedbackCreate,
@@ -95,6 +96,7 @@ def get_suggestions(
     db: DbSession,
     response: Response,
 ) -> SuggestionRead:
+    flags.require(db, Flag.AI_SUGGESTIONS, ctx.workspace_id)
     finding = _finding(db, finding_id)
     row, created = service.request(db, finding, requested_by=ctx.user.id)
     if created:
@@ -122,6 +124,7 @@ def regenerate(
     ctx: Annotated[AccessContext, requires("req.comment")],
     db: DbSession,
 ) -> SuggestionRead:
+    flags.require(db, Flag.AI_SUGGESTIONS, ctx.workspace_id)
     finding = _finding(db, finding_id)
     ai_keys.require(db, ctx.user.id, finding.project_id)
     current = service.live(db, finding.id)
@@ -154,6 +157,7 @@ def post_feedback(
 ) -> FeedbackResponse:
     row = _suggestion(db, suggestion_id)
     if body.action == REGENERATE:
+        flags.require(db, Flag.AI_SUGGESTIONS, ctx.workspace_id)
         ai_keys.require(db, ctx.user.id, row.project_id)
     result = service.record_feedback(
         db,
