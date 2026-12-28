@@ -160,8 +160,15 @@ the queue are in PostgreSQL and Redis, uploads on the shared volume. Two limits 
 (`frontend/scripts/precompress.mjs`), and Caddy sends the one the browser asks for. Caddy has no Brotli for answers made on
 the spot, so the API's JSON goes out as zstd or gzip. Vercel compresses with Brotli by itself.
 
-**No CDN.** The web app comes from the Azure server itself: small files (above), and `Cache-Control: immutable` on
-`/assets/*`, so a browser fetches each built file once. A CDN in front of it is a paid Azure service, so there is none.
+**What a browser keeps.** Built files (`/assets/*`) for a year, because their names change with their content; fonts and
+pictures for a week; the page itself is asked for every time. A built file that no longer exists is a 404, not the page.
+
+**Headers of the pages.** The `Caddyfile` sends a Content-Security-Policy: scripts come from our own files only, and no
+other site can show ours in a frame. Something new from another address (a font, a script, an API on another host) has to
+be added there, or the browser refuses it. After a change to the inline script in `frontend/index.html`, its hash there
+changes too; the E2E workflow says which one it expects.
+
+**No CDN.** The web app comes from the Azure server itself: small files, each fetched once (above). A CDN in front of it is a paid Azure service, so there is none.
 
 **A staging site** needs a second server (`STAGING_ENABLED` in `deploy-azure.yml`), which costs money, so there is none.
 What stands in for it, free: `e2e.yml` starts the whole stack for every pull request and uses it in a browser.

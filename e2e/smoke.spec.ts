@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
 
 // Smoke (Sprint 0): the app is served, the API answers, and a signed-out visitor can try the product.
@@ -80,4 +81,26 @@ test("a member signs in and reaches their workspace", async ({ page }) => {
   await expect(page).not.toHaveURL(/\/login/);
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Sign out/ })).toBeVisible();
+});
+
+test("production protects its pages, and lets their own inline script run", async ({ request }) => {
+  test.skip(!process.env.E2E_PRODUCTION, "only production serves the pages through Caddy");
+  const response = await request.get(`${API}/login`);
+  const headers = response.headers();
+  expect(headers["x-frame-options"]).toBe("DENY");
+  expect(headers["cache-control"]).toBe("no-cache");
+  // After a change to the script in frontend/index.html: put the hash expected here into the Caddyfile.
+  // Otherwise the browser refuses the script, and a dark page flashes white.
+  const inline = [...(await response.text()).matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
+    ([, code]) => `'sha256-${createHash("sha256").update(code).digest("base64")}'`,
+  );
+  const allowed = /script-src ([^;]*);/.exec(headers["content-security-policy"])?.[1].split(" ");
+  expect(allowed).toEqual(["'self'", ...inline]);
+});
+
+test("production answers 404 for a built file of an earlier release, and nobody keeps that", async ({ request }) => {
+  test.skip(!process.env.E2E_PRODUCTION, "only production serves the pages through Caddy");
+  const response = await request.get(`${API}/assets/gone-abc123.js`);
+  expect(response.status()).toBe(404);
+  expect(response.headers()["cache-control"]).toBe("no-store");
 });
