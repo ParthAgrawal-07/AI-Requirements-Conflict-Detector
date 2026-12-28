@@ -39,6 +39,14 @@ compose() {
     docker compose "${files[@]}" "$@"
 }
 
+# Let the worker finish what it is doing while the site still answers. `up` stops every container that
+# changes before it starts the first new one, so a worker that finished its work there would keep the
+# API away for as long. New jobs wait in the queue. How long it may take: `stop_grace_period`.
+drain() {
+    say "waiting for running jobs"
+    compose stop beat worker || say "could not stop the worker first; it stops with the rest" >&2
+}
+
 # Bring up <sha> with migrations on (1) or off (0). Volumes are never touched.
 # Called in conditions, where `set -e` does not apply, so every step hands its failure on itself.
 start() {
@@ -49,8 +57,10 @@ start() {
         export BACKEND_IMAGE="$IMAGE_PREFIX/backend:$sha" FRONTEND_IMAGE="$IMAGE_PREFIX/frontend:$sha"
         compose pull --quiet --ignore-buildable || return 1
         if backups; then compose build --quiet db || return 1; fi   # built here in every case
+        drain
         compose up -d --no-build --remove-orphans
     else
+        drain
         compose up -d --build --remove-orphans
     fi
 }

@@ -35,7 +35,10 @@ services:
     environment:
       RELEASE: ${RELEASE_SHA:-}   # which commit an error report is about (ADR-45)
       WEB_CONCURRENCY: ${API_WORKERS:-1}   # API processes (uvicorn reads it); load/reports/large_project.md
-    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    # On a stop, requests that are running get 25 seconds to end; live connections are closed at once
+    # and come back by themselves. Docker gives up a little later than uvicorn.
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--timeout-graceful-shutdown", "25"]
+    stop_grace_period: 30s
     ports: !reset []
     volumes: !override
       - uploads:/data/uploads
@@ -59,6 +62,9 @@ services:
   worker:
     deploy:
       replicas: ${WORKER_REPLICAS:-1}
+    # Celery ends when its running jobs have ended. With Docker's 10 seconds a release cut them off, and
+    # an upload was only taken up again 26 minutes later (app/services/jobs.py, LEASE).
+    stop_grace_period: 3m
     environment:
       RELEASE: ${RELEASE_SHA:-}
     volumes: !override

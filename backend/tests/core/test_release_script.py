@@ -23,6 +23,7 @@ case "$*" in
     *" ps -q backend") echo "${API_CONTAINERS:-api-1}" ;;
     "exec broken "*) false ;;
     "exec "*) grep -q "$(git rev-parse HEAD)" "$HEALTHY" ;;
+    *" stop "*) [ -z "${STOP_FAILS:-}" ] ;;
     *" up "*) ! grep -q "$(git rev-parse HEAD)" "$UP_FAILS" ;;
 esac
 """
@@ -121,6 +122,23 @@ def test_a_healthy_release_migrates_and_stays(host: Host) -> None:
     up = next(call for call in host.calls if " up " in call)
     assert "migrate=1" in up and "--build" in up and "image=built" in up
     assert any(call.endswith(" build") for call in host.calls[: host.calls.index(up)])
+
+
+def test_running_jobs_end_before_anything_is_replaced(host: Host) -> None:
+    host.works(*host.shas)
+    assert host.run(host.shas[1]).returncode == 0
+    names = [
+        next((w for w in (" build", " stop ", " up ") if w in f"{c} "), "") for c in host.calls
+    ]
+    order = [name for name in names if name]
+    assert order == [" build", " stop ", " up "]  # built first: the queue waits only for the switch
+    assert next(c for c in host.calls if " stop " in c).endswith(" stop beat worker")
+
+
+def test_a_worker_that_cannot_be_stopped_does_not_stop_the_release(host: Host) -> None:
+    host.works(*host.shas)
+    assert host.run(host.shas[1], STOP_FAILS="1").returncode == 0
+    assert host.running == host.shas[1]
 
 
 def test_a_release_that_cannot_be_built_leaves_the_running_one_alone(host: Host) -> None:
