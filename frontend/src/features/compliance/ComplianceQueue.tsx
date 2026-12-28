@@ -7,6 +7,7 @@ import { EmptyState } from "../../components/EmptyState";
 import { Badge } from "../../components/Badge";
 import { Icon } from "../../components/Icon";
 import { Loading } from "../../components/Loading";
+import { LongTableBody, rowCount } from "../../components/LongTableBody";
 import { useToast } from "../../components/Toast";
 import { downloadTrail, useComplianceQueue, type QueueItem } from "./api";
 
@@ -159,7 +160,7 @@ export function ComplianceQueue() {
               <p className="muted">No requirement is protected yet. Mark one from its drawer on the map.</p>
             ) : (
               <div className="table-wrap">
-                <table className="table">
+                <table className="table" aria-rowcount={rowCount(data.protected.length)}>
                   <thead>
                     <tr>
                       <th scope="col">Requirement</th>
@@ -167,11 +168,11 @@ export function ComplianceQueue() {
                       <th scope="col">Sign-off</th>
                     </tr>
                   </thead>
-                  <tbody>
-                    {data.protected.map((row) => {
+                  <LongTableBody items={data.protected} columns={3} itemKey={(row) => row.requirement_id}>
+                    {(row) => {
                       const current = row.signed_off_version === row.current_version;
                       return (
-                        <tr key={row.requirement_id}>
+                        <>
                           <td>
                             <Link to={`${base}/map?focus=${row.requirement_id}`}>
                               {row.label}
@@ -201,10 +202,10 @@ export function ComplianceQueue() {
                             )}
                             {row.signed_off_by_name && <div className="muted small">{row.signed_off_by_name}</div>}
                           </td>
-                        </tr>
+                        </>
                       );
-                    })}
-                  </tbody>
+                    }}
+                  </LongTableBody>
                 </table>
               </div>
             )}

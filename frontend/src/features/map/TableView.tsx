@@ -1,3 +1,4 @@
+import { LongTableBody, rowCount } from "../../components/LongTableBody";
 import { ProtectedBadge } from "../compliance/ProtectedBadge";
 import type { EdgeKind, GraphEdge, GraphNode } from "./api";
 
@@ -29,7 +30,7 @@ export function TableView({ nodes, edges, names, onSelect }: TableViewProps) {
   return (
     <div className="map-tables">
       <div className="table-wrap">
-        <table className="table">
+        <table className="table" aria-rowcount={rowCount(nodes.length)}>
           <caption>Requirements ({nodes.length})</caption>
           <thead>
             <tr>
@@ -41,9 +42,9 @@ export function TableView({ nodes, edges, names, onSelect }: TableViewProps) {
               <th scope="col">Findings</th>
             </tr>
           </thead>
-          <tbody>
-            {nodes.map((node) => (
-              <tr key={node.id}>
+          <LongTableBody items={nodes} columns={6} itemKey={(node) => node.id}>
+            {(node) => (
+              <>
                 <td>
                   <button type="button" className="link-button" onClick={() => onSelect(node.id)}>
                     {labels.get(node.id)}
@@ -55,13 +56,13 @@ export function TableView({ nodes, edges, names, onSelect }: TableViewProps) {
                 <td>{node.group ?? "—"}</td>
                 <td>{node.owner_id ? (names.get(node.owner_id) ?? "A member") : "Unassigned"}</td>
                 <td>{counts.get(node.id) ?? 0}</td>
-              </tr>
-            ))}
-          </tbody>
+              </>
+            )}
+          </LongTableBody>
         </table>
       </div>
       <div className="table-wrap">
-        <table className="table">
+        <table className="table" aria-rowcount={rowCount(edges.length)}>
           <caption>Relationships ({edges.length})</caption>
           <thead>
             <tr>
@@ -71,9 +72,9 @@ export function TableView({ nodes, edges, names, onSelect }: TableViewProps) {
               <th scope="col">AI score</th>
             </tr>
           </thead>
-          <tbody>
-            {edges.map((edge) => (
-              <tr key={edge.id}>
+          <LongTableBody items={edges} columns={4} itemKey={(edge) => edge.id}>
+            {(edge) => (
+              <>
                 <td>
                   {labels.get(edge.source) ?? "—"} {KIND_WORDS[edge.kind]}
                   {edge.source !== edge.target && ` ${labels.get(edge.target) ?? "—"}`}
@@ -81,9 +82,9 @@ export function TableView({ nodes, edges, names, onSelect }: TableViewProps) {
                 <td>{edge.status}</td>
                 <td>{edge.severity ?? "—"}</td>
                 <td>{edge.confidence !== null && (edge.found_by ?? "ai") === "ai" ? `${Math.round(edge.confidence * 100)}%` : "—"}</td>
-              </tr>
-            ))}
-          </tbody>
+              </>
+            )}
+          </LongTableBody>
         </table>
       </div>
     </div>
