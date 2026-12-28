@@ -5,6 +5,7 @@ import { usePermissions } from "../../app/usePermissions";
 import { BackLink } from "../../components/BackLink";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
+import { LoadError } from "../../components/LoadError";
 import { Loading } from "../../components/Loading";
 import { useToast } from "../../components/Toast";
 import { acceptanceRate, OUTCOME_TEXT, useAiFeedback, useSetFeedbackThreshold, type FeedbackPattern } from "./api";
@@ -36,7 +37,7 @@ export function AiFeedbackPage() {
         </div>
       </header>
       {report.isLoading && <Loading />}
-      {report.isError && <p role="alert">The feedback report could not be loaded.</p>}
+      {report.isError && <LoadError query={report}>The feedback report could not be loaded.</LoadError>}
       {data && (
         <>
           <Threshold projectId={projectId} threshold={data.threshold} />

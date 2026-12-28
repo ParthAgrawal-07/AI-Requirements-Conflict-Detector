@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent } from "react";
 import { ApiError } from "../../api/client";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
+import { LoadError } from "../../components/LoadError";
 import { Loading } from "../../components/Loading";
 import { useToast } from "../../components/Toast";
 import {
@@ -46,7 +47,7 @@ export function AlertsTab({ projectId }: { projectId: string }) {
       </p>
       {secret && <SecretNote {...secret} onDone={() => setSecret(null)} />}
       {alerts.isPending && <Loading />}
-      {alerts.isError && <p role="alert">The alerts could not be loaded. Try again in a moment.</p>}
+      {alerts.isError && <LoadError query={alerts}>The alerts could not be loaded. Try again in a moment.</LoadError>}
       {alerts.data?.length === 0 && !adding && <p className="muted">No app gets alerts yet.</p>}
       {alerts.data && alerts.data.length > 0 && (
         <ul className="alert-list" aria-label="Apps that get alerts">
@@ -391,7 +392,7 @@ function Messages({ projectId, alert }: { projectId: string; alert: Alert }) {
   const resend = useResend(projectId, alert.id);
   const problem = useProblem();
   if (messages.isPending) return <Loading />;
-  if (messages.isError) return <p role="alert">The messages could not be loaded.</p>;
+  if (messages.isError) return <LoadError query={messages}>The messages could not be loaded.</LoadError>;
   if (messages.data.length === 0) return <p className="muted">Nothing has been sent yet.</p>;
   return (
     <>

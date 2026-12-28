@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { ApiError } from "../../api/client";
 import { Button } from "../../components/Button";
 import { Drawer } from "../../components/Drawer";
+import { LoadError } from "../../components/LoadError";
 import { usePermissionCatalogue, type PermissionInfo, type RoleInput, type RoleRead } from "./api";
 
 const GROUPS: PermissionInfo["group"][] = ["Workspace", "Requirements", "Review", "Governance"];
@@ -87,7 +88,7 @@ export function RoleEditor({ open, role, heldByMe, onSave, onClose }: RoleEditor
         <p className="role-sentence" aria-live="polite">
           {describeRole(chosen)}
         </p>
-        {catalogue.isError && <p role="alert">The permission list could not be loaded.</p>}
+        {catalogue.isError && <LoadError query={catalogue}>The permission list could not be loaded.</LoadError>}
         {GROUPS.map((group) => {
           const items = (catalogue.data ?? []).filter((p) => p.group === group && p.name !== "workspace.manage");
           if (items.length === 0) return null;

@@ -5,6 +5,7 @@ import { usePermissions } from "../../app/usePermissions";
 import { Button } from "../../components/Button";
 import { EmptyState } from "../../components/EmptyState";
 import { Icon } from "../../components/Icon";
+import { LoadError } from "../../components/LoadError";
 import { Loading } from "../../components/Loading";
 import { ChangesPanel } from "../analytics/ChangesPanel";
 import { useMembers } from "../channels/api";
@@ -317,7 +318,7 @@ export function MapPage() {
       </details>
 
       {(readOnly ? historic.isLoading : graph.isLoading) && <Loading label="Loading the map…" lines={8} />}
-      {graph.isError && <p role="alert">The map could not be loaded.</p>}
+      {graph.isError && <LoadError query={graph}>The map could not be loaded.</LoadError>}
       <div className={changesOpen ? "map-body map-body-changes" : "map-body"}>
         <div className="map-main">
           {data && data.nodes.length > 0 && !table && (

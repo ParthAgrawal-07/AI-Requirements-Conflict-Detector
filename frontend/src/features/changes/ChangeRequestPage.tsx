@@ -8,6 +8,7 @@ import { BackLink } from "../../components/BackLink";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
+import { LoadError } from "../../components/LoadError";
 import { Loading } from "../../components/Loading";
 import { ReviewTag } from "../../components/ReviewTag";
 import { Tabs } from "../../components/Tabs";
@@ -42,9 +43,9 @@ export function ChangeRequestPage() {
   return (
     <>
       {change.isError && (
-        <p className="banner" role="alert">
+        <LoadError query={change} className="banner">
           This change request could not be refreshed; what you see may be out of date.
-        </p>
+        </LoadError>
       )}
       <Detail change={change.data} workspaceId={workspaceId} projectId={projectId} />
     </>

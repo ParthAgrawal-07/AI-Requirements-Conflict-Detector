@@ -2,6 +2,7 @@ import { lazy, Suspense, useId, useState, type FormEvent, type ReactNode } from 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, apiFetch } from "../../api/client";
 import { Button } from "../../components/Button";
+import { LoadError } from "../../components/LoadError";
 import { useToast } from "../../components/Toast";
 import { Field } from "./Field";
 
@@ -107,7 +108,7 @@ export function TwoStepCard() {
       <>
         <p>Add a code from your phone to your password, so that a stolen password is not enough to get in.</p>
         <Button onClick={() => setStep({ name: "password" })} disabled={!status.data}>Set up two-step sign-in</Button>
-        {status.isError && <p className="form-error" role="alert">Could not load this setting.</p>}
+        {status.isError && <LoadError query={status} className="form-error">Could not load this setting.</LoadError>}
       </>
     );
   }

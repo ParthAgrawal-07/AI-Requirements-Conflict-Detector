@@ -5,6 +5,7 @@ import { usePermissions } from "../../app/usePermissions";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { Drawer } from "../../components/Drawer";
+import { LoadError } from "../../components/LoadError";
 import { Loading } from "../../components/Loading";
 import { SourceBadge } from "../../components/SourceBadge";
 import { useToast } from "../../components/Toast";
@@ -164,7 +165,7 @@ export function FindingDrawer({ projectId, findingId, onClose }: FindingDrawerPr
   return (
     <Drawer open={findingId !== null} title={data ? `${data.category} finding` : "Finding"} onClose={onClose}>
       {finding.isLoading && <Loading />}
-      {finding.isError && <p role="alert">This finding could not be loaded.</p>}
+      {finding.isError && <LoadError query={finding}>This finding could not be loaded.</LoadError>}
       {data && <FindingBody projectId={projectId} finding={data} />}
     </Drawer>
   );

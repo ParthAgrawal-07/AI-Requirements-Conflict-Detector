@@ -14,6 +14,7 @@ import { Icon, type IconName } from "../components/Icon";
 import { useAuth } from "./auth";
 import { ThemeToggle } from "./ThemeControls";
 import { usePageFocus } from "./usePageFocus";
+import { useScrollPosition } from "./useScrollPosition";
 import { usePermissions } from "./usePermissions";
 
 interface NavItem {
@@ -71,6 +72,7 @@ export function AppShell() {
   }, [workspaceId, projectId]);
   const content = useRef<HTMLElement>(null);
   usePageFocus(content);
+  useScrollPosition(content);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const { can } = usePermissions(navProjectId ? { projectId: navProjectId } : null);

@@ -1,4 +1,5 @@
 import { Link, useParams } from "react-router-dom";
+import { LoadError } from "../../components/LoadError";
 import { Loading } from "../../components/Loading";
 import { WordDiff } from "../../components/WordDiff";
 import { useVersions } from "./api";
@@ -17,7 +18,7 @@ export function VersionHistory({ requirementId }: VersionHistoryProps) {
   const { workspaceId, projectId } = useParams();
   const versions = useVersions(requirementId);
   if (versions.isLoading) return <Loading label="Loading history…" />;
-  if (versions.isError) return <p role="alert">The history could not be loaded.</p>;
+  if (versions.isError) return <LoadError query={versions}>The history could not be loaded.</LoadError>;
   const rows = versions.data ?? [];
   if (rows.length === 0) return <p className="muted small">No versions recorded yet.</p>;
   return (

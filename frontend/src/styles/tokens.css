@@ -73,6 +73,7 @@
   --ink-faint: #586985; /* Secondary text meets WCAG AA on every surface (NFR-29). */
   --line: #dde5f1;
   --line-strong: #c0cde1;
+  --line-field: #7f8ea9; /* What shows where a field is: 3:1 on every surface (WCAG 1.4.11). */
   --hover: rgba(33, 91, 234, 0.05);
   --on-ink: #ffffff;
 
@@ -142,6 +143,7 @@
   --ink-faint: #9bacca;
   --line: #263955;
   --line-strong: #405473;
+  --line-field: #667c9e;
   --hover: rgba(148, 181, 255, 0.07);
   --on-ink: #11161c;
 
@@ -339,7 +341,7 @@ kbd,
   min-width: 0;
   max-width: 100%;
   padding: 6px 11px;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--line-field);
   border-radius: var(--radius);
   background: var(--paper-raised);
   color: var(--ink);
@@ -406,7 +408,7 @@ input[type="file"] {
   color: var(--ink-soft);
   width: 100%;
   padding: var(--space-4);
-  border: 1px dashed var(--line-strong);
+  border: 1px dashed var(--line-field);
   border-radius: var(--radius);
   background: var(--paper-sunken);
   cursor: pointer;

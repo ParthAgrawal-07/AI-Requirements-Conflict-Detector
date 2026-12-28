@@ -5,6 +5,7 @@ import { useProjectRealtime } from "../../app/socket";
 import { Icon } from "../../components/Icon";
 import { Button } from "../../components/Button";
 import { BarChart, ShareBar, type Datum } from "../../components/Charts";
+import { LoadError } from "../../components/LoadError";
 import { useProjectDashboard, type Counts, type DashboardFilters } from "./api";
 import { drillLink, scopeOf } from "./drilldown";
 
@@ -167,7 +168,7 @@ export function DashboardPage() {
         )}
       </div>
 
-      {board.isError && <p role="alert">The dashboard could not be loaded.</p>}
+      {board.isError && <LoadError query={board}>The dashboard could not be loaded.</LoadError>}
       {data && (
         <div className="kpis">
           <Kpi value={data.findings.by_status.flagged ?? 0} label="Findings to review" to={drillLink(`${base}/findings`, scope, { status: "flagged" })} tone="kpi-hot" />

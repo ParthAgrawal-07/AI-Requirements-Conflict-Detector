@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { apiFetch } from "../../api/client";
 import type { UUID } from "../../api/types";
+import { LoadError } from "../../components/LoadError";
 import { Loading } from "../../components/Loading";
 
 export type TimelineKind =
@@ -112,7 +113,7 @@ export function Timeline({ requirementId }: { requirementId: string }) {
         </label>
       </div>
       {timeline.isLoading && <Loading />}
-      {timeline.isError && <p role="alert">The timeline could not be loaded.</p>}
+      {timeline.isError && <LoadError query={timeline}>The timeline could not be loaded.</LoadError>}
       {timeline.data && timeline.data.entries.length === 0 && <p className="muted small">Nothing yet.</p>}
       <ol className="timeline-list">
         {(timeline.data?.entries ?? []).map((entry, index) => {

@@ -4,6 +4,7 @@ import { ApiError } from "../../api/client";
 import { usePermissions } from "../../app/usePermissions";
 import { BackLink } from "../../components/BackLink";
 import { Button } from "../../components/Button";
+import { LoadError } from "../../components/LoadError";
 import { Loading } from "../../components/Loading";
 import { Mark } from "../../components/Mark";
 import { useToast } from "../../components/Toast";
@@ -52,9 +53,9 @@ export function ChangeEditor() {
   return (
     <div className="page change-editor-page">
       {requirement.isError && (
-        <p className="banner" role="alert">
+        <LoadError query={requirement} className="banner">
           The requirement could not be refreshed. Your text is kept; try again before opening the request.
-        </p>
+        </LoadError>
       )}
       {/* Keyed by requirement: another requirement starts a fresh form, a refresh of this one does not. */}
       <NewChangeForm

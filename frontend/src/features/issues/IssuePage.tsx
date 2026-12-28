@@ -10,6 +10,7 @@ import { usePermissions } from "../../app/usePermissions";
 import { BackLink } from "../../components/BackLink";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
+import { LoadError } from "../../components/LoadError";
 import { Loading } from "../../components/Loading";
 import { SourceBadge } from "../../components/SourceBadge";
 import { useToast } from "../../components/Toast";
@@ -40,7 +41,7 @@ export function IssuePage() {
   useProjectRealtime(projectId);
   const issue = useIssue(issueId);
   if (issue.isLoading) return <div className="page"><Loading label="Loading the issue…" lines={6} /></div>;
-  if (issue.isError || !issue.data) return <p className="page" role="alert">This issue could not be loaded.</p>;
+  if (issue.isError || !issue.data) return <LoadError query={issue} className="page">This issue could not be loaded.</LoadError>;
   return <IssueDetail issue={issue.data} workspaceId={workspaceId} projectId={projectId} />;
 }
 

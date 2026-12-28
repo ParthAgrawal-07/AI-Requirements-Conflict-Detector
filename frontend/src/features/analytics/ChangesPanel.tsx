@@ -3,6 +3,7 @@ import { ApiError } from "../../api/client";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { Icon, type IconName } from "../../components/Icon";
+import { LoadError } from "../../components/LoadError";
 import { useToast } from "../../components/Toast";
 import { AiKeyNotice } from "../auth/AiKeyNotice";
 import { useBaselines } from "../baselines/api";
@@ -150,7 +151,7 @@ export function ChangesPanel({ projectId, names, untilRevision, hoveredNode, onS
       </details>
       {hoveredNode && <p className="muted small">Showing the changes of the requirement under the pointer.</p>}
       {untilRevision !== null && <p className="muted small">Up to the point you chose on the time slider.</p>}
-      {changes.isError && <p role="alert">The change log could not be loaded.</p>}
+      {changes.isError && <LoadError query={changes}>The change log could not be loaded.</LoadError>}
       {!changes.isLoading && items.length === 0 && <p className="muted small">No changes match.</p>}
       {byDay(items.slice(0, shown)).map((entry) => (
         <section key={entry.day} aria-label={entry.day}>

@@ -4,6 +4,7 @@ import { usePermissions } from "../../app/usePermissions";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
+import { LoadError } from "../../components/LoadError";
 import { Loading } from "../../components/Loading";
 import { useToast } from "../../components/Toast";
 import { useUndo } from "../../app/useUndo";
@@ -42,7 +43,7 @@ export function DiscussionPanel({ projectId, requirementId, label }: DiscussionP
   return (
     <section aria-label="Discussion" className="discussion">
       <h3>Discussion</h3>
-      {social.isError && <p role="alert">The discussion could not be loaded.</p>}
+      {social.isError && <LoadError query={social}>The discussion could not be loaded.</LoadError>}
       {data && (
         <>
           <Votes projectId={projectId} requirementId={requirementId} />
