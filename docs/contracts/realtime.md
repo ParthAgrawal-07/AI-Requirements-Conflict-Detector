@@ -37,7 +37,7 @@ channel per workspace: `rcd:events:<workspace_id>`. `REALTIME_BUS=memory` uses a
 
 | Direction | Frame |
 |---|---|
-| client → | `{"type": "auth", "token": "<JWT>"}` — first frame, within 10 s, else close **4401** |
+| client → | `{"type": "auth", "token": "<JWT>"}` — first frame, within 10 s, else close **4401**. A close with **1013** means the server is busy: connect again a little later |
 | ← server | `{"type": "ready", "user_id": "…"}` |
 | client → | `{"type": "subscribe", "project_id": "…"}`, `{"type": "subscribe", "workspace_id": "…"}` or `{"type": "subscribe", "channel_id": "…"}` (S2) |
 | ← server | `{"type": "subscribed", …}` or `{"type": "error", "code": "not_found"}` (non-member = unknown id) |

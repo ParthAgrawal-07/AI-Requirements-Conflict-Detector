@@ -53,6 +53,7 @@ const progress: RealtimeEvent = {
 beforeEach(() => {
   FakeSocket.all = [];
   vi.useFakeTimers();
+    vi.spyOn(Math, "random").mockReturnValue(0.5); // the middle of the spread: 1 s, 2 s, 4 s
 });
 afterEach(() => {
   vi.useRealTimers();

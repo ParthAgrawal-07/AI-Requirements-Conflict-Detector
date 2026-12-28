@@ -1,8 +1,9 @@
 """WebSocket gateway /ws (US-03, US-29): first-frame auth, membership-checked subscribe, fan-out
 filtered by workspace and project, revocation closes the socket."""
 
+import contextlib
 import uuid
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 
 import pytest
 import redis
@@ -11,6 +12,7 @@ from sqlalchemy.orm import Session
 from starlette.websockets import WebSocketDisconnect
 
 from app.core import security
+from app.core.errors import ServerBusyError
 from app.core.permissions import DefaultRole
 from app.models import Project, User, Workspace
 from app.realtime import bus, gateway
@@ -232,3 +234,19 @@ def test_a_notification_reaches_its_recipient_whatever_they_watch(
             str(elsewhere.id),
             str(member.id),
         )
+
+
+def test_a_busy_database_sends_the_client_away_to_try_again(
+    client: TestClient, user: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    @contextlib.asynccontextmanager
+    async def none_free() -> AsyncIterator[None]:
+        raise ServerBusyError()
+        yield
+
+    monkeypatch.setattr(gateway, "request_slot", none_free)
+    with client.websocket_connect("/ws") as socket:
+        socket.send_json({"type": "auth", "token": _token(user)})
+        with pytest.raises(WebSocketDisconnect) as closed:
+            socket.receive_json()
+    assert closed.value.code == gateway.CLOSE_TRY_AGAIN

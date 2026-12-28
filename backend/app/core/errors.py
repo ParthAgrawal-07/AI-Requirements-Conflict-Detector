@@ -93,6 +93,19 @@ class ServiceUnavailableError(AppError):
         super().__init__(message, code=code)
 
 
+class ServerBusyError(AppError):
+    """More requests are waiting than this process can answer in time (503). Safe to send again."""
+
+    status_code = 503
+    code = "server_busy"
+
+    def __init__(self) -> None:
+        super().__init__(
+            "The server is busy right now. Please try again in a few seconds.",
+            headers={"Retry-After": "5"},
+        )
+
+
 class NotAuthenticatedError(AppError):
     status_code = 401
     code = "not_authenticated"

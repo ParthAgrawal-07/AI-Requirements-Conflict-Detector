@@ -10,6 +10,7 @@ from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core import database
+from app.core.errors import install_exception_handlers
 
 
 @pytest.fixture
@@ -46,3 +47,43 @@ def test_a_crowd_is_served_through_two_connections(tiny_pool: FastAPI) -> None:
 
     assert codes.count(200) == 135 and codes.count(500) == 15
     assert time.perf_counter() - started < 15
+
+
+def test_a_request_that_waits_too_long_is_told_to_come_back(
+    tiny_pool: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(database, "SLOT_WAIT_SECONDS", 0.05)
+    install_exception_handlers(tiny_pool)
+
+    async def full_house() -> httpx.Response:
+        transport = httpx.ASGITransport(app=tiny_pool)
+        async with httpx.AsyncClient(transport=transport, base_url="http://t") as client:
+            async with database.request_slot(), database.request_slot():
+                busy = await client.get("/")
+            assert (await client.get("/")).status_code == 200  # both turns came back
+        return busy
+
+    busy = asyncio.run(full_house())
+
+    assert busy.status_code == 503
+    assert busy.headers["Retry-After"] == "5"
+    assert busy.json()["error"]["code"] == "server_busy"
+
+
+def test_open_live_connections_leave_every_turn_free(
+    db_engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Sixteen open tabs once held all sixteen turns, and the API answered nobody."""
+    monkeypatch.setattr(database, "get_sessionmaker", lambda: sessionmaker(bind=db_engine))
+    monkeypatch.setattr(database, "SLOT_WAIT_SECONDS", 0.05)
+
+    async def many_tabs() -> None:
+        tabs = [database.get_socket_db() for _ in range(database.REQUEST_SLOTS + 1)]
+        for tab in tabs:
+            await anext(tab)
+        async with database.request_slot():
+            pass
+        for tab in tabs:
+            await tab.aclose()
+
+    asyncio.run(many_tabs())

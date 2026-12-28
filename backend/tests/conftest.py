@@ -328,7 +328,7 @@ def client(db_session: Session) -> Iterator[TestClient]:
     stands still: limits count per clock minute, so a test that sent its requests across the turn
     of a minute got a fresh budget and no 429.
     """
-    from app.core.database import get_db
+    from app.core.database import get_db, get_socket_db
     from app.core.rate_limit import InMemoryRateLimiter, get_rate_limiter
     from app.core.report_cache import ReportCache, get_report_cache
     from app.graph.snapshot_cache import SnapshotCache, get_snapshot_cache
@@ -344,6 +344,7 @@ def client(db_session: Session) -> Iterator[TestClient]:
                 row_security.lift(db_session)
 
     app.dependency_overrides[get_db] = request_session
+    app.dependency_overrides[get_socket_db] = request_session
     limiter = InMemoryRateLimiter(clock=lambda: 30.0)
 
     def fresh_limiter() -> InMemoryRateLimiter:
@@ -373,6 +374,7 @@ def client(db_session: Session) -> Iterator[TestClient]:
             yield test_client
     finally:
         app.dependency_overrides.pop(get_db, None)
+        app.dependency_overrides.pop(get_socket_db, None)
 
         if app.dependency_overrides.get(get_rate_limiter) is fresh_limiter:
             app.dependency_overrides.pop(get_rate_limiter)

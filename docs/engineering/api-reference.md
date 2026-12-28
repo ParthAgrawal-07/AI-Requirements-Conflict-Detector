@@ -49,6 +49,7 @@ no longer exist; documents belong to a project, and requirements are listed per 
 
 Every signed-in person has 600 requests a minute over all routes (`API_REQUESTS_PER_MINUTE`); after that the answer is
 `429 too_many_requests` with `Retry-After`. A query that takes longer than 30 seconds is ended: `503 query_timeout`.
+A request that gets no turn at the database within 10 seconds is answered `503 server_busy` with `Retry-After`.
 
 A request that creates something can be **sent again without creating it twice**. Send a header
 `Idempotency-Key` with 16 to 128 letters, digits, `-` or `_` (a random UUID), and the same key again when no answer came.
