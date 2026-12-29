@@ -20,6 +20,7 @@ services:
   db:
     build: ./ops/postgres
     image: rcd-postgres-backup:pg16
+    networks: [default, data]   # archive_command copies to the repository, out in the internet
     env_file:
       - path: .env.backup   # credentials of the repository, e.g. PGBACKREST_REPO1_AZURE_KEY
         required: false

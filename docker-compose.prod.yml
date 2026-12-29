@@ -13,19 +13,26 @@
 # The API, the worker, beat and the migration are one image. It is built once, for `backend`, and the
 # others use it: built per service, a release unpacked four copies at a time and filled the disk.
 
+# The database and Redis sit in `data`, a network without a way out (ADR-71): whoever got into one of
+# them could not send what it holds anywhere. Only our own code shares that network; Caddy does not.
+
 services:
   db:
     ports: !reset []
+    networks: [data]
 
   redis:
     ports: !reset []
+    networks: [data]
 
   migrate:
+    networks: [data]
     image: rcd-backend
     pull_policy: never
     build: !reset null
 
   backend:
+    networks: [default, data]   # default: Caddy, and out to e-mail, Groq and Sentry
     image: rcd-backend
     deploy:
       replicas: ${API_REPLICAS:-1}   # Caddy shares the requests out between them (ADR-62)
@@ -60,6 +67,7 @@ services:
 
   # The image's healthcheck calls the API on :8000, which neither the worker nor beat serves.
   worker:
+    networks: [default, data]   # default: out to Groq and customers' webhooks
     deploy:
       replicas: ${WORKER_REPLICAS:-1}
     # Celery ends when its running jobs have ended. With Docker's 10 seconds a release cut them off, and
@@ -94,6 +102,7 @@ services:
     restart: unless-stopped
 
   beat:
+    networks: [data]
     image: rcd-backend
     pull_policy: never
     build: !reset null
@@ -112,6 +121,7 @@ services:
     env_file: !reset []
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS to the public host name}
+      ADMIN_NETWORKS: ${ADMIN_NETWORKS:-0.0.0.0/0 ::/0}   # who may reach the admin routes (ADR-71)
     ports: !override
       - "80:80"
       - "443:443"
@@ -121,6 +131,10 @@ services:
       - caddy_data:/data      # TLS certificates — keep across restarts or Let's Encrypt rate-limits
       - caddy_config:/config
     restart: unless-stopped
+
+networks:
+  data:
+    internal: true
 
 volumes:
   caddy_data:

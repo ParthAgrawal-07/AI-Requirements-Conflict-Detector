@@ -73,6 +73,14 @@ test("production hides the API docs and schema", async ({ request }) => {
   }
 });
 
+test("production has nothing for scanners, and still answers the rest", async ({ request }) => {
+  test.skip(!process.env.E2E_PRODUCTION, "Caddy answers these");
+  for (const path of ["/.env", "/.git/config", "/wp-login.php", "/index.php"]) {
+    expect((await request.get(`${API}${path}`)).status(), path).toBe(404);
+  }
+  expect((await request.get(`${API}/w/any/p/page`)).status()).toBe(200);
+});
+
 test("a member signs in and reaches their workspace", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Work email").fill(EMAIL);

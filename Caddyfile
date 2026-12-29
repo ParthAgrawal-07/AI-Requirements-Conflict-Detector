@@ -4,6 +4,7 @@
 
 {
 	servers {
+		max_header_size 32KB # the default is 1 MB for each request
 		timeouts {
 			read_header 10s # a client that sends its headers byte by byte holds nothing
 			idle 2m
@@ -16,6 +17,22 @@
 
 	@api_docs path /docs /docs/* /redoc /redoc/* /openapi.json
 	handle @api_docs {
+		respond 404
+	}
+
+	# Files scanners look for on every host. We have none, and the page is not the answer.
+	@probe path /.env* /.git* /.aws* /.ssh* *.php /wp-* /cgi-bin/*
+	handle @probe {
+		respond 404
+	}
+
+	# ADMIN_NETWORKS: the addresses that reach the platform administrators' routes, everybody by
+	# default (ADR-71). For the others the routes do not exist. Signing in as one is still needed.
+	@admin_from_elsewhere {
+		path /api/v1/admin /api/v1/admin/*
+		not remote_ip {$ADMIN_NETWORKS:0.0.0.0/0 ::/0}
+	}
+	handle @admin_from_elsewhere {
 		respond 404
 	}
 

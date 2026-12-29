@@ -168,6 +168,19 @@ other site can show ours in a frame. Something new from another address (a font,
 be added there, or the browser refuses it. After a change to the inline script in `frontend/index.html`, its hash there
 changes too; the E2E workflow says which one it expects.
 
+**Networks (ADR-71).** The database and Redis are in the internal network `data`: no published port and no way to the
+internet. The API, the worker, `beat` and the migration share it; Caddy does not. `docker-compose.backup.yml` gives the
+database its way out again, because it copies to Azure. A new service that needs the database joins `data`.
+
+**The admin gate (ADR-71), off by default.** `ADMIN_NETWORKS=<address> <network/24>` in `.env` lets only those addresses
+reach `/api/v1/admin`; for everybody else it answers 404. `ADMIN_REQUIRES_TWO_STEP=true` asks administrators to switch on
+two-step sign-in. To undo either, remove the line and start the release again.
+
+**No web application firewall.** One inside Caddy needs our own build of it and takes requirement texts about SQL or
+scripts for attacks; one in front costs money or needs our own domain. What is there: limits per person, address and
+workspace, body, header and time limits, checked input, a Content-Security-Policy, and 404 for the files scanners try.
+Azure protects every public address against floods at the network level, free of charge.
+
 **No CDN.** The web app comes from the Azure server itself: small files, each fetched once (above). A CDN in front of it is a paid Azure service, so there is none.
 
 **A staging site** needs a second server (`STAGING_ENABLED` in `deploy-azure.yml`), which costs money, so there is none.

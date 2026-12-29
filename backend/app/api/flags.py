@@ -8,11 +8,12 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends
 
 from app.api.deps import Authenticated, DbSession
+from app.core.config import get_settings
 from app.core.errors import ForbiddenError
 from app.models import User
 from app.schemas.common import ErrorResponse
 from app.schemas.flags import FlagChange, FlagRead
-from app.services import flags
+from app.services import flags, two_step
 from app.services.flags import FlagState
 
 router = APIRouter(prefix="/admin/flags", tags=["feature switches"])
@@ -20,9 +21,11 @@ router = APIRouter(prefix="/admin/flags", tags=["feature switches"])
 _ERRORS: dict[int | str, dict[str, Any]] = {403: {"model": ErrorResponse}}
 
 
-def _admin(user: Authenticated) -> User:
+def _admin(user: Authenticated, db: DbSession) -> User:
     if not user.is_platform_admin:
         raise ForbiddenError("Only platform administrators can switch features")
+    if get_settings().admin_requires_two_step and not two_step.is_on(db, user.id):  # ADR-71
+        raise ForbiddenError("Switch on two-step sign-in under Your account first")
     return user
 
 
