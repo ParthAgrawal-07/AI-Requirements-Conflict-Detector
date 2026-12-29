@@ -330,6 +330,18 @@ runs on.
 | percent | int, 0-100 | Share of workspaces it is on for |
 | updated_at, updated_by | timestamptz, UUID (FK -> users, SET NULL) | Who changed it last |
 
+### audit_seals (migration 0028, ADR-70)
+
+| Column | Type | Notes |
+|---|---|---|
+| number | int (PK) | 1, 2, 3... A gap means a seal was removed |
+| until | timestamptz, unique | Covers the `audit_log` entries after the previous seal's `until`, up to this one |
+| entries | int | How many |
+| digest | varchar(64) | HMAC-SHA256 over the entries and the previous digest |
+| key_id | varchar(16) | Which `JOIN_CODE_PEPPER` it was made with |
+
+Append-only, like `audit_log`: a trigger refuses UPDATE, DELETE and TRUNCATE.
+
 ## 3. Indexing Notes
 
 - Every foreign key has an index, except keys to `users` (ADR-65, migration `0025`); `tests/db/test_row_security.py` checks it.
@@ -349,7 +361,7 @@ Migration `0026` (ADR-66). The API's requests run as the role `coherespace_membe
 | `memberships`, `notifications` | As above, and always the person's own |
 | `roles`, `role_permissions` | Default roles for everyone, custom ones by workspace |
 | `users` | Read by everyone signed in, changed by their owner |
-| `pending_registrations` | Never |
+| `pending_registrations`, `audit_seals` | Never |
 
 `audit_log` can be read and added to, not changed. **A new table needs a policy** in the migration that creates it, or
 `test_every_table_has_row_security_and_a_rule` fails:

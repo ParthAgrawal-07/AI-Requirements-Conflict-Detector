@@ -28,6 +28,7 @@ class AuditLog(UUIDPrimaryKeyMixin, Base):
         Index("ix_audit_log_finding_id", "finding_id"),
         Index("ix_audit_log_requirement_id", "requirement_id"),
         Index("ix_audit_log_actor_id", "actor_id"),
+        Index("ix_audit_log_at", "at"),  # one hour over all workspaces (ADR-70)
     )
 
     workspace_id: Mapped[uuid.UUID] = mapped_column(

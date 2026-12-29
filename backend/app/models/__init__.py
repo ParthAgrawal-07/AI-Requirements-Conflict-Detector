@@ -8,6 +8,7 @@ from app.models.ai_key import UserAIKey
 from app.models.analysis import AnalysisRun, CandidatePair, Clarification, Finding
 from app.models.attributes import RequirementAttribute
 from app.models.audit import AuditLog
+from app.models.audit_seal import AuditSeal
 from app.models.base import Base
 from app.models.baseline import Baseline, BaselineItem
 from app.models.change_request import ChangeRequest, ChangeRequestIssue, ChangeRequestRevision
@@ -74,6 +75,7 @@ __all__ = [
     "AnalysisScope",
     "AuditAction",
     "AuditLog",
+    "AuditSeal",
     "Base",
     "Baseline",
     "BaselineItem",

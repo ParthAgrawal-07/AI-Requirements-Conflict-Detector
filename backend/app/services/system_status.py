@@ -44,6 +44,7 @@ class Component(StrEnum):
     AI = "ai_classification"
     RULES = "rule_based_analysis"
     BACKUPS = "backups"
+    AUDIT_TRAIL = "audit_trail"
 
 
 class State(StrEnum):
@@ -166,6 +167,14 @@ def backup_status(db: Session) -> ComponentStatus:
     if archived is None:
         return ComponentStatus(Component.BACKUPS, State.UNKNOWN, "Nothing was copied yet.")
     return ComponentStatus(Component.BACKUPS, State.OPERATIONAL, reported_at=archived)
+
+
+def audit_status() -> ComponentStatus:
+    """Whether the audit trail still fits its seals (ADR-70), as the last check found it."""
+    reports = _read_all() or {}
+    if Component.AUDIT_TRAIL.value not in reports:
+        return ComponentStatus(Component.AUDIT_TRAIL, State.UNKNOWN, "Checked every six hours.")
+    return _reported(Component.AUDIT_TRAIL, reports)
 
 
 def _core(component: Component, ok: bool) -> ComponentStatus:

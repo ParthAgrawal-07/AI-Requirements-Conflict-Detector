@@ -4,6 +4,7 @@ Run inside the backend container (or a local venv)::
 
     python -m app.cli create-admin --email ana@example.com --name "Ana Shah"
     python -m app.cli reset-two-step --email ana@example.com  # lost phone and codes (ADR-55)
+    python -m app.cli check-audit   # was the audit trail changed after it was sealed? (ADR-70)
     python -m app.cli copy-uploads  # existing uploads -> Azure Blob storage (ADR-41)
     python -m app.cli seed-demo     # dev only: "Demo Workspace" with one member per default role
 
@@ -28,7 +29,7 @@ from app.core.errors import ConflictError
 from app.core.permissions import DefaultRole
 from app.core.security import WeakPasswordError
 from app.models import Document, PlatformRole, Project, ProjectStatus, Workspace
-from app.services import two_step
+from app.services import audit_seals, two_step
 from app.services.membership import active_membership, add_member, get_default_role
 from app.services.projects import create_project
 from app.services.storage import AzureBlobStorage, LocalFileStorage, get_storage
@@ -49,6 +50,20 @@ def _cmd_reset_two_step(args: argparse.Namespace) -> int:
             print(f"{user.email} signs in with a password only, until they set it up again")
         else:
             print(f"{user.email} does not use two-step sign-in")
+    return 0
+
+
+def _cmd_check_audit(_: argparse.Namespace) -> int:
+    with session_scope() as db:
+        result = audit_seals.check(db)
+    until = f" up to {result.until:%Y-%m-%d %H:%M %Z}" if result.until else ""
+    print(f"{result.entries} entries under {result.seals} seals{until}")
+    if result.unreadable:
+        print(f"Made with another JOIN_CODE_PEPPER, not checked: seals {list(result.unreadable)}")
+    if result.broken:
+        print(f"CHANGED after sealing: seals {list(result.broken)}", file=sys.stderr)
+        return 1
+    print("No changed or missing entries")
     return 0
 
 
@@ -202,6 +217,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Create a demo workspace, one member per default role (development/test only)",
     )
     seed.set_defaults(handler=_cmd_seed_demo)
+
+    check = sub.add_parser(
+        "check-audit", help="Was the audit trail changed after it was sealed? (ADR-70)"
+    )
+    check.set_defaults(handler=_cmd_check_audit)
 
     copy = sub.add_parser(
         "copy-uploads", help="Copy the files in UPLOAD_DIR to the Azure container (ADR-41)"

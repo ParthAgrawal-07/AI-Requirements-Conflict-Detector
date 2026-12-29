@@ -104,6 +104,13 @@ rollback needs nothing. If the API answers `404` for things people should see, o
 `DB_ROW_SECURITY=false` and restart the API: access checks in the code go on as before. Restoring a dump into another
 server: run `CREATE ROLE coherespace_member NOLOGIN` first, and leave out `--no-acl`.
 
+### Audit seals (0028)
+
+A new table and one index on `audit_log`; writes to the trail wait while the index is built, a second or less. The release
+before ignores both, so a rollback needs nothing. The worker makes the first seal within the hour. It covers everything
+in the trail by then, so what was changed **before** it cannot be seen. Check by hand with
+`docker compose exec backend python -m app.cli check-audit`.
+
 ## 7. Expand, then contract
 
 A rollback keeps the database where it is and starts the **previous** code on it (`scripts/deploy/release.sh`, migrations

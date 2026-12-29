@@ -14,7 +14,7 @@ from app.api.deps import DbSession, requires
 from app.schemas.common import ErrorResponse
 from app.schemas.system_status import ComponentRead, SystemStatusRead
 from app.services.access import AccessContext
-from app.services.system_status import backup_status, snapshot
+from app.services.system_status import audit_status, backup_status, snapshot
 
 router = APIRouter(tags=["system status"])
 
@@ -40,6 +40,6 @@ def system_status(
                 detail=part.detail,
                 reported_at=part.reported_at,
             )
-            for part in [*snapshot(database_ok=True), backup_status(db)]
+            for part in [*snapshot(database_ok=True), backup_status(db), audit_status()]
         ],
     )

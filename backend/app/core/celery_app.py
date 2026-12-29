@@ -13,6 +13,7 @@ import time
 from typing import Any
 
 from celery import Celery
+from celery.schedules import crontab
 from celery.signals import (
     before_task_publish,
     heartbeat_sent,
@@ -82,6 +83,12 @@ celery_app.conf.update(
         },
         "forget-old-webhook-deliveries": {"task": "webhooks.forget_old", "schedule": 60 * 60},
         "forget-old-sessions": {"task": "sessions.forget_old", "schedule": 6 * 60 * 60},  # ADR-56
+        # ADR-70. The check has fixed times: a release starts an interval again from zero.
+        "seal-audit-trail": {"task": "audit.seal", "schedule": 60 * 60},
+        "check-audit-trail": {
+            "task": "audit.check",
+            "schedule": crontab(minute="20", hour="*/6"),
+        },
         "resume-waiting-runs": {"task": "analysis.resume_waiting", "schedule": 10 * 60},
     },
 )

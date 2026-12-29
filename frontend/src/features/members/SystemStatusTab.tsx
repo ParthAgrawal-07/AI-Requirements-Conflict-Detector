@@ -29,6 +29,7 @@ const NAMES: Record<string, string> = {
   ai_classification: "AI classification",
   rule_based_analysis: "Rule-based analysis",
   backups: "Backups",
+  audit_trail: "Audit trail",
 };
 
 const STATES: Record<ComponentState, { tone: BadgeTone; label: string; icon?: IconName }> = {

@@ -37,7 +37,7 @@ from app.models import (
 from app.models.notification import ASSIGNED
 
 # Nobody who is signed in has any right to these; tested below.
-CLOSED = {"pending_registrations"}
+CLOSED = {"pending_registrations", "audit_seals"}
 
 
 @dataclass
@@ -223,6 +223,7 @@ def test_the_audit_trail_and_accounts_are_out_of_reach(
         "DELETE FROM audit_log",
         "UPDATE audit_log SET action = 'x'",
         "SELECT * FROM pending_registrations",
+        "SELECT * FROM audit_seals",
         "DELETE FROM users",
         "ALTER TABLE requirements DISABLE ROW LEVEL SECURITY",
     ):
