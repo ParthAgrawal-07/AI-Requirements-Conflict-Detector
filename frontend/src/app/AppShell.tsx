@@ -1,3 +1,4 @@
+import { Tour } from "../features/help/Tour";
 import { useEffect, useRef, useState } from "react";
 import { ProjectUsageNotice, UsageChip } from "../features/usage/UsagePanel";
 import { NavLink, Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
@@ -232,6 +233,7 @@ export function AppShell() {
         {/* Do not carry dialogs, drafts or previous query results into another project. */}
         <Outlet key={`${workspaceId}/${projectId}`} />
       </main>
+      <Tour />
     </div>
   );
 }

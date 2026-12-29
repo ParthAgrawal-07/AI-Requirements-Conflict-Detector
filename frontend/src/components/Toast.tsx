@@ -88,7 +88,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <button
               type="button"
               className="btn btn-ghost btn-sm"
-              aria-label="Dismiss"
+              aria-label="Dismiss" title="Dismiss"
               onClick={() => dismiss(item.id)}
             >
               <Icon name="close" size={14} />

@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { ago } from "../../app/ago";
 import { useAuth } from "../../app/auth";
 import { useProjectRealtime } from "../../app/socket";
+import { useAddress } from "../../app/useAddress";
 import { usePermissions } from "../../app/usePermissions";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
@@ -93,14 +94,14 @@ export function IssueList() {
   const { user } = useAuth();
   const { can } = usePermissions({ projectId });
   const navigate = useNavigate();
-  const [params] = useSearchParams(); // the dashboard's "closed" tile opens closed issues
-  const [status, setStatus] = useState<IssueStatus | undefined>(
-    params.get("status") === "closed" ? "closed" : "open",
-  );
+  const [params, change] = useAddress(); // the dashboard's "closed" tile opens closed issues
+  const asked = params.get("status");
+  const status: IssueStatus | undefined = asked === "all" ? undefined : asked === "closed" ? "closed" : "open";
   const scope = scopeFromParams(params); // a filtered dashboard card's issues (FR-28, B16)
-  const [kind, setKind] = useState(params.get("auto") === "true" ? "auto" : "");
-  const [mine, setMine] = useState(false);
-  const [label, setLabel] = useState("");
+  const kind = params.get("auto") === "true" ? "auto" : (params.get("kind") ?? "");
+  const mine = params.get("mine") === "true";
+  const label = params.get("label") ?? "";
+  const [typedLabel, setTypedLabel] = useState(label); // the address follows a moment behind the keys
   const [offset, setOffset] = useState(0);
   const [adding, setAdding] = useState<"ask" | "issue" | "concern" | null>(null);
   const kindLabel = KINDS.find((item) => item.id === kind)?.label;
@@ -125,8 +126,8 @@ export function IssueList() {
 
   // The API takes one label: a kind that is one and a typed one replace each other.
   const byLabel = (next: string) => {
-    setLabel(next);
-    if (kindLabel) setKind("");
+    setTypedLabel(next);
+    change({ label: next || null, ...(kindLabel ? { kind: null } : {}) });
     setOffset(0);
   };
 
@@ -158,7 +159,7 @@ export function IssueList() {
               className="pill"
               aria-pressed={status === filter.value}
               onClick={() => {
-                setStatus(filter.value);
+                change({ status: filter.value === "open" ? null : (filter.value ?? "all") });
                 setOffset(0);
               }}
             >
@@ -171,7 +172,7 @@ export function IssueList() {
           className="pill"
           aria-pressed={mine}
           onClick={() => {
-            setMine(!mine);
+            change({ mine: mine ? null : "true" });
             setOffset(0);
           }}
         >
@@ -182,8 +183,13 @@ export function IssueList() {
           <select
             value={kind}
             onChange={(e) => {
-              setKind(e.target.value);
-              if (KINDS.find((item) => item.id === e.target.value)?.label) setLabel("");
+              const next = e.target.value;
+              if (KINDS.find((item) => item.id === next)?.label) setTypedLabel("");
+              change({
+                auto: next === "auto" ? "true" : null,
+                kind: next && next !== "auto" ? next : null,
+                ...(KINDS.find((item) => item.id === next)?.label ? { label: null } : {}),
+              });
               setOffset(0);
             }}
           >
@@ -198,7 +204,7 @@ export function IssueList() {
           <input
             className="input"
             placeholder="Any"
-            value={label}
+            value={typedLabel}
             onChange={(e) => byLabel(e.target.value.trim().toLowerCase())}
           />
         </label>

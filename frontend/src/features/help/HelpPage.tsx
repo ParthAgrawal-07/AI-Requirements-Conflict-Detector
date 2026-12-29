@@ -1,3 +1,5 @@
+import { Button } from "../../components/Button";
+import { startTour } from "./Tour";
 import { Link } from "react-router-dom";
 import { Badge } from "../../components/Badge";
 
@@ -148,6 +150,7 @@ export function HelpPage() {
     <div className="page help-page">
       <header className="page-header">
         <h1>Help &amp; documentation</h1>
+        <Button onClick={startTour}>Take the tour</Button>
       </header>
       <div className="help-layout">
         <nav aria-label="Help topics" className="help-toc">

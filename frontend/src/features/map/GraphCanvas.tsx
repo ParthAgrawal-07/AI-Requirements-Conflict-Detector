@@ -575,10 +575,10 @@ export function GraphCanvas({ nodes, edges, texts = NO_TEXTS, pulsing, focusId, 
         <button type="button" className="graph-control graph-control-text" onClick={fitAll}>
           Show all
         </button>
-        <button type="button" className="graph-control" aria-label="Zoom out" onClick={() => zoomBy(0.8)}>
+        <button type="button" className="graph-control" aria-label="Zoom out" title="Zoom out" onClick={() => zoomBy(0.8)}>
           <span aria-hidden="true">−</span>
         </button>
-        <button type="button" className="graph-control" aria-label="Zoom in" onClick={() => zoomBy(1.25)}>
+        <button type="button" className="graph-control" aria-label="Zoom in" title="Zoom in" onClick={() => zoomBy(1.25)}>
           <span aria-hidden="true">+</span>
         </button>
       </div>

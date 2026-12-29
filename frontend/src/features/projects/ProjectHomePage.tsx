@@ -1,3 +1,4 @@
+import { TourOffer } from "../help/Tour";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
@@ -84,6 +85,7 @@ export function ProjectHomePage() {
 
       <div className="project-sections">
         <div className="project-tasks">
+          <TourOffer />
           <NeedsAttention projectId={projectId} base={`/w/${workspaceId}/p/${projectId}`} />
           {can("baseline.manage") && documents.data && (
             <FirstSteps
