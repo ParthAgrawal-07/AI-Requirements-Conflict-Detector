@@ -69,6 +69,9 @@ services:
       retries: 2
     restart: unless-stopped
 
+networks:
+  data: {}   # without a way out in docker-compose.prod.yml; the drill runs without that file
+
 volumes:
   pgsocket:
   pgbackups:
