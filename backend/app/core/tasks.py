@@ -363,3 +363,22 @@ def forget_old_sessions_task() -> int:
 
     with session_scope() as db:
         return devices.forget_old(db)
+
+
+@celery_app.task(name="audit.seal", ignore_result=True)
+def seal_audit_trail_task() -> int | None:
+    """Seal the last hour's audit entries (ADR-70). Returns the seal's number."""
+    from app.services import audit_seals
+
+    with session_scope() as db:
+        row = audit_seals.seal(db)
+        return row.number if row is not None else None
+
+
+@celery_app.task(name="audit.check", ignore_result=True)
+def check_audit_trail_task() -> int:
+    """Whether the audit trail still fits its seals. Returns how many do not."""
+    from app.services import audit_seals
+
+    with session_scope() as db:
+        return len(audit_seals.check_and_report(db).broken)
