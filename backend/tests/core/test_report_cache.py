@@ -1,7 +1,10 @@
 """Slow reports kept for a moment (Parth — NFR-02, ADR-63)."""
 
+import threading
+import time
 import uuid
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 import redis
@@ -10,6 +13,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.classification import feedback_loop
+from app.core import report_cache
 from app.core.report_cache import KEEP_SECONDS, ReportCache
 from app.graph import deltas
 from app.models import Project, User
@@ -24,14 +28,22 @@ class Store:
     def __init__(self) -> None:
         self.values: dict[str, bytes] = {}
         self.kept_for: list[int] = []
+        self.lock = threading.Lock()
 
     def get(self, name: str) -> bytes | None:
         return self.values.get(name)
 
-    def set(self, name: str, value: bytes, *, ex: int) -> object:
-        self.values[name] = value
-        self.kept_for.append(ex)
+    def set(self, name: str, value: bytes, *, ex: int, nx: bool = False) -> object:
+        with self.lock:
+            if nx and name in self.values:
+                return None
+            self.values[name] = value
+        if not nx:
+            self.kept_for.append(ex)
         return True
+
+    def delete(self, name: str) -> object:
+        return self.values.pop(name, None)
 
 
 class Down(Store):
@@ -103,3 +115,41 @@ def test_the_feedback_report_is_read_once_until_something_changes(
     deltas.publish(db_session, project.id, deltas.Change(sentences=["Something changed"]))
     client.get(path, headers=headers)
     assert len(asked) == 2
+
+
+def test_twenty_people_at_once_build_it_once(built: list[int]) -> None:
+    """ADR-72. The page was open everywhere when the kept report ran out."""
+    project = Project(id=uuid.uuid4(), graph_revision=1)
+    store = Store()
+
+    def slow() -> Numbers:
+        time.sleep(0.2)
+        built.append(1)
+        return Numbers(count=len(built))
+
+    with ThreadPoolExecutor(20) as people:
+        answers = [
+            people.submit(ReportCache(store).get_or_build, project, Numbers, slow)
+            for _ in range(20)
+        ]
+    assert [answer.result().count for answer in answers] == [1] * 20
+    assert not any(name.endswith(":building") for name in store.values)
+
+
+def test_a_builder_that_fails_or_hangs_holds_nobody_up(
+    build: Callable[[], Numbers], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project = Project(id=uuid.uuid4(), graph_revision=1)
+    store = Store()
+
+    def fails() -> Numbers:
+        raise LookupError
+
+    with pytest.raises(LookupError):
+        ReportCache(store).get_or_build(project, Numbers, fails)
+    assert store.values == {}
+
+    monkeypatch.setattr(report_cache, "WAIT_SECONDS", 0.1)
+    monkeypatch.setattr(Store, "get", lambda _self, name: b"1" if "building" in name else None)
+    monkeypatch.setattr(Store, "set", lambda *_args, **_more: None)
+    assert ReportCache(store).get_or_build(project, Numbers, build).count == 1

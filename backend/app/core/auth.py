@@ -152,9 +152,21 @@ def _check_known(permissions: tuple[str, ...]) -> None:
         )
 
 
-def _access_for(request: Request, user: User, db: Session) -> AccessContext:
-    scope = resolve_scope(db, request.path_params)
-    return build_access_context(db, user, scope)
+def _access_for(
+    request: Request,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+    limiter: Annotated[RateLimiter, Depends(get_rate_limiter)],
+) -> AccessContext:
+    context = build_access_context(db, user, resolve_scope(db, request.path_params))
+    # ADR-72. After the membership check: nobody can use up the limit of a workspace they are not in.
+    limit = get_settings().workspace_requests_per_minute
+    if limit:
+        enforce(limiter, f"workspace:{context.workspace_id}", limit=limit)
+    return context
+
+
+Access = Annotated[AccessContext, Depends(_access_for)]
 
 
 def _admits(
@@ -180,10 +192,7 @@ def require_permission(
     """
     _check_known((permission,))
 
-    def dependency(
-        request: Request, user: CurrentUser, db: Annotated[Session, Depends(get_db)]
-    ) -> AccessContext:
-        context = _access_for(request, user, db)
+    def dependency(context: Access) -> AccessContext:
         if not _admits(context, (permission,), allow_protected_only):
             raise ForbiddenError()
         return context
@@ -205,10 +214,7 @@ def require_any_permission(
     """
     _check_known(permissions)
 
-    def dependency(
-        request: Request, user: CurrentUser, db: Annotated[Session, Depends(get_db)]
-    ) -> AccessContext:
-        context = _access_for(request, user, db)
+    def dependency(context: Access) -> AccessContext:
         if not _admits(context, permissions, allow_protected_only):
             raise ForbiddenError()
         return context

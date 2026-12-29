@@ -64,6 +64,8 @@ celery_app.conf.update(
         # US-45, NFR-36: suggestions never delay findings, the map or the result card.
         "suggestions.*": {"queue": "suggestions"},
     },
+    # Among waiting jobs, the quick ones first (ADR-73).
+    broker_transport_options={"queue_order_strategy": "app.core.queue_order:QuickFirst"},
     # Periodic jobs, run by `celery -A app.core.celery_app beat`. Tasks are named by string so this
     # module never imports their code.
     beat_schedule={

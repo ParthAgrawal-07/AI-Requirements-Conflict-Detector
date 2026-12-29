@@ -11,7 +11,8 @@ from sqlalchemy.exc import OperationalError
 from app.api.auth import CSRF_HEADER
 from app.core import database
 from app.core.config import Settings, get_settings
-from app.models import User
+from app.core.permissions import DefaultRole
+from app.models import User, Workspace
 from tests.api.conftest import headers_for
 
 
@@ -33,6 +34,28 @@ def test_a_person_is_limited_over_all_routes_and_others_are_not(
     assert answers[3].json()["error"]["code"] == "too_many_requests"
     assert int(answers[3].headers["Retry-After"]) > 0
     assert client.get("/api/v1/auth/me", headers=calm).status_code == 200
+
+
+def test_a_workspace_is_limited_over_all_its_members(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    make_workspace: Callable[..., Workspace],
+    make_user: Callable[..., User],
+) -> None:
+    """ADR-72. One customer cannot use up what all customers share."""
+    monkeypatch.setattr(get_settings(), "workspace_requests_per_minute", 3)
+    ours, theirs = make_workspace("Ours"), make_workspace("Theirs")
+    ana, ben = (make_user(role=DefaultRole.OWNER, workspace=ours) for _ in range(2))
+    eve = make_user(role=DefaultRole.OWNER, workspace=theirs)
+
+    def ask(user: User, workspace: Workspace) -> int:
+        path = f"/api/v1/workspaces/{workspace.id}/members"
+        return client.get(path, headers=headers_for(user)).status_code
+
+    assert {ask(eve, ours) for _ in range(5)} == {404}  # does not count against us
+    assert [ask(ana, ours), ask(ben, ours), ask(ana, ours), ask(ben, ours)] == [200, 200, 200, 429]
+    assert ask(eve, theirs) == 200
+    assert client.get("/api/v1/auth/me", headers=headers_for(ana)).status_code == 200
 
 
 def test_zero_switches_the_limit_off(

@@ -47,6 +47,8 @@ no longer exist; documents belong to a project, and requirements are listed per 
 
 ### Limits and repeated requests  *(ADR-59)*
 
+A workspace has 6,000 requests a minute over all its members (`WORKSPACE_REQUESTS_PER_MINUTE`, ADR-72).
+
 Every signed-in person has 600 requests a minute over all routes (`API_REQUESTS_PER_MINUTE`); after that the answer is
 `429 too_many_requests` with `Retry-After`. A query that takes longer than 30 seconds is ended: `503 query_timeout`.
 A request that gets no turn at the database within 10 seconds is answered `503 server_busy` with `Retry-After`.
