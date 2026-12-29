@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useParams, useSearchParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { ApiError, apiFetch } from "../../api/client";
+import { useTab } from "../../app/useAddress";
 import { usePermissions } from "../../app/usePermissions";
 import { Button } from "../../components/Button";
 import { Tabs } from "../../components/Tabs";
@@ -218,9 +219,6 @@ export function ThresholdsTab({ projectId }: { projectId: string }) {
 export function ProjectSettings({ tab: initial = "thresholds" }: { tab?: "thresholds" | "decision-rules" }) {
   const { workspaceId = "", projectId = "" } = useParams();
   const { can } = usePermissions({ projectId });
-  // ?tab=system-status: "background jobs failed" on Home opens the right one.
-  const [params] = useSearchParams();
-  const [tab, setTab] = useState<string>(params.get("tab") ?? initial);
   const tabs = [
     ...(can("project.manage") ? [{ id: "thresholds", label: "Thresholds" }] : []),
     { id: "decision-rules", label: "Decision rules" },
@@ -232,7 +230,9 @@ export function ProjectSettings({ tab: initial = "thresholds" }: { tab?: "thresh
         ]
       : []),
   ];
-  const selected = tabs.some((item) => item.id === tab) ? tab : "decision-rules";
+  // ?tab=system-status: "background jobs failed" on Home opens the right one.
+  const ids = tabs.map((item) => item.id);
+  const [selected, setTab] = useTab(ids, ids.includes(initial) ? initial : "decision-rules");
   return (
     <div className="page project-settings">
       <header className="page-header">

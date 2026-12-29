@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../app/auth";
 import { useProjectRealtime } from "../../app/socket";
+import { useTab } from "../../app/useAddress";
 import { usePermissions } from "../../app/usePermissions";
 import { BackLink } from "../../components/BackLink";
 import { Badge } from "../../components/Badge";
@@ -59,7 +60,7 @@ function Detail({ change, workspaceId, projectId }: { change: ChangeRequest; wor
   const reviews = useReviews(change.id);
   const checks = useChecks(change.id);
   const openDraft = useUpdateChangeRequest(change.id);
-  const [tab, setTab] = useState("review");
+  const [tab, setTab] = useTab(["review", "checks"]);
   const reviewForm = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState(false);
   const [pending, setPending] = useState<PendingComment[]>([]);

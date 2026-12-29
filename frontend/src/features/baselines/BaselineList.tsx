@@ -175,7 +175,7 @@ export function BaselineList() {
             <Button
               variant="ghost"
               size="sm"
-              aria-label="Swap the two baselines"
+              aria-label="Swap the two baselines" title="Swap the two baselines"
               onClick={() => {
                 setBase(target);
                 setTarget(base);

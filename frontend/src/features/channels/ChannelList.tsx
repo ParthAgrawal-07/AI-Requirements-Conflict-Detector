@@ -27,7 +27,7 @@ export function ChannelList({ workspaceId, projectId }: ChannelListProps) {
       <div className="nav-title">
         Channels
         {can("channel.manage") && (
-          <button type="button" className="btn btn-ghost btn-sm" aria-label="New channel" onClick={() => setCreating(true)}>
+          <button type="button" className="btn btn-ghost btn-sm" aria-label="New channel" title="New channel" onClick={() => setCreating(true)}>
             <Icon name="plus" />
           </button>
         )}

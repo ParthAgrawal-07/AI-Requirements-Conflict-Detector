@@ -1,5 +1,5 @@
-import { useState } from "react";
 import { useParams } from "react-router-dom";
+import { useTab } from "../../app/useAddress";
 import { usePermissions } from "../../app/usePermissions";
 import { Tabs } from "../../components/Tabs";
 import { useWorkspaces } from "../projects/api";
@@ -18,7 +18,7 @@ export function MembersPage() {
     { id: "roles", label: "Roles" },
     ...(can("joincode.manage") ? [{ id: "codes", label: "Join codes" }] : []),
   ];
-  const [tab, setTab] = useState("members");
+  const [tab, setTab] = useTab(tabs.map((item) => item.id));
 
   return (
     <div className="page">
