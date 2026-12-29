@@ -1,7 +1,9 @@
 // Coverage for project creation, the setup wizard and uploads (US-01, US-03, US-24, US-60).
+import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Route, Routes } from "react-router-dom";
 import type { DocumentRead } from "../src/api/types";
+import { useAuth } from "../src/app/auth";
 import { lastProject, rememberLastProject } from "../src/features/projects/api";
 import { UploadDialog } from "../src/features/projects/UploadDialog";
 import type { ProjectContext } from "../src/features/setup/api";
@@ -33,6 +35,13 @@ const PROJECT = {
   status: "setup",
   context_version: 0,
 };
+
+const COMPLETE = { purpose: "B", scope_in: "P", scope_out: "L", actors: ["C"], environment: "Web" };
+
+/** Like the app: a page is there once it is known who is signed in. */
+function SignedIn({ children }: { children: ReactNode }) {
+  return useAuth().user ? <>{children}</> : null;
+}
 
 describe("WorkspaceActions (US-24)", () => {
   it("offers New workspace to a platform admin and New project to a project manager", async () => {
@@ -308,17 +317,18 @@ describe("SetupWizard (US-60)", () => {
     expect(screen.getByText("Loading the project context…")).toBeInTheDocument();
     expect(await screen.findByText("1 of 5")).toBeInTheDocument();
     expect(screen.getByText(/missing: Environment/)).toBeInTheDocument();
-    expect(screen.getAllByText("AI-drafted")).toHaveLength(2);
-    expect(screen.getAllByText("confirmed").length).toBeGreaterThan(0);
+    expect(screen.getByText("AI-drafted")).toBeInTheDocument(); // purpose; the actors are in step 2
     expect(screen.getByText("srs.pdf")).toBeInTheDocument();
 
-    const confirms = await screen.findAllByLabelText(/The AI draft is right/);
-    expect(confirms).toHaveLength(2);
-    await user.click(confirms[0]);
-    await user.click(confirms[1]);
-    await user.click(confirms[1]);
+    await user.click(await screen.findByLabelText(/The AI draft is right/));
     await user.type(screen.getByLabelText(/Out of scope/), "Loans");
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByRole("button", { name: /Who uses it/ })).toHaveAttribute("aria-current", "step");
+    const actors = screen.getByLabelText(/The AI draft is right/);
+    await user.click(actors);
+    await user.click(actors);
     await user.type(screen.getByLabelText(/Operating environment/), "Web");
+    await user.click(screen.getByRole("button", { name: "Next" }));
     await user.click(screen.getByRole("button", { name: "Save and confirm" }));
 
     expect(await screen.findByText("Saved.")).toBeInTheDocument();
@@ -326,6 +336,33 @@ describe("SetupWizard (US-60)", () => {
       fields: { scope_out: "Loans", environment: "Web" },
       confirm: ["purpose"],
     });
+  });
+
+  it("keeps what was typed through a reload, and leads back to a required field left empty", async () => {
+    const api = {
+      "POST /api/v1/auth/refresh": { access_token: "t" },
+      "GET /api/v1/auth/me": { id: "u1", full_name: "Ana" },
+      ...perms(["project.context"]),
+      "GET /api/v1/projects/p1/documents": { items: [], total: 0, limit: 50, offset: 0 },
+      "GET /api/v1/projects/p1/context": CONTEXT,
+    };
+    const { calls } = mockApi(api);
+    const signedIn = { ...wizardRoute, restoreSession: true };
+    const first = renderWithProviders(<SignedIn><SetupWizard /></SignedIn>, signedIn);
+    await first.user.type(await screen.findByLabelText(/Out of scope/), "Loans");
+    expect(screen.getByText(/kept in this browser/)).toBeInTheDocument();
+    first.unmount();
+
+    const { user } = renderWithProviders(<SignedIn><SetupWizard /></SignedIn>, signedIn);
+    expect(await screen.findByLabelText(/Out of scope/)).toHaveValue("Loans");
+    await user.click(screen.getByRole("button", { name: /More details/ })); // past the empty environment
+    await user.click(screen.getByRole("button", { name: "Save and confirm" }));
+    expect(await screen.findByLabelText(/Operating environment/)).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("marked with *");
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    await user.click(screen.getByRole("button", { name: "Discard them" }));
+    expect(screen.getByLabelText(/Out of scope/)).toHaveValue("");
+    expect(calls.some((call) => call.method === "PUT")).toBe(false);
   });
 
   it("opens the project once the context is confirmed, giving a reason when already active", async () => {
@@ -338,7 +375,7 @@ describe("SetupWizard (US-60)", () => {
         missing_fields: [],
         latest: {
           ...CONTEXT.latest,
-          values: { purpose: "B", scope_in: "P", scope_out: "L", actors: ["C"], environment: "Web" },
+          values: COMPLETE,
         },
       },
       "PUT /api/v1/projects/p1/context": { ...SAVED, activated: true },
@@ -355,10 +392,11 @@ describe("SetupWizard (US-60)", () => {
     const { fetchMock } = mockApi({
       ...perms(["project.context"]),
       "GET /api/v1/projects/p1/documents": { items: [], total: 0, limit: 50, offset: 0 },
-      "GET /api/v1/projects/p1/context": CONTEXT,
+      "GET /api/v1/projects/p1/context": { ...CONTEXT, latest: { ...CONTEXT.latest, values: COMPLETE } },
       "PUT /api/v1/projects/p1/context": [422, { error: { code: "invalid", message: "Too short" } }],
     });
-    renderWithProviders(<SetupWizard />, wizardRoute);
+    const { user } = renderWithProviders(<SetupWizard />, wizardRoute);
+    await user.click(await screen.findByRole("button", { name: /More details/ }));
     const save = await screen.findByRole("button", { name: "Save and confirm" });
     fireEvent.submit(save.closest("form")!);
     expect(await screen.findByText("Too short")).toBeInTheDocument();

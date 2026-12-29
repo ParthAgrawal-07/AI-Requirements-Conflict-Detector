@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ApiError } from "../../api/client";
+import { useKeptText } from "../../app/useKeptText";
 import { Button } from "../../components/Button";
 import { Drawer } from "../../components/Drawer";
 import { useToast } from "../../components/Toast";
@@ -33,7 +34,7 @@ export function RaiseConcernDialog({ open, onClose, projectId, requirementId, on
   const [category, setCategory] = useState<FindingCategory>("Conflicting");
   const [first, setFirst] = useState(requirementId ?? "");
   const [second, setSecond] = useState("");
-  const [explanation, setExplanation] = useState("");
+  const [explanation, setExplanation] = useKeptText(`concern.${projectId}.${requirementId ?? ""}`);
   const [reference, setReference] = useState("");
   const [severity, setSeverity] = useState<(typeof SEVERITIES)[number]>("medium");
   const pair = CATEGORIES.find((c) => c.value === category)?.pair ?? true;
@@ -60,6 +61,7 @@ export function RaiseConcernDialog({ open, onClose, projectId, requirementId, on
                   `${concern.issue_key} opened${concern.ai_miss ? " — the analysis had not reported this" : ""}`,
                   "success",
                 );
+                setExplanation("");
                 onRaised?.(concern);
                 onClose();
               },

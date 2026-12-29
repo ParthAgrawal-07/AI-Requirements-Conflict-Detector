@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { ApiError } from "../../api/client";
 import { usePermissions } from "../../app/usePermissions";
 import { Badge } from "../../components/Badge";
+import { useKeptText } from "../../app/useKeptText";
 import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
 import { LoadError } from "../../components/LoadError";
@@ -209,7 +210,7 @@ function Thread({ projectId, requirementId }: { projectId: string; requirementId
   const comments = useComments(requirementId);
   const add = useAddComment(requirementId);
   const notify = useToast();
-  const [body, setBody] = useState("");
+  const [body, setBody] = useKeptText(`comment.requirement.${requirementId}`);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!body.trim()) return;

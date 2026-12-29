@@ -2,6 +2,7 @@ import { useId, useRef, useState } from "react";
 import { ApiError } from "../../api/client";
 import { Avatar } from "../../components/Avatar";
 import { Badge } from "../../components/Badge";
+import { useKeptText } from "../../app/useKeptText";
 import { Button } from "../../components/Button";
 import { useToast } from "../../components/Toast";
 import { useMembers } from "../channels/api";
@@ -65,7 +66,7 @@ export function ReviewsTab({ change, reviews, canReview, userId, pending, onPend
   const [decision, setDecision] = useState<ReviewDecision | null>(null);
   const [undecided, setUndecided] = useState(false);
   const ids = useId();
-  const [rationale, setRationale] = useState("");
+  const [rationale, setRationale] = useKeptText(`review.${change.id}`);
   const target = { id: change.id, revision: change.proposal_revision, baseVersion: change.base_version };
   const [reviewTarget, setReviewTarget] = useState(target);
   const revisionChanged = reviewTarget.id !== target.id ||
