@@ -17,6 +17,7 @@ import {
   setUnauthorizedHandler,
 } from "../api/client";
 import type { Me, RegistrationStarted, SignupResponse, TokenResponse } from "../api/types";
+import { forgetTyped, setTypedOwner } from "./useKeptText";
 
 export interface SignupInput {
   email: string;
@@ -75,6 +76,7 @@ export function AuthProvider({ children, restoreSession = true }: AuthProviderPr
     setLoading(true);
     try {
       const me = await apiFetch<Me>("/auth/me");
+      setTypedOwner(me.id);
       setUser(me);
       setToken(newToken);
     } catch (error) {
@@ -118,6 +120,11 @@ export function AuthProvider({ children, restoreSession = true }: AuthProviderPr
       cancelled = true;
     };
   }, [restoreSession, start]);
+
+  const signOut = useCallback(() => {
+    forgetTyped();
+    logout();
+  }, [logout]);
 
   const login = useCallback(
     async (email: string, password: string, code?: string) => {
@@ -174,7 +181,7 @@ export function AuthProvider({ children, restoreSession = true }: AuthProviderPr
       signup,
       register,
       verifyEmail,
-      logout,
+      logout: signOut,
       refreshUser,
     }),
     [
@@ -187,7 +194,7 @@ export function AuthProvider({ children, restoreSession = true }: AuthProviderPr
       signup,
       register,
       verifyEmail,
-      logout,
+      signOut,
       refreshUser,
     ],
   );

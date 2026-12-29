@@ -9,6 +9,7 @@ import { useProjectRealtime } from "../../app/socket";
 import { usePermissions } from "../../app/usePermissions";
 import { BackLink } from "../../components/BackLink";
 import { Badge } from "../../components/Badge";
+import { useKeptText } from "../../app/useKeptText";
 import { Button } from "../../components/Button";
 import { LoadError } from "../../components/LoadError";
 import { Loading } from "../../components/Loading";
@@ -208,7 +209,7 @@ function Comments({ issueId, canComment }: { issueId: string; canComment: boolea
   const comments = useIssueComments(issueId);
   const add = useAddComment(issueId);
   const notify = useToast();
-  const [body, setBody] = useState("");
+  const [body, setBody] = useKeptText(`comment.issue.${issueId}`);
   return (
     <section aria-label="Discussion">
       <h2 className="mini-title">Discussion</h2>

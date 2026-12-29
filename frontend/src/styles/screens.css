@@ -810,3 +810,8 @@ form .role-sentence { margin: 0; padding: 10px 14px; background: var(--accent-so
   .bar-fill, .share-bar > span, .share-dot { forced-color-adjust: none; }
 }
 .theme-choices { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 0; padding: 0; border: 0; }
+
+/* ADR-74: a long form, a part at a time */
+.form-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; padding: 0; }
+.form-steps button { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 12px 4px 6px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink-soft); font: inherit; font-size: var(--text-ui); cursor: pointer; }
+.form-steps button[aria-current] { border-color: var(--line-strong); color: var(--ink); font-weight: 580; }

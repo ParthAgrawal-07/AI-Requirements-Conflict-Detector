@@ -12,6 +12,7 @@ import { WordDiff } from "../../components/WordDiff";
 import { useMembers } from "../channels/api";
 import { AuthoringPanel } from "../composer/AuthoringPanel";
 import { TBD, type Prefill } from "../findings/suggestions";
+import { useKeptText } from "../../app/useKeptText";
 import { useIssues } from "../issues/api";
 import { RequirementPicker } from "../requirements/RequirementPicker";
 import { useRequirement, type RequirementDetail } from "../map/api";
@@ -116,8 +117,14 @@ function NewChangeForm({
   const state = useLocation().state as { prefill?: Prefill } | null;
   const prefill = state?.prefill?.requirement_id === requirement.requirement_id ? state.prefill : null;
   const [kind, setKind] = useState<ChangeKind>("modify");
-  const [text, setText] = useState(prefill?.proposed_body ?? requirement.body);
-  const [reason, setReason] = useState(prefill ? "Resolves the finding with the accepted AI suggestion" : "");
+  // Kept for the version the form was opened with; an accepted suggestion is kept by the server.
+  const [opened] = useState({ version: requirement.current_version, body: requirement.body });
+  const place = prefill ? null : `change.${requirement.requirement_id}.${opened.version}`;
+  const [text, setText] = useKeptText(place, prefill?.proposed_body ?? opened.body);
+  const [reason, setReason] = useKeptText(
+    place && `${place}.reason`,
+    prefill ? "Resolves the finding with the accepted AI suggestion" : "",
+  );
   const [resolves, setResolves] = useState<number[]>(preselected);
   const issues = useIssues(projectId, { status: "open", requirement: requirement.requirement_id, limit: 50, offset: 0 });
   const listed = new Set((issues.data?.items ?? []).map((issue) => issue.number));
@@ -150,6 +157,10 @@ function NewChangeForm({
       },
       {
         onSuccess: (change) => {
+          if (place) {
+            setText(opened.body);
+            setReason("");
+          }
           notify(`${change.key} ${draft ? "saved as a draft" : "opened"}`, "success");
           navigate(`${root}/changes/${change.id}`);
         },

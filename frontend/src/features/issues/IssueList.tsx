@@ -6,6 +6,7 @@ import { useAuth } from "../../app/auth";
 import { useProjectRealtime } from "../../app/socket";
 import { usePermissions } from "../../app/usePermissions";
 import { Badge } from "../../components/Badge";
+import { useKeptText } from "../../app/useKeptText";
 import { Button } from "../../components/Button";
 import { Drawer } from "../../components/Drawer";
 import { EmptyState } from "../../components/EmptyState";
@@ -318,8 +319,8 @@ function NewIssueDrawer({
 }) {
   const notify = useToast();
   const create = useCreateIssue(projectId);
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
+  const [title, setTitle] = useKeptText(`issue.title.${projectId}`);
+  const [body, setBody] = useKeptText(`issue.body.${projectId}`);
   const [picked, setPicked] = useState<string[]>([]);
   const [labels, setLabels] = useState("");
   return (
@@ -337,6 +338,8 @@ function NewIssueDrawer({
             },
             {
               onSuccess: (issue) => {
+                setTitle("");
+                setBody("");
                 notify(`${issue.key} opened`, "success");
                 onCreated(issue.id);
               },

@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
+import { useKeptText } from "../../app/useKeptText";
 import { usePermissions } from "../../app/usePermissions";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
@@ -57,7 +58,13 @@ const LABELS: Record<FormKey, string> = {
 };
 
 const REQUIRED: FormKey[] = ["purpose", "scope_in", "scope_out", "actors", "environment"];
-const OPTIONAL: FormKey[] = ["glossary", "constraints", "quality_goals", "regulations"];
+
+// The brief is nine text boxes; three at a time are easier to face (ADR-74).
+const STEPS: { name: string; keys: FormKey[] }[] = [
+  { name: "What it is", keys: ["purpose", "scope_in", "scope_out"] },
+  { name: "Who uses it, and where", keys: ["actors", "environment"] },
+  { name: "More details (optional)", keys: ["glossary", "constraints", "quality_goals", "regulations"] },
+];
 
 export function toForm(values: BriefValues | undefined): BriefForm {
   return {
@@ -101,6 +108,18 @@ export function changedValues(form: BriefForm, saved: BriefForm): BriefValues {
   return changes;
 }
 
+/** What was typed and not saved yet, from the copy in this browser. */
+function parseTyped(text: string): Partial<BriefForm> {
+  try {
+    const typed = JSON.parse(text || "{}") as Record<string, unknown>;
+    return Object.fromEntries(
+      Object.entries(typed).filter(([key, value]) => key in LABELS && typeof value === "string"),
+    );
+  } catch {
+    return {};
+  }
+}
+
 function statusOf(context: ProjectContext | undefined, field: BriefField) {
   return context?.fields.find((state) => state.field === field)?.status ?? null;
 }
@@ -121,19 +140,43 @@ export function SetupWizard() {
   const save = useSaveContext(projectId);
 
   const saved = useMemo(() => toForm(context.data?.latest?.values), [context.data]);
-  const [form, setForm] = useState<BriefForm>(saved);
+  // Only what the person changed: a fresh AI draft or a save fills the rest, never over their words.
+  const [typedText, setTypedText] = useKeptText(`brief.${projectId}`);
+  const typed = useMemo(() => parseTyped(typedText), [typedText]);
+  const form: BriefForm = { ...saved, ...typed };
+  const [step, setStep] = useState(0);
+  const formBox = useRef<HTMLFormElement>(null);
   const [confirm, setConfirm] = useState<Set<BriefField>>(new Set());
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => setForm(saved), [saved]); // a fresh AI draft or a save refills the form
 
   if (context.isLoading) return <div className="page"><Loading label="Loading the project context…" lines={6} /></div>;
   const data = context.data;
   const editable = can("project.context");
+  const active = data?.project_status === "active";
+  const last = step === STEPS.length - 1;
+
+  const change = (key: FormKey, value: string) => {
+    const next = { ...typed, [key]: value };
+    if (value === saved[key]) delete next[key];
+    setTypedText(Object.keys(next).length > 0 ? JSON.stringify(next) : "");
+  };
+
+  const goTo = (next: number) => {
+    setStep(next);
+    requestAnimationFrame(() => formBox.current?.querySelector("textarea")?.focus());
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
+    if (!last && !active) return goTo(step + 1); // Enter or Next: the browser has checked this step
+    const gap = STEPS.findIndex(({ keys }) => keys.some((key) => REQUIRED.includes(key) && !form[key].trim()));
+    if (gap >= 0) {
+      goTo(gap);
+      setError("Fill in the fields marked with * first.");
+      return;
+    }
     try {
       const result = await save.mutateAsync({
         fields: changedValues(form, saved),
@@ -141,6 +184,7 @@ export function SetupWizard() {
         reason: data?.project_status === "active" ? "Edited in the setup wizard" : undefined,
       });
       setConfirm(new Set());
+      setTypedText("");
       if (result.activated) {
         notify("Context confirmed. The project is Active and analysis is on.", "success");
         navigate(`/w/${workspaceId}/p/${projectId}`);
@@ -169,7 +213,7 @@ export function SetupWizard() {
             required={REQUIRED.includes(key)}
             readOnly={!editable}
             value={form[key]}
-            onChange={(event) => setForm({ ...form, [key]: event.target.value })}
+            onChange={(event) => change(key, event.target.value)}
           />
         {status === "ai_drafted" && editable && form[key] === saved[key] && (
           <label className="checkbox field-hint">
@@ -223,8 +267,28 @@ export function SetupWizard() {
         )}
       </section>
 
-      <form onSubmit={submit} className="sheet setup-sheet">
+      <form ref={formBox} onSubmit={submit} className="sheet setup-sheet">
         <h2 className="sheet-title">Project brief</h2>
+        <ol className="form-steps" aria-label="Parts of the brief">
+          {STEPS.map(({ name, keys }, index) => (
+            <li key={name}>
+              <button type="button" aria-current={index === step ? "step" : undefined} onClick={() => setStep(index)}>
+                <span className="step-mark" aria-hidden="true">
+                  {keys.every((key) => form[key].trim()) ? <Icon name="check" /> : index + 1}
+                </span>
+                {name}
+              </button>
+            </li>
+          ))}
+        </ol>
+        {typedText && (
+          <p className="muted small" role="status">
+            Your changes are kept in this browser until you save.{" "}
+            <button type="button" className="link-button" onClick={() => setTypedText("")}>
+              Discard them
+            </button>
+          </p>
+        )}
         {!editable && (
           <p className="muted">Only members who can edit the project context can change this.</p>
         )}
@@ -233,18 +297,17 @@ export function SetupWizard() {
             {error}
           </p>
         )}
-        {REQUIRED.map(fieldRow)}
-        <details>
-          <summary>Optional: glossary, constraints, quality goals, regulations</summary>
-          {OPTIONAL.map(fieldRow)}
-        </details>
-        {editable && (
-          <div className="form-end">
+        {STEPS[step].keys.map(fieldRow)}
+        <div className="form-end">
+          {step > 0 && <Button variant="ghost" onClick={() => goTo(step - 1)}>Back</Button>}
+          {!last && (!editable || active) && <Button onClick={() => goTo(step + 1)}>Next</Button>}
+          {!last && editable && !active && <Button type="submit" variant="primary">Next</Button>}
+          {editable && (last || active) && (
             <Button type="submit" variant="primary" loading={save.isPending}>
               Save and confirm
             </Button>
-          </div>
-        )}
+          )}
+        </div>
       </form>
       <UploadDialog projectId={projectId} open={uploading} onClose={() => setUploading(false)} />
     </div>
