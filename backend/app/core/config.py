@@ -77,6 +77,8 @@ class Settings(BaseSettings):
     # FR-43: who may create workspaces. False = platform admins only (the CLI creates the first
     # one); True = any signed-in user.
     allow_user_workspace_creation: bool = False
+    # ADR-71: platform administrators reach the admin routes only with two-step sign-in switched on.
+    admin_requires_two_step: bool = False
     # ADR-37 (amends SX-02): True lets anyone create an account together with a new workspace they
     # own (POST /auth/register), for a public deployment serving many organisations. The account
     # exists only once its e-mail address is verified through a link we send. False keeps sign-up

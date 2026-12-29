@@ -10,9 +10,10 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from app.core import row_security
+from app.core.config import get_settings
 from app.core.permissions import DefaultRole
 from app.models import FeatureFlag, PlatformRole, Project, Requirement, User, Workspace
-from app.services import flags
+from app.services import flags, two_step
 from app.services.flags import KNOWN, Flag
 from app.webhooks import delivery
 from tests.api.conftest import headers_for
@@ -64,6 +65,21 @@ def test_a_workspace_owner_is_no_platform_administrator(
     assert client.get(API, headers=owner).status_code == 403
     assert client.put(f"{API}/batch_edit", json={"percent": 0}, headers=owner).status_code == 403
     assert client.get(API).status_code == 401
+
+
+def test_administrators_can_be_asked_for_two_step_sign_in(
+    client: TestClient, db_session: Session, admin: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR-71. Off by default, so nobody is locked out by an update."""
+    headers = headers_for(admin)
+    assert client.get(API, headers=headers).status_code == 200
+    monkeypatch.setattr(get_settings(), "admin_requires_two_step", True)
+    refused = client.get(API, headers=headers)
+    assert refused.status_code == 403
+    assert "two-step" in refused.json()["error"]["message"]
+    setup = two_step.set_up(db_session, admin)
+    two_step.confirm(db_session, admin.id, two_step.code_at(setup.secret, two_step.current_step()))
+    assert client.get(API, headers=headers).status_code == 200
 
 
 def test_the_database_refuses_anybody_else_as_well(db_session: Session, user: User) -> None:
