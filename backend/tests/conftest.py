@@ -119,9 +119,14 @@ class MemoryReportStore:
     def get(self, name: str) -> bytes | None:
         return self.values.get(name)
 
-    def set(self, name: str, value: bytes, *, ex: int) -> object:
+    def set(self, name: str, value: bytes, *, ex: int, nx: bool = False) -> object:
+        if nx and name in self.values:
+            return None
         self.values[name] = value
         return True
+
+    def delete(self, name: str) -> object:
+        return self.values.pop(name, None)
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:

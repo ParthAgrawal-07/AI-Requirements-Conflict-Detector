@@ -115,6 +115,9 @@ class Settings(BaseSettings):
     # times, so nobody reaches it by hand; it stops a script or a page in a loop. 0 = no limit.
     # Renewing a sign-in, which needs no access token, counts per client address.
     api_requests_per_minute: int = Field(default=600, ge=0, le=100_000)
+    # ADR-72: of one workspace, over all its members, so that one customer cannot use up what all
+    # customers share. 0 = no limit.
+    workspace_requests_per_minute: int = Field(default=6000, ge=0, le=1_000_000)
     # US-25, NFR-35: the key of the join-code HMAC. Never stored in the database, so a leaked dump
     # cannot be brute-forced offline (a code has only 40 bits). Rotating it invalidates every code.
     join_code_pepper: SecretStr = SecretStr("dev-only-join-code-pepper-change-me-0123456789")
