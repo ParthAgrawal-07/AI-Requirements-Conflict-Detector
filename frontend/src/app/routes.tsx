@@ -109,11 +109,11 @@ export function NoWorkspace() {
 export const routes: RouteObject[] = [
   { path: "/", element: <HomeEntry />, children: [{ index: true, element: <RootRedirect /> }] },
   { path: "/login", element: <LoginPage /> },
+  { path: "/forgot-password", element: <ForgotPasswordPage /> },
+  { path: "/reset-password", element: <ResetPasswordPage /> },
   { path: "/signup", element: <SignupWithCodePage /> },
   { path: "/register", element: <CreateAccountPage /> },
   { path: "/verify-email", element: <VerifyEmailPage /> },
-  { path: "/forgot-password", element: <ForgotPasswordPage /> },
-  { path: "/reset-password", element: <ResetPasswordPage /> },
   {
     path: "/kit",
     lazy: page(
