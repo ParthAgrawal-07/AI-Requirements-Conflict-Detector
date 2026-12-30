@@ -1,0 +1,6 @@
+.legal-page { max-width: 720px; margin: 0 auto; padding: 24px 20px 80px; line-height: 1.6; }
+.legal-page header a { display: inline-flex; align-items: center; gap: 10px; font-weight: 650; color: inherit; text-decoration: none; }
+.legal-page h1 { margin: 40px 0 12px; }
+.legal-page h2 { margin: 32px 0 8px; font-size: 1.15rem; }
+.legal-page ul { padding-left: 20px; list-style: disc; }
+.legal-page li { margin: 6px 0; }

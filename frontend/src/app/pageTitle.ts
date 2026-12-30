@@ -8,6 +8,8 @@ const TITLES: [path: string, title: string][] = [
   ["/signup", "Join your team"],
   ["/register", "Create an account"],
   ["/verify-email", "Verify your email"],
+  ["/privacy", "Privacy"],
+  ["/terms", "Terms of service"],
   ["/join/:code", "Join your team"],
   ["/join", "Join your team"],
   ["/inbox", "Inbox"],

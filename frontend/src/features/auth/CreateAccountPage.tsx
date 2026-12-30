@@ -6,6 +6,7 @@ import { ApiError } from "../../api/client";
 import { useAuth } from "../../app/auth";
 import { Button } from "../../components/Button";
 import { AuthLayout, AuthSwitch, useOpenSignup } from "./AuthLayout";
+import { LegalConsent } from "../legal/LegalLinks";
 import { Field } from "./Field";
 
 /**
@@ -164,6 +165,7 @@ export function CreateAccountPage() {
           Create account and workspace
         </Button>
       </form>
+      <LegalConsent />
       <p className="muted auth-footnote">
         Joining an existing team? <Link to="/signup">Use their join code</Link> instead.
       </p>

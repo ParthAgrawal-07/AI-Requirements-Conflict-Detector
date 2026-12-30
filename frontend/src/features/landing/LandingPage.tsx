@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { BrandMark } from "../../components/BrandMark";
 import { Icon } from "../../components/Icon";
 import { useOpenSignup } from "../auth/AuthLayout";
+import { LegalLinks } from "../legal/LegalLinks";
 import { ReviewDemo } from "./ReviewDemo";
 import { SymbolIcon } from "./SymbolIcon";
 import "./landing.css";
@@ -174,6 +175,7 @@ export default function LandingPage() {
         <Wordmark />
         <a href="#demo">Interactive demo</a>
         <a href="#faq">FAQ</a>
+        <LegalLinks />
         <Link to="/login">Sign in</Link>
       </footer>
     </div>
