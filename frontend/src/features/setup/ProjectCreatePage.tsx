@@ -5,6 +5,7 @@ import { ApiError } from "../../api/client";
 import { Button } from "../../components/Button";
 import { rememberLastProject } from "../projects/api";
 import { useCreateProject } from "./api";
+import { SampleProjectButton } from "./SampleProject";
 
 /** New project (US-24). It starts in Setup and opens the setup wizard straight away (US-60). */
 export function ProjectCreatePage() {
@@ -69,6 +70,14 @@ export function ProjectCreatePage() {
           Create and set up
         </Button>
       </form>
+      <section className="sample-offer" aria-labelledby="sample-title">
+        <h2 id="sample-title">No specification at hand?</h2>
+        <p className="muted">
+          Start with a made-up one that disagrees with itself. The findings that need no AI key appear in
+          a minute or so.
+        </p>
+        <SampleProjectButton workspaceId={workspaceId} />
+      </section>
     </div>
   );
 }
