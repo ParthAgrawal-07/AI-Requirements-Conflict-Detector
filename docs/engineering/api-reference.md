@@ -59,6 +59,9 @@ A request that gets no turn at the database within 10 seconds is answered `503 s
 A request that creates something can be **sent again without creating it twice**. Send a header
 `Idempotency-Key` with 16 to 128 letters, digits, `-` or `_` (a random UUID), and the same key again when no answer came.
 The first answer is given back with `Idempotency-Replayed: true`. A key belongs to one person and one route for an hour.
+Replays still count against the workspace's rate limit and require the original membership and effective permission set;
+a response from a private channel also requires that the caller can still see it. An access change returns 403
+(or 404 if the membership or channel is no longer visible), instead of replaying the old content.
 It works on `POST` of projects, documents, requirements, change requests, issues, comments, concerns, messages,
 requirement posts, baselines and SRS drafts.
 

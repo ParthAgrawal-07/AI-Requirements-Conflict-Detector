@@ -10,9 +10,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.idempotency import IDEMPOTENCY_HEADER, REPLAYED_HEADER, get_claim_store
 from app.core.permissions import DefaultRole
 from app.models import Document, Issue, Membership, Project, Requirement, User
+from app.services.membership import get_default_role
 from tests.api.conftest import documents_url, headers_for
 from tests.factories import make_docx
 
@@ -199,3 +201,57 @@ def test_the_browser_may_send_the_header(client: TestClient) -> None:
     )
     assert preflight.status_code == 200
     assert IDEMPOTENCY_HEADER.lower() in preflight.headers["access-control-allow-headers"].lower()
+
+
+def test_a_downgraded_member_cannot_replay_the_old_answer(
+    client: TestClient, store: MemoryStore, project: Project, person: User, db_session: Session
+) -> None:
+    assert send(client, project, person).status_code == 201
+    membership = db_session.scalars(select(Membership).where(Membership.user_id == person.id)).one()
+    membership.role_id = get_default_role(db_session, DefaultRole.VIEWER).id
+    db_session.commit()
+
+    assert send(client, project, person).status_code == 403
+    assert issues(db_session, project) == 1
+
+
+def test_replays_count_towards_the_workspace_limit(
+    client: TestClient,
+    store: MemoryStore,
+    project: Project,
+    person: User,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(get_settings(), "workspace_requests_per_minute", 2)
+
+    responses = [send(client, project, person) for _ in range(3)]
+    assert [response.status_code for response in responses] == [201, 201, 429]
+    assert responses[1].headers[REPLAYED_HEADER] == "true"
+    assert issues(db_session, project) == 1
+
+
+def test_a_removed_private_channel_member_cannot_replay_a_message(
+    client: TestClient,
+    store: MemoryStore,
+    project: Project,
+    person: User,
+    make_user: Callable[..., User],
+) -> None:
+    analyst = make_user(role=DefaultRole.BUSINESS_ANALYST)
+    created = client.post(
+        f"/api/v1/projects/{project.id}/channels",
+        json={"name": "private", "is_private": True, "member_ids": [str(person.id)]},
+        headers=headers_for(analyst),
+    )
+    assert created.status_code == 201, created.text
+    channel = f"/api/v1/channels/{created.json()['id']}"
+    headers = headers_for(person) | {IDEMPOTENCY_HEADER: KEY}
+    body = {"body": "Private channel message"}
+
+    assert client.post(f"{channel}/messages", json=body, headers=headers).status_code == 201
+    replay = client.post(f"{channel}/messages", json=body, headers=headers)
+    assert replay.headers[REPLAYED_HEADER] == "true"
+    removed = client.delete(f"{channel}/members/{person.id}", headers=headers_for(analyst))
+    assert removed.status_code == 204
+    assert client.post(f"{channel}/messages", json=body, headers=headers).status_code == 404

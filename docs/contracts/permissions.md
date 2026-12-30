@@ -55,7 +55,8 @@ adding one is a conscious decision. (US-10, Sprint 3, will be the first.)
 * The path must contain a parameter the access layer can resolve to a tenant: `workspace_id`, `project_id`,
   `document_id`, `requirement_id` today. **Use exactly these parameter names.**
 * Not a member → **404** (never 403); member without the permission → **403**. Membership and role are re-read on
-  every request.
+  every request. Cached idempotent responses also require the original membership and unchanged effective
+  grants (including protected-only restrictions); private channel responses must still be visible.
 * Need a new kind of resource in a path (`channel_id`, `issue_id`, `change_request_id`, `finding_id`…)? Register a
   resolver next to your model, once, at import time:
 
