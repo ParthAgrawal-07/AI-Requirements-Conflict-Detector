@@ -20,6 +20,7 @@ import contextlib
 import hashlib
 import logging
 import time
+import uuid
 from collections.abc import Callable
 from functools import lru_cache
 from typing import Annotated, Protocol, TypeVar
@@ -46,7 +47,43 @@ class Store(Protocol):
 
     def set(self, name: str, value: bytes, *, ex: int, nx: bool = False) -> object: ...
 
-    def delete(self, name: str) -> object: ...
+    def keep_if_owner(self, name: str, lock: str, token: bytes, value: bytes) -> None: ...
+
+    def release_lock(self, name: str, token: bytes) -> None: ...
+
+
+# The ownership comparison and write/delete must be one atomic Redis operation. A GET followed
+# by SET/DEL can touch a newer builder's lock if the lease expires between the two commands.
+_KEEP_SCRIPT = """
+if redis.call("get", KEYS[2]) == ARGV[1] then
+    return redis.call("set", KEYS[1], ARGV[2], "EX", ARGV[3])
+end
+return 0
+"""
+_RELEASE_SCRIPT = """
+if redis.call("get", KEYS[1]) == ARGV[1] then
+    return redis.call("del", KEYS[1])
+end
+return 0
+"""
+
+
+class RedisReportStore:
+    def __init__(self, client: redis.Redis) -> None:
+        self._client = client
+
+    def get(self, name: str) -> bytes | None:
+        value = self._client.get(name)
+        return value if isinstance(value, bytes) else None
+
+    def set(self, name: str, value: bytes, *, ex: int, nx: bool = False) -> object:
+        return self._client.set(name, value, ex=ex, nx=nx)
+
+    def keep_if_owner(self, name: str, lock: str, token: bytes, value: bytes) -> None:
+        self._client.eval(_KEEP_SCRIPT, 2, name, lock, token, value, KEEP_SECONDS)
+
+    def release_lock(self, name: str, token: bytes) -> None:
+        self._client.eval(_RELEASE_SCRIPT, 1, name, token)
 
 
 class ReportCache:
@@ -60,25 +97,37 @@ class ReportCache:
         about = hashlib.sha256(repr(asked).encode()).hexdigest()[:16]
         key = f"report:{project.id}:{project.graph_revision}:{model.__name__}:{about}"
         lock = f"{key}:building"
+        token = uuid.uuid4().hex.encode("ascii")
         try:
             report = self._kept(key, model)
             if report is not None:
                 return report
-            if not self._store.set(lock, b"1", ex=BUILD_LOCK_SECONDS, nx=True):
+            acquired = self._store.set(lock, token, ex=BUILD_LOCK_SECONDS, nx=True)
+            if not acquired:
                 report = self._wait(key, lock, model)
                 if report is not None:
                     return report
         except redis.RedisError:
             logger.warning("Redis unavailable: a report is built for one request")
             return build()
+
+        if not acquired:
+            # A timed-out waiter may answer its own request, but does not own the shared cache.
+            return build()
+
         try:
+            # The last builder may have finished between our initial read and lock acquisition.
+            with contextlib.suppress(redis.RedisError):
+                report = self._kept(key, model)
+                if report is not None:
+                    return report
             report = build()
             with contextlib.suppress(redis.RedisError):
-                self._store.set(key, report.model_dump_json().encode(), ex=KEEP_SECONDS)
+                self._store.keep_if_owner(key, lock, token, report.model_dump_json().encode())
             return report
         finally:
             with contextlib.suppress(redis.RedisError):
-                self._store.delete(lock)
+                self._store.release_lock(lock, token)
 
     def _kept(self, key: str, model: type[Report]) -> Report | None:
         kept = self._store.get(key)
@@ -107,7 +156,7 @@ def get_report_cache() -> ReportCache:
     client = redis.Redis.from_url(
         get_settings().redis_url, socket_connect_timeout=2, socket_timeout=2
     )
-    return ReportCache(client)  # type: ignore[arg-type]  # redis-py types ``get`` as sync or async
+    return ReportCache(RedisReportStore(client))
 
 
 Reports = Annotated[ReportCache, Depends(get_report_cache)]

@@ -125,8 +125,13 @@ class MemoryReportStore:
         self.values[name] = value
         return True
 
-    def delete(self, name: str) -> object:
-        return self.values.pop(name, None)
+    def keep_if_owner(self, name: str, lock: str, token: bytes, value: bytes) -> None:
+        if self.values.get(lock) == token:
+            self.values[name] = value
+
+    def release_lock(self, name: str, token: bytes) -> None:
+        if self.values.get(name) == token:
+            self.values.pop(name, None)
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:

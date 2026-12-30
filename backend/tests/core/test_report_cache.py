@@ -42,8 +42,16 @@ class Store:
             self.kept_for.append(ex)
         return True
 
-    def delete(self, name: str) -> object:
-        return self.values.pop(name, None)
+    def keep_if_owner(self, name: str, lock: str, token: bytes, value: bytes) -> None:
+        with self.lock:
+            if self.values.get(lock) == token:
+                self.values[name] = value
+                self.kept_for.append(KEEP_SECONDS)
+
+    def release_lock(self, name: str, token: bytes) -> None:
+        with self.lock:
+            if self.values.get(name) == token:
+                self.values.pop(name, None)
 
 
 class Down(Store):
@@ -153,3 +161,37 @@ def test_a_builder_that_fails_or_hangs_holds_nobody_up(
     monkeypatch.setattr(Store, "get", lambda _self, name: b"1" if "building" in name else None)
     monkeypatch.setattr(Store, "set", lambda *_args, **_more: None)
     assert ReportCache(store).get_or_build(project, Numbers, build).count == 1
+
+
+def test_a_timed_out_waiter_does_not_take_the_builders_lock_or_replace_its_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    project = Project(id=uuid.uuid4(), graph_revision=1)
+    store = Store()
+    cache = ReportCache(store)
+    monkeypatch.setattr(report_cache, "WAIT_SECONDS", 0)
+
+    def owner() -> Numbers:
+        (lock,) = store.values
+        token = store.values[lock]
+        assert cache.get_or_build(project, Numbers, lambda: Numbers(count=2)).count == 2
+        assert store.values == {lock: token}  # no publish or unlock by the waiter
+        return Numbers(count=1)
+
+    assert cache.get_or_build(project, Numbers, owner).count == 1
+    assert cache.get_or_build(project, Numbers, lambda: Numbers(count=3)).count == 1
+
+
+def test_an_expired_builder_cannot_overwrite_or_release_a_new_lease() -> None:
+    project = Project(id=uuid.uuid4(), graph_revision=1)
+    store = Store()
+    cache = ReportCache(store)
+
+    def expired() -> Numbers:
+        (lock,) = store.values
+        # Redis has expired the first builder's lease, and another request acquired it.
+        store.values[lock] = b"new-owner"
+        return Numbers(count=1)
+
+    assert cache.get_or_build(project, Numbers, expired).count == 1
+    assert list(store.values.values()) == [b"new-owner"]
