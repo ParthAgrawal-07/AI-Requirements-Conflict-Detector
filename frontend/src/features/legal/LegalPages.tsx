@@ -74,7 +74,12 @@ export function PrivacyPage() {
       <h2>How long we keep it, and deleting it</h2>
       <ul>
         <li>Removing a document deletes the file. The requirements taken from it stay. A project can also delete files by itself after a number of days.</li>
-        <li>There is no button yet that deletes an account, a project or a workspace. Write to <Contact /> and we do it by hand.</li>
+        <li>
+          You can delete your account on your account page. Your name, e-mail address and keys go; what you wrote in a
+          team’s workspace stays there as the work of “Deleted user”. The Owner of a workspace can delete a project or
+          the whole workspace, files included.
+        </li>
+        <li>A record of who did what stays, with internal numbers in place of names. Backups keep deleted data until they expire.</li>
         <li>You can download your specification as Word, PDF or Markdown at any time.</li>
       </ul>
 
