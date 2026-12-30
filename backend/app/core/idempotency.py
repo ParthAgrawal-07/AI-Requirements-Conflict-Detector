@@ -8,7 +8,8 @@ nothing is created twice. Routes that create something opt in with ``dependencie
 * The same key with another body is a mistake in the client: 422 ``idempotency_key_reused``.
 * The same key while the first request still runs: 409 ``request_in_progress``.
 * Only a success is remembered. After an error nothing was created, so the same key may try again.
-* The answer is replayed only to somebody who still belongs to the workspace.
+* The answer is replayed only while the caller's membership and effective permissions are
+  unchanged, with any private channel still visible. Every replay counts against workspace limits.
 
 :class:`OncePerKey` runs after the person is known and claims the key; :class:`IdempotencyMiddleware`
 sees the answer and stores it. The claims are in Redis. Without Redis the request runs as if it had
@@ -21,6 +22,7 @@ import hashlib
 import json
 import logging
 import re
+import uuid
 from collections.abc import Callable, MutableMapping
 from dataclasses import dataclass
 from functools import lru_cache
@@ -32,12 +34,13 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.core.auth import CurrentUser
+from app.core.auth import Access
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.errors import AppError, BadRequestError, ConflictError
+from app.core.errors import AppError, BadRequestError, ConflictError, ForbiddenError
 from app.models import User
-from app.services.access import build_access_context, resolve_scope
+from app.services.access import AccessContext
+from app.services.channels import get_visible_channel
 
 logger = logging.getLogger(__name__)
 
@@ -117,6 +120,7 @@ class Claim:
     store: ClaimStore
     name: str
     body: str  # what identifies the request's body
+    access: str  # fingerprint of the membership and effective permission set
 
     def keep(self, status: int, headers: dict[str, str], content: bytes) -> None:
         answer = {
@@ -124,7 +128,11 @@ class Claim:
             "headers": headers,
             "content": base64.b64encode(content).decode(),
         }
-        self._try(lambda: self.store.keep(self.name, json.dumps({"body": self.body, **answer})))
+        self._try(
+            lambda: self.store.keep(
+                self.name, json.dumps({"body": self.body, "access": self.access, **answer})
+            )
+        )
 
     def release(self) -> None:
         self._try(lambda: self.store.release(self.name))
@@ -148,14 +156,42 @@ async def _fingerprint(request: Request) -> str:
     return hashlib.sha256(await request.body()).hexdigest()  # already read, FastAPI keeps it
 
 
-def _still_allowed(db: Session, user: User, request: Request) -> None:
-    """Raises 404 for somebody who has left the workspace since."""
-    build_access_context(db, user, resolve_scope(db, request.path_params))
+def _access_fingerprint(context: AccessContext) -> str:
+    """Include the membership row (rejoining is new access) and project-level/personal grants."""
+    values = (
+        str(context.membership.id),
+        sorted(context.permissions),
+        sorted(context.protected_only),
+    )
+    return hashlib.sha256(json.dumps(values).encode()).hexdigest()
+
+
+def _still_allowed(
+    db: Session, context: AccessContext, request: Request, access: str | None, content: bytes
+) -> None:
+    """A replay runs before the handler, so it must not bypass its access checks."""
+    if access != _access_fingerprint(context):
+        # Old entries without a fingerprint also fail closed after deployment.
+        raise ForbiddenError("Your access has changed since this request was first carried out")
+
+    # The composer may have posted to a private channel named only in the response, while
+    # direct message and requirement-post routes name it in their path.
+    channel_id = request.path_params.get("channel_id")
+    if (
+        channel_id is None
+        and "project_id" in request.path_params
+        and request.url.path.endswith("/requirements")
+    ):
+        answer = json.loads(content)
+        if isinstance(answer, dict) and isinstance(message := answer.get("message"), dict):
+            channel_id = message.get("channel_id")
+    if channel_id is not None:
+        get_visible_channel(db, uuid.UUID(str(channel_id)), context.user)
 
 
 async def _once_per_key(
     request: Request,
-    user: CurrentUser,
+    context: Access,
     db: Annotated[Session, Depends(get_db)],
     store: Annotated[ClaimStore, Depends(get_claim_store)],
     key: Annotated[
@@ -173,9 +209,16 @@ async def _once_per_key(
             f"{IDEMPOTENCY_HEADER} must be 16 to 128 letters, digits, - or _",
             code="invalid_idempotency_key",
         )
-    claim = Claim(store, _name(user, request, key), await _fingerprint(request))
+    claim = Claim(
+        store,
+        _name(context.user, request, key),
+        await _fingerprint(request),
+        _access_fingerprint(context),
+    )
     try:
-        held = await run_in_threadpool(store.claim, claim.name, json.dumps({"body": claim.body}))
+        held = await run_in_threadpool(
+            store.claim, claim.name, json.dumps({"body": claim.body, "access": claim.access})
+        )
     except redis.RedisError:
         logger.warning("Redis unavailable: a request runs without its idempotency key")
         return
@@ -190,10 +233,11 @@ async def _once_per_key(
             "The same request is still being carried out. Try again in a moment.",
             code="request_in_progress",
         )
-    await run_in_threadpool(_still_allowed, db, user, request)
+    content = base64.b64decode(earlier["content"])
+    await run_in_threadpool(_still_allowed, db, context, request, earlier.get("access"), content)
     raise Replay(
         Response(
-            content=base64.b64decode(earlier["content"]),
+            content=content,
             status_code=earlier["status"],
             headers={**earlier["headers"], REPLAYED_HEADER: "true"},
         )
