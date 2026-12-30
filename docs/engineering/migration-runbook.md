@@ -111,6 +111,12 @@ before ignores both, so a rollback needs nothing. The worker makes the first sea
 in the trail by then, so what was changed **before** it cannot be seen. Check by hand with
 `docker compose exec backend python -m app.cli check-audit`.
 
+### Deleting for good (0029)
+
+Takes three foreign keys off `audit_log`; it takes a moment. The release before works without them, so a rollback needs
+nothing. A downgrade puts them back for new entries only (`NOT VALID`). Backups made before a deletion still hold what
+was deleted, until they expire.
+
 ## 7. Expand, then contract
 
 A rollback keeps the database where it is and starts the **previous** code on it (`scripts/deploy/release.sh`, migrations

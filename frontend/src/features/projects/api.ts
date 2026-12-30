@@ -116,6 +116,15 @@ export function rememberLastProject(workspaceId: string, projectId?: string): vo
   }
 }
 
+/** What was open last is deleted. */
+export function forgetLastProject(): void {
+  try {
+    localStorage.removeItem(LAST_KEY);
+  } catch {
+    /* private mode or blocked storage */
+  }
+}
+
 export function lastProject(): { workspaceId: string; projectId?: string } | null {
   try {
     const raw = localStorage.getItem(LAST_KEY);

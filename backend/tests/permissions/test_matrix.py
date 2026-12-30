@@ -143,6 +143,18 @@ class Case:
 CASES = [
     Case("GET", "/api/v1/workspaces/{workspace_id}"),
     Case("PATCH", "/api/v1/workspaces/{workspace_id}", lambda _: {"name": "Renamed"}),
+    Case(
+        "POST",
+        "/api/v1/workspaces/{workspace_id}/delete",
+        lambda world: {"name": world.workspace.name},
+        ok=204,
+    ),
+    Case(
+        "POST",
+        "/api/v1/projects/{project_id}/delete",
+        lambda world: {"name": world.project.name},
+        ok=204,
+    ),
     Case("GET", "/api/v1/workspaces/{workspace_id}/roles"),
     Case("POST", "/api/v1/workspaces/{workspace_id}/projects", lambda _: {"name": "New"}),
     Case("GET", "/api/v1/workspaces/{workspace_id}/projects"),

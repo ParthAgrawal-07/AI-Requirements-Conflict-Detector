@@ -51,6 +51,7 @@ AUTHENTICATED_ONLY = {
     ("DELETE", "/api/v1/auth/sessions/{session_id}"),
     ("POST", "/api/v1/auth/sessions/end-others"),
     ("GET", "/api/v1/me/permissions"),
+    ("POST", "/api/v1/me/delete-account"),  # one's own, and it asks for the password (ADR-76)
     ("GET", "/api/v1/workspaces"),
     ("POST", "/api/v1/workspaces"),
     ("GET", "/api/v1/composer/templates"),  # static EARS catalogue, no tenant data (FR-81)

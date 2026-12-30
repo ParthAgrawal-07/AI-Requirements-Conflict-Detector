@@ -141,8 +141,8 @@ but `CHECK (document_id IS NOT NULL OR origin <> 'document')` keeps it required 
 `origin_message_id` (FK messages, `SET NULL`; partial unique index, so one requirement per message); `req_type`
 (`functional` / `non_functional` / `constraint`), `priority` (`must` / `should` / `could` / `wont`), both nullable with
 CHECK constraints; `composer_fields` (jsonb, the composer input as submitted). Downgrade refuses while posted
-requirements exist: each has an audit row, and `audit_log` is append-only with `RESTRICT` foreign keys, so they cannot
-be deleted to restore `document_id NOT NULL`.
+requirements exist: each has an audit row, and `audit_log` is append-only with (until `0029`) `RESTRICT` foreign keys, so they
+could not be deleted to restore `document_id NOT NULL`.
 
 No context is backfilled: projects that `0004` created as `active` keep `context_version = 0` until their manager drafts a brief (`POST /projects/{p}/context/draft`).
 
@@ -285,8 +285,8 @@ One message to one webhook, written with the event it announces. Deleted 30 days
 | Column | Type | Notes |
 |---|---|---|
 | id | UUID (PK) | |
-| finding_id | UUID (FK, nullable) | |
-| actor_id | UUID (FK -> users) | |
+| workspace_id, finding_id, requirement_id | UUID | No foreign key since `0029` (ADR-76): what they point to may be deleted, the entry stays |
+| actor_id | UUID (FK -> users) | A deleted account keeps its row, without name or address |
 | action | varchar | e.g. viewed_protected, dismissed, merged — FR-19, FR-36, NFR-13 |
 | at | timestamp | |
 

@@ -8,14 +8,17 @@ It is a *convenience*, never the gate: every route enforces its permission serve
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 
 from app.api.deps import Authenticated, DbSession
+from app.api.two_step import limit_code_guesses
 from app.core.errors import BadRequestError
-from app.schemas.auth import RoleRef
+from app.core.rate_limit import RateLimiter, get_rate_limiter
+from app.core.security import verify_password
+from app.schemas.auth import PasswordConfirmation, RoleRef
 from app.schemas.common import ErrorResponse
 from app.schemas.permissions import MyPermissions
-from app.services import flags
+from app.services import deletion, flags
 from app.services.access import Scope, build_access_context, resolve_scope
 
 router = APIRouter(prefix="/me", tags=["me"])
@@ -56,3 +59,28 @@ def my_permissions(
         protected_only=sorted(context.protected_only),
         flags=flags.all_for(db, context.workspace_id),
     )
+
+
+@router.post(
+    "/delete-account",
+    status_code=204,
+    summary="Delete your own account for good (ADR-76)",
+    responses={
+        400: {"model": ErrorResponse, "description": "`wrong_password`"},
+        409: {
+            "model": ErrorResponse,
+            "description": "`last_owner` of a workspace, or `platform_admin`",
+        },
+        429: {"model": ErrorResponse, "description": "Too many attempts"},
+    },
+)
+def delete_account(
+    body: PasswordConfirmation,
+    user: Authenticated,
+    db: DbSession,
+    limiter: Annotated[RateLimiter, Depends(get_rate_limiter)],
+) -> None:
+    limit_code_guesses(limiter, user)
+    if not verify_password(body.password, user.hashed_password):
+        raise BadRequestError("That is not your password", code="wrong_password")
+    deletion.delete_account(db, user=user)

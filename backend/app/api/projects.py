@@ -7,14 +7,14 @@ A new project starts in ``setup``; ``analysis_enabled`` is false until its conte
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, Depends, Query, Response
 
 from app.api.deps import DbSession, requires
 from app.core.errors import NotFoundError
 from app.core.idempotency import OncePerKey
 from app.models import ProjectMember
 from app.schemas.auth import RoleRef
-from app.schemas.common import ErrorResponse, Page
+from app.schemas.common import DeletionConfirmed, ErrorResponse, Page
 from app.schemas.projects import (
     ProjectCreate,
     ProjectMemberRead,
@@ -22,9 +22,11 @@ from app.schemas.projects import (
     ProjectRead,
     ProjectUpdate,
 )
+from app.services import deletion
 from app.services import membership as membership_service
 from app.services import projects as project_service
 from app.services.access import AccessContext
+from app.services.storage import LocalFileStorage, get_storage
 
 router = APIRouter(tags=["projects"])
 
@@ -122,6 +124,31 @@ def update_project(
         db, project=project, actor=ctx.user, changes=body.model_dump(exclude_unset=True)
     )
     return ProjectRead.from_model(project)
+
+
+@router.post(
+    "/projects/{project_id}/delete",
+    status_code=204,
+    summary="Delete a project and everything in it for good (Owner only)",
+    responses={
+        400: {"model": ErrorResponse, "description": "`name_mismatch`: type the project's name"},
+        403: {"model": ErrorResponse},
+        **_NOT_FOUND,
+    },
+)
+def delete_project(
+    project_id: uuid.UUID,
+    body: DeletionConfirmed,
+    ctx: Annotated[AccessContext, requires("workspace.manage")],
+    db: DbSession,
+    storage: Annotated[LocalFileStorage, Depends(get_storage)],
+) -> None:
+    project = project_service.get_project(db, project_id)
+    if project is None:
+        raise NotFoundError("Project not found")
+    deletion.delete_project(
+        db, project=project, actor=ctx.user, typed_name=body.name, storage=storage
+    )
 
 
 # ── Project team and project-level roles (US-49, FR-79) ─────────────────────────────────────

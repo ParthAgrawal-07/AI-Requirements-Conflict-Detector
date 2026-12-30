@@ -31,7 +31,8 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     platform_role: Mapped[PlatformRole | None] = mapped_column(
         enum_column(PlatformRole, "user_platform_role")
     )
-    # Users are deactivated, never deleted: audit_log and provenance columns reference them.
+    # Users are deactivated, never deleted (a deleted account loses its name and
+    # address, ADR-76): audit_log and provenance columns reference them.
     is_active: Mapped[bool] = mapped_column(server_default=text("true"), default=True)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

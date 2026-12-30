@@ -32,6 +32,9 @@
 | `GET /workspaces` | signed in | The caller's workspaces with their role | US-24 |
 | `GET /workspaces/{w}` | `view` | One workspace | US-24 |
 | `PATCH /workspaces/{w}` | `workspace.manage` | Rename (names are not unique) | US-24 |
+| `POST /workspaces/{w}/delete` | `workspace.manage` | Delete it for good with all its projects and files. Body `{ "name" }` must match: `400 name_mismatch` (ADR-76) | NFR-14 |
+| `POST /projects/{p}/delete` | `workspace.manage` | Delete it for good with everything in it. Body `{ "name" }` as above (ADR-76) | NFR-14 |
+| `POST /me/delete-account` | signed in | Delete your own account. Body `{ "password" }`: `400 wrong_password`, `409 last_owner` or `platform_admin`, `429` (ADR-76) | NFR-14 |
 | `POST /workspaces/{w}/projects` | `project.manage` | Create a project (starts in `setup`) | US-24 |
 | `GET /workspaces/{w}/projects` | `view` | List projects (`include_archived`, `limit`, `offset`) | US-24 |
 | `GET /projects/{p}` | `view` | One project, incl. `status` and `analysis_enabled` | US-24 |
@@ -562,6 +565,7 @@ in [`docs/contracts/permissions.md`](../contracts/permissions.md). The WebSocket
 | auth | `GET` | `/api/v1/auth/sessions` | The devices you are signed in on |
 | auth | `DELETE` | `/api/v1/auth/sessions/{session_id}` | Sign out one of your devices |
 | auth | `POST` | `/api/v1/auth/sessions/end-others` | Sign out every device but this one |
+| me | `POST` | `/api/v1/me/delete-account` | Delete your own account for good (ADR-76) |
 | me | `GET` | `/api/v1/me/groq-key` | Whether your Groq key is set and works |
 | me | `PUT` | `/api/v1/me/groq-key` | Save or replace your Groq key (checked with Groq first, never shown again) |
 | me | `POST` | `/api/v1/me/groq-key/test` | Test your saved Groq key |
@@ -709,6 +713,7 @@ in [`docs/contracts/permissions.md`](../contracts/permissions.md). The WebSocket
 | project context | `POST` | `/api/v1/projects/{project_id}/context/draft` | Draft the brief fields nobody has confirmed from one of the project's documents |
 | project context | `GET` | `/api/v1/projects/{project_id}/context/versions` | Version history of the project brief, newest first |
 | projects | `GET` | `/api/v1/projects/{project_id}` | Get a project |
+| projects | `POST` | `/api/v1/projects/{project_id}/delete` | Delete a project and everything in it for good (Owner only) |
 | projects | `PATCH` | `/api/v1/projects/{project_id}` | Edit a project's name, description or settings |
 | projects | `GET` | `/api/v1/projects/{project_id}/members` | The project team, with any project-level roles |
 | projects | `PUT` | `/api/v1/projects/{project_id}/members/{user_id}` | Add a workspace member to the team, optionally with a project-level role |
@@ -758,6 +763,7 @@ in [`docs/contracts/permissions.md`](../contracts/permissions.md). The WebSocket
 | workspaces | `GET` | `/api/v1/workspaces` | The workspaces the caller belongs to, with their role in each |
 | workspaces | `POST` | `/api/v1/workspaces` | Create a workspace (you become its Owner) |
 | workspaces | `GET` | `/api/v1/workspaces/{workspace_id}` | Get a workspace |
+| workspaces | `POST` | `/api/v1/workspaces/{workspace_id}/delete` | Delete a workspace with all its projects for good (Owner only) |
 | workspaces | `PATCH` | `/api/v1/workspaces/{workspace_id}` | Rename a workspace |
 | workspaces | `POST` | `/api/v1/workspaces/{workspace_id}/leave` | Leave the workspace (the last Owner must transfer ownership first) |
 | workspaces | `GET` | `/api/v1/workspaces/{workspace_id}/members` | The workspace's active members and their roles |
