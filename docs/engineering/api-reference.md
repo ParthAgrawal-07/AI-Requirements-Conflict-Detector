@@ -134,8 +134,20 @@ blank name, `429 too_many_requests` (shares the per-address and per-e-mail budge
 `400 verification_invalid` (unknown, used or expired link: one answer for all three), `400 signup_refused` if the
 address got an account another way in the meantime, `429` per client address (`LOGIN_IP_ATTEMPTS_PER_MINUTE`).
 
-`GET /auth/signup-options` → `{ "open_signup": true | false }` (public): the SPA shows the "Create account" tab only
+`GET /auth/signup-options` → `{ "open_signup": true | false, "password_reset": true | false }` (public): the SPA shows the "Create account" tab only
 when it is true. Join codes work either way.
+
+### Forgotten password: `POST /auth/password/forgot`, `POST /auth/password/reset`  *(ADR-75, FR-37)*
+
+```
+POST /auth/password/forgot   { "email" }               -> 202 { "status": "link_sent", "expires_in_minutes": 60 }
+POST /auth/password/reset    { "token", "password" }   -> 204
+```
+
+Both answer `404 not_found` where the server cannot send e-mail; `GET /auth/signup-options` says so in
+`"password_reset"`. The first answer is the same for an address without an account. The link is
+`{APP_BASE_URL}/reset-password?token=...`; it works once. A new password ends every session of the person and signs
+nobody in. Errors: `400 reset_invalid`, `400 weak_password`, `429 too_many_requests`.
 
 ### Refresh cookie: `POST /auth/refresh`, `POST /auth/logout`  *(US-19)*
 
@@ -559,6 +571,8 @@ in [`docs/contracts/permissions.md`](../contracts/permissions.md). The WebSocket
 | auth | `POST` | `/api/v1/auth/signup` | Create an account with a join code |
 | auth | `POST` | `/api/v1/auth/register` | Open sign-up, step 1: e-mail a verification link (ADR-37) |
 | auth | `POST` | `/api/v1/auth/register/verify` | Open sign-up, step 2: verify the e-mail and create the account and workspace |
+| auth | `POST` | `/api/v1/auth/password/forgot` | Forgotten password, step 1: e-mail a reset link (ADR-75) |
+| auth | `POST` | `/api/v1/auth/password/reset` | Forgotten password, step 2: set a new password with the link's token |
 | auth | `GET` | `/api/v1/auth/signup-options` | Which ways to create an account this server offers |
 | baselines | `GET` | `/api/v1/baselines/{baseline_id}` | One baseline and the requirements it froze |
 | baselines | `GET` | `/api/v1/baselines/{baseline_id}/compare/{other_baseline_id}` | What changed from one baseline to another |

@@ -6,6 +6,7 @@ import { Button } from "../components/Button";
 import { Loading } from "../components/Loading";
 import { CreateAccountPage } from "../features/auth/CreateAccountPage";
 import { LoginPage } from "../features/auth/LoginPage";
+import { ForgotPasswordPage, ResetPasswordPage } from "../features/auth/PasswordResetPages";
 import { SignupWithCodePage } from "../features/auth/SignupWithCodePage";
 import { VerifyEmailPage } from "../features/auth/VerifyEmailPage";
 import { lastProject, useProject, useWorkspaces } from "../features/projects/api";
@@ -111,6 +112,8 @@ export const routes: RouteObject[] = [
   { path: "/signup", element: <SignupWithCodePage /> },
   { path: "/register", element: <CreateAccountPage /> },
   { path: "/verify-email", element: <VerifyEmailPage /> },
+  { path: "/forgot-password", element: <ForgotPasswordPage /> },
+  { path: "/reset-password", element: <ResetPasswordPage /> },
   {
     path: "/kit",
     lazy: page(

@@ -66,6 +66,8 @@ export interface RegistrationStarted {
 /** GET /auth/signup-options: whether open sign-up (ADR-37) is on. Join codes always work. */
 export interface SignupOptions {
   open_signup: boolean;
+  /** Whether "Forgot your password?" works on this server (ADR-75). */
+  password_reset: boolean;
 }
 
 export interface WorkspaceMembership {

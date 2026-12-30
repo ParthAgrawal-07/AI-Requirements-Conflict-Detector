@@ -86,6 +86,8 @@ class Settings(BaseSettings):
     open_signup_enabled: bool = False
     # ADR-37: how long an e-mail verification link stays valid.
     email_verification_ttl_hours: int = Field(default=24, ge=1, le=168)
+    # ADR-75: how long the link of "Forgot your password?" stays valid.
+    password_reset_ttl_minutes: int = Field(default=60, ge=5, le=24 * 60)
     # The public address of the web app, used to build links in e-mails (no trailing slash).
     app_base_url: str = "http://localhost:5173"
 
@@ -304,6 +306,14 @@ class Settings(BaseSettings):
         if self.refresh_cookie_secure is not None:
             return self.refresh_cookie_secure
         return self.environment not in (Environment.DEVELOPMENT, Environment.TEST)
+
+    @property
+    def password_reset_enabled(self) -> bool:
+        """ADR-75: people can reset a password themselves where we can send mail. In development and
+        test the message is written to the log instead."""
+        if self.environment in (Environment.DEVELOPMENT, Environment.TEST):
+            return True
+        return bool(self.smtp_host) and self.app_base_url.startswith("https://")
 
     @property
     def use_json_logs(self) -> bool:
