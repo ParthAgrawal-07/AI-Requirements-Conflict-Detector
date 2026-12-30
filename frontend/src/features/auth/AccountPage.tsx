@@ -5,6 +5,7 @@ import { AppearanceCard } from "../../app/ThemeControls";
 import { DevicesCard } from "./DevicesCard";
 import { GroqKeyCard } from "./GroqKeyCard";
 import { TwoStepCard } from "./TwoStepCard";
+import { DeleteAccountCard } from "../setup/DeleteForGood";
 import { lastProject } from "../projects/api";
 import { useNotificationCounts } from "../notifications/api";
 
@@ -102,6 +103,7 @@ export function AccountPage() {
       <TwoStepCard />
       <DevicesCard />
       <AppearanceCard />
+      <DeleteAccountCard />
     </div>
   );
 }

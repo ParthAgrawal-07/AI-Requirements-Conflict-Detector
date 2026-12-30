@@ -7,14 +7,14 @@ Who may create a workspace: platform admins, or any signed-in user when the depl
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Depends, Response
 
 from app.api.deps import Authenticated, DbSession, requires
 from app.core.config import get_settings
 from app.core.errors import ForbiddenError, NotFoundError
 from app.models import Membership
 from app.schemas.auth import RoleRef
-from app.schemas.common import ErrorResponse
+from app.schemas.common import DeletionConfirmed, ErrorResponse
 from app.schemas.workspaces import (
     MemberPermissionsRead,
     MemberPermissionsUpdate,
@@ -27,10 +27,12 @@ from app.schemas.workspaces import (
     WorkspaceRead,
     WorkspaceUpdate,
 )
+from app.services import deletion
 from app.services import membership as membership_service
 from app.services import workspaces as workspace_service
 from app.services.access import AccessContext
 from app.services.membership import list_active_memberships
+from app.services.storage import LocalFileStorage, get_storage
 
 router = APIRouter(prefix="/workspaces", tags=["workspaces"])
 
@@ -108,6 +110,31 @@ def update_workspace(
         db, workspace=workspace, actor=ctx.user, name=body.name
     )
     return WorkspaceRead.model_validate(workspace)
+
+
+@router.post(
+    "/{workspace_id}/delete",
+    status_code=204,
+    summary="Delete a workspace with all its projects for good (Owner only)",
+    responses={
+        400: {"model": ErrorResponse, "description": "`name_mismatch`: type the workspace's name"},
+        403: {"model": ErrorResponse},
+        404: {"model": ErrorResponse},
+    },
+)
+def delete_workspace(
+    workspace_id: uuid.UUID,
+    body: DeletionConfirmed,
+    ctx: Annotated[AccessContext, requires("workspace.manage")],
+    db: DbSession,
+    storage: Annotated[LocalFileStorage, Depends(get_storage)],
+) -> None:
+    workspace = workspace_service.get_workspace(db, workspace_id)
+    if workspace is None:
+        raise NotFoundError("Workspace not found")
+    deletion.delete_workspace(
+        db, workspace=workspace, actor=ctx.user, typed_name=body.name, storage=storage
+    )
 
 
 # ── Members (US-26, FR-45, FR-49) ───────────────────────────────────────────────────────────

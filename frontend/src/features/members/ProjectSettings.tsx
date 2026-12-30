@@ -8,6 +8,7 @@ import { Button } from "../../components/Button";
 import { Tabs } from "../../components/Tabs";
 import { useToast } from "../../components/Toast";
 import { AiKeyNotice } from "../auth/AiKeyNotice";
+import { DeleteProject } from "../setup/DeleteForGood";
 import { useProject } from "../projects/api";
 import { AlertsTab } from "./AlertsTab";
 import { DecisionRulesTab } from "./DecisionRulesTab";
@@ -229,6 +230,7 @@ export function ProjectSettings({ tab: initial = "thresholds" }: { tab?: "thresh
           { id: "system-status", label: "System status" },
         ]
       : []),
+    ...(can("workspace.manage") ? [{ id: "delete", label: "Delete" }] : []),
   ];
   // ?tab=system-status: "background jobs failed" on Home opens the right one.
   const ids = tabs.map((item) => item.id);
@@ -244,6 +246,7 @@ export function ProjectSettings({ tab: initial = "thresholds" }: { tab?: "thresh
         {selected === "privacy" && <PrivacyTab projectId={projectId} />}
         {selected === "alerts" && <AlertsTab projectId={projectId} />}
         {selected === "system-status" && <SystemStatusTab projectId={projectId} />}
+        {selected === "delete" && <DeleteProject workspaceId={workspaceId} projectId={projectId} />}
       </Tabs>
     </div>
   );

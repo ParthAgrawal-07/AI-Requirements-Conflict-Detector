@@ -121,6 +121,8 @@ class AuditAction(StrEnum):
     WORKSPACE_UPDATED = "workspace_updated"
     PROJECT_CREATED = "project_created"
     PROJECT_UPDATED = "project_updated"
+    PROJECT_DELETED = "project_deleted"  # ADR-76
+    WORKSPACE_DELETED = "workspace_deleted"
     MEMBER_ADDED = "member_added"
     DOCUMENT_UPLOADED = "document_uploaded"
     DOCUMENT_RETRIED = "document_retried"  # a failed SRS sent for processing again

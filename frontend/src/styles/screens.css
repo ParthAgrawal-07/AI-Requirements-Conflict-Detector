@@ -815,3 +815,6 @@ form .role-sentence { margin: 0; padding: 10px 14px; background: var(--accent-so
 .form-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; padding: 0; }
 .form-steps button { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 12px 4px 6px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink-soft); font: inherit; font-size: var(--text-ui); cursor: pointer; }
 .form-steps button[aria-current] { border-color: var(--line-strong); color: var(--ink); font-weight: 580; }
+
+/* Under the projects, out of the way of everyday work (ADR-76). */
+.workspace-delete { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--border); }

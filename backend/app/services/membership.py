@@ -288,13 +288,19 @@ def _owner_count(db: Session, workspace_id: uuid.UUID) -> int:
     return len(owners)
 
 
+def is_last_owner(db: Session, membership: Membership) -> bool:
+    if "workspace.manage" not in membership.role.permission_names:
+        return False
+    return _owner_count(db, membership.workspace_id) <= 1
+
+
 def _ensure_not_last_owner(db: Session, membership: Membership, *, keeps: Role | None) -> None:
     """Refuse a change that would leave the workspace without an Owner (FR-49)."""
     if "workspace.manage" not in membership.role.permission_names:
         return
     if keeps is not None and "workspace.manage" in keeps.permission_names:
         return
-    if _owner_count(db, membership.workspace_id) <= 1:
+    if is_last_owner(db, membership):
         raise ConflictError(
             "The workspace needs another Owner first: make someone else Owner, then try again",
             code="last_owner",
@@ -375,17 +381,22 @@ def leave(db: Session, *, user: User, workspace_id: uuid.UUID) -> None:
     membership = _target(db, workspace_id, user.id)
     _ensure_not_last_owner(db, membership, keeps=None)
     with row_security.unrestricted(db):  # once it has ended, the rest is out of their sight
-        _end(db, membership)
-        db.add(
-            AuditLog(
-                workspace_id=workspace_id,
-                actor_id=user.id,
-                action=AuditAction.MEMBER_LEFT,
-                details={"user_id": str(user.id), "role_id": str(membership.role_id)},
-            )
-        )
+        end_own(db, membership)
         db.commit()
     bus.publish(membership_revoked(workspace_id=workspace_id, user_id=user.id))
+
+
+def end_own(db: Session, membership: Membership) -> None:
+    """Somebody goes by themselves. The caller has looked for the last Owner, and commits."""
+    _end(db, membership)
+    db.add(
+        AuditLog(
+            workspace_id=membership.workspace_id,
+            actor_id=membership.user_id,
+            action=AuditAction.MEMBER_LEFT,
+            details={"user_id": str(membership.user_id), "role_id": str(membership.role_id)},
+        )
+    )
 
 
 def needs_reassignment(db: Session, workspace_id: uuid.UUID) -> list[ReassignmentItem]:

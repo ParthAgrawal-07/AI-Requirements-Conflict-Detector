@@ -12,6 +12,12 @@ class ErrorBody(BaseModel):
     details: list[dict[str, Any]] | None = None
 
 
+class DeletionConfirmed(BaseModel):
+    """Deleting for good asks for the name of what goes (ADR-76)."""
+
+    name: str = Field(min_length=1, max_length=300)
+
+
 class ErrorResponse(BaseModel):
     """Body of every non-2xx response (see docs/engineering/api-reference.md)."""
 

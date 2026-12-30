@@ -5,6 +5,8 @@ import { Icon } from "../../components/Icon";
 import { Button } from "../../components/Button";
 import { Badge } from "../../components/Badge";
 import { Loading } from "../../components/Loading";
+import { usePermissions } from "../../app/usePermissions";
+import { DeleteWorkspace } from "../setup/DeleteForGood";
 import { useWorkspaceDashboard, type WorkspaceRow } from "../dashboard/api";
 import { SampleProjectButton } from "../setup/SampleProject";
 import { useProjects, useWorkspaces } from "./api";
@@ -16,6 +18,7 @@ export function WorkspaceHomePage({ actions }: { actions?: ReactNode }) {
   const { workspaceId = "" } = useParams();
   const workspaces = useWorkspaces();
   const projects = useProjects(workspaceId);
+  const { can } = usePermissions({ workspaceId });
   const [find, setFind] = useState("");
   const needle = find.trim().toLowerCase();
   const matches = (projects.data?.items ?? []).filter((project) =>
@@ -93,6 +96,11 @@ export function WorkspaceHomePage({ actions }: { actions?: ReactNode }) {
             </li>
           ))}
         </ul>
+      )}
+      {can("workspace.manage") && (
+        <section aria-label="Delete the workspace" className="workspace-delete">
+          <DeleteWorkspace workspaceId={workspaceId} />
+        </section>
       )}
     </div>
   );
