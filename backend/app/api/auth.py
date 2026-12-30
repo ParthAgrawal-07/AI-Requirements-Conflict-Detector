@@ -46,6 +46,9 @@ from app.core.rate_limit import RateLimiter, client_ip, enforce, get_rate_limite
 from app.schemas.auth import (
     MembershipRead,
     MeRead,
+    PasswordForgotRequest,
+    PasswordResetRequest,
+    PasswordResetStarted,
     RegisterRequest,
     RegistrationStarted,
     SignupOptions,
@@ -56,7 +59,7 @@ from app.schemas.auth import (
     VerifyEmailRequest,
 )
 from app.schemas.common import ErrorResponse
-from app.services import devices, registration, sessions, two_step
+from app.services import devices, password_reset, registration, sessions, two_step
 from app.services import signup as signup_service
 from app.services.membership import list_active_memberships
 from app.services.users import authenticate_user
@@ -269,7 +272,10 @@ def signup(
     dependencies=[PublicRoute],
 )
 def signup_options() -> SignupOptions:
-    return SignupOptions(open_signup=get_settings().open_signup_enabled)
+    settings = get_settings()
+    return SignupOptions(
+        open_signup=settings.open_signup_enabled, password_reset=settings.password_reset_enabled
+    )
 
 
 @router.post(
@@ -340,6 +346,67 @@ def verify_registration(
     enforce(limiter, f"verify:ip:{client_ip(request)}", limit=limit)
     result = registration.verify_registration(db, token=body.token.strip())
     return _signed_in(db, response, result, device)
+
+
+@router.post(
+    "/password/forgot",
+    status_code=202,
+    response_model=PasswordResetStarted,
+    summary="Forgotten password, step 1: e-mail a reset link (ADR-75)",
+    dependencies=[PublicRoute],
+    responses={
+        404: {"model": ErrorResponse, "description": "This server cannot send e-mail"},
+        429: {"model": ErrorResponse, "description": "Too many attempts (5 per minute)"},
+    },
+)
+def forgot_password(
+    body: PasswordForgotRequest,
+    request: Request,
+    background: BackgroundTasks,
+    db: Annotated[Session, Depends(get_db)],
+    limiter: Annotated[RateLimiter, Depends(get_rate_limiter)],
+    mailer: Annotated[Mailer, Depends(get_mailer)],
+) -> PasswordResetStarted:
+    _require_password_reset()
+    limit = get_settings().signup_attempts_per_minute
+    enforce(limiter, f"reset:ip:{client_ip(request)}", limit=limit)
+    enforce(limiter, f"reset:email:{hash_key_part(str(body.email))}", limit=limit)
+    mail = password_reset.start(db, email=str(body.email))
+    if mail is not None:  # sent after the response: its time says nothing about the address
+        background.add_task(mailer.send, mail)
+    return PasswordResetStarted(expires_in_minutes=get_settings().password_reset_ttl_minutes)
+
+
+@router.post(
+    "/password/reset",
+    status_code=204,
+    summary="Forgotten password, step 2: set a new password with the link's token",
+    dependencies=[PublicRoute],
+    responses={
+        400: {
+            "model": ErrorResponse,
+            "description": "`reset_invalid` (unknown, used or expired link) or `weak_password`",
+        },
+        404: {"model": ErrorResponse, "description": "This server cannot send e-mail"},
+        429: {"model": ErrorResponse, "description": "Too many attempts"},
+    },
+)
+def reset_password(
+    body: PasswordResetRequest,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    limiter: Annotated[RateLimiter, Depends(get_rate_limiter)],
+) -> None:
+    """Signs nobody in: a second step (ADR-55), when the person has one, is still asked for."""
+    _require_password_reset()
+    limit = get_settings().login_ip_attempts_per_minute
+    enforce(limiter, f"reset:use:ip:{client_ip(request)}", limit=limit)
+    password_reset.finish(db, token=body.token.strip(), password=body.password)
+
+
+def _require_password_reset() -> None:
+    if not get_settings().password_reset_enabled:
+        raise NotFoundError("This server cannot send e-mail")
 
 
 def _limit_signup_attempts(limiter: RateLimiter, request: Request, email: str) -> None:

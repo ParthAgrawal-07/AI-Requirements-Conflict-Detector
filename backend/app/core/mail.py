@@ -1,7 +1,7 @@
 """Outgoing e-mail (Parth — ADR-37).
 
-The only mail the product sends is for open sign-up: the verification link, or a note to an
-address that already has an account. Everything goes through :class:`Mailer`, chosen by
+The only mail the product sends: for open sign-up the verification link, or a note to an address
+that already has an account; for a forgotten password the reset link (ADR-75). Everything goes through :class:`Mailer`, chosen by
 :func:`get_mailer`:
 
 * :class:`SmtpMailer` when ``SMTP_HOST`` is set — any SMTP relay, using only the standard library;
@@ -22,6 +22,7 @@ from email.message import EmailMessage
 from typing import Protocol
 
 from app.core.config import Environment, Settings, get_settings
+from app.core.errors import NotFoundError
 
 logger = logging.getLogger(__name__)
 
@@ -93,4 +94,5 @@ def get_mailer() -> Mailer:
         return SmtpMailer(settings)
     if settings.environment in (Environment.DEVELOPMENT, Environment.TEST):
         return LogMailer()
-    raise RuntimeError("SMTP_HOST is not configured")  # unreachable: refused at startup
+    # Routes that send mail do not exist on such a server; open sign-up is refused at startup.
+    raise NotFoundError("This server cannot send e-mail")

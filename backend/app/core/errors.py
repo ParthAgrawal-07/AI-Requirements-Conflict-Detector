@@ -225,6 +225,16 @@ class VerificationInvalidError(AppError):
         )
 
 
+class ResetLinkInvalidError(AppError):
+    """A password reset link that is unknown, already used or expired (ADR-75)."""
+
+    status_code = 400
+    code = "reset_invalid"
+
+    def __init__(self) -> None:
+        super().__init__("This link is invalid, already used or expired. Ask for a new one.")
+
+
 def _request_id(request: Request) -> str | None:
     value = getattr(request.state, "request_id", None)
     return value if isinstance(value, str) else None

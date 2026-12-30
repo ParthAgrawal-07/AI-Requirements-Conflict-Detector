@@ -6,18 +6,24 @@ import type { SignupOptions } from "../../api/types";
 import { Badge } from "../../components/Badge";
 import { BrandMark } from "../../components/BrandMark";
 
-/** Whether this server offers open sign-up (ADR-37): `undefined` until it answers, and `false`
- *  if asking fails, so a server without the setting never shows a form it would refuse. */
-export function useOpenSignup(): boolean | undefined {
-  const { data, isError } = useQuery({
+const useSignupOptions = () =>
+  useQuery({
     queryKey: ["auth", "signup-options"],
     queryFn: () => apiFetch<SignupOptions>("/auth/signup-options"),
     staleTime: Infinity,
     retry: false,
   });
+
+/** Whether this server offers open sign-up (ADR-37): `undefined` until it answers, and `false`
+ *  if asking fails, so a server without the setting never shows a form it would refuse. */
+export function useOpenSignup(): boolean | undefined {
+  const { data, isError } = useSignupOptions();
   if (isError) return false;
   return data?.open_signup;
 }
+
+/** Whether this server can e-mail a link for a new password (ADR-75). */
+export const usePasswordReset = () => useSignupOptions().data?.password_reset === true;
 
 /** The two-panel frame of the Sign in board: on the left, a short replay of what the product does
  *  (two requirements read, the clash found, a person left to decide); the form on the right. */

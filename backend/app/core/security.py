@@ -30,6 +30,7 @@ JWT_ISSUER = "ai-requirements-conflict-detector"
 JWT_AUDIENCE = "rcd-api"
 TOKEN_TYPE_ACCESS = "access"  # noqa: S105 — a claim value, not a credential
 TOKEN_TYPE_REFRESH = "refresh"  # noqa: S105 — a claim value, not a credential
+TOKEN_TYPE_RESET = "reset"  # noqa: S105 — a claim value, not a credential
 _CLOCK_SKEW_LEEWAY_SECONDS = 10
 
 MIN_PASSWORD_LENGTH = 12
@@ -157,6 +158,32 @@ def create_refresh_token(
     }
     token = jwt.encode(claims, settings.jwt_secret.get_secret_value(), algorithm=JWT_ALGORITHM)
     return token, payload
+
+
+def create_reset_token(subject: uuid.UUID, *, proof: str, expires_delta: timedelta) -> str:
+    """The token of a password reset link (ADR-75). ``proof`` ties it to the password it replaces."""
+    now = datetime.now(UTC)
+    claims = {
+        "sub": str(subject),
+        "iss": JWT_ISSUER,
+        "aud": JWT_AUDIENCE,
+        "iat": now,
+        "exp": now + expires_delta,
+        "jti": uuid.uuid4().hex,
+        "typ": TOKEN_TYPE_RESET,
+        "proof": proof,
+    }
+    secret = get_settings().jwt_secret.get_secret_value()
+    return jwt.encode(claims, secret, algorithm=JWT_ALGORITHM)
+
+
+def decode_reset_token(token: str) -> tuple[uuid.UUID, str]:
+    """``(user id, proof)`` of a valid reset token. Raises ``TokenError`` otherwise."""
+    try:
+        claims = _decode(token, TOKEN_TYPE_RESET, ["proof"])
+        return uuid.UUID(str(claims["sub"])), str(claims["proof"])
+    except (jwt.InvalidTokenError, ValueError) as exc:
+        raise TokenError(str(exc)) from exc
 
 
 def _decode(token: str, token_type: str, extra_required: list[str]) -> dict[str, Any]:

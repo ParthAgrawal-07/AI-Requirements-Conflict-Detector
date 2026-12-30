@@ -95,10 +95,10 @@ class TestSignupOptions:
     def test_reports_open_sign_up_off_by_default(self, client: TestClient) -> None:
         response = client.get(OPTIONS)  # no Authorization header: the sign-in screen asks
         assert response.status_code == 200
-        assert response.json() == {"open_signup": False}
+        assert response.json() == {"open_signup": False, "password_reset": True}
 
     def test_reports_open_sign_up_on_when_enabled(self, api: TestClient) -> None:
-        assert api.get(OPTIONS).json() == {"open_signup": True}
+        assert api.get(OPTIONS).json() == {"open_signup": True, "password_reset": True}
 
 
 class TestOpenSignupDisabled:

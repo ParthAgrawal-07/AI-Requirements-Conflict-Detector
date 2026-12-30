@@ -108,6 +108,24 @@ class SignupRequest(BaseModel):
     code: str = Field(min_length=1, max_length=64, description="Join code or invite-link token")
 
 
+class PasswordForgotRequest(BaseModel):
+    """ "Forgot your password?" (ADR-75)."""
+
+    email: EmailStr
+
+
+class PasswordResetStarted(BaseModel):
+    """The same answer whether or not the address has an account."""
+
+    status: Literal["link_sent"] = "link_sent"
+    expires_in_minutes: int
+
+
+class PasswordResetRequest(BaseModel):
+    token: str = Field(min_length=1, max_length=2048)
+    password: str = Field(min_length=1, max_length=256)  # policy is checked by the service
+
+
 class RegisterRequest(BaseModel):
     """Open sign-up (ADR-37): a new account plus a new workspace that the account owns."""
 
@@ -140,6 +158,7 @@ class SignupOptions(BaseModel):
     """What the sign-in screen may offer. Join codes are always accepted."""
 
     open_signup: bool
+    password_reset: bool  # ADR-75: false where the server cannot send mail
 
 
 class SignupResponse(TokenResponse):

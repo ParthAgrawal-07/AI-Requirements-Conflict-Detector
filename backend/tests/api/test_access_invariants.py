@@ -25,6 +25,8 @@ PUBLIC = {
     ("POST", "/api/v1/auth/signup"),
     ("POST", "/api/v1/auth/register"),  # open sign-up, 404 unless OPEN_SIGNUP_ENABLED (ADR-37)
     ("POST", "/api/v1/auth/register/verify"),  # the e-mailed token authenticates
+    ("POST", "/api/v1/auth/password/forgot"),  # says the same for every address (ADR-75)
+    ("POST", "/api/v1/auth/password/reset"),  # the e-mailed token authenticates
     ("GET", "/api/v1/auth/signup-options"),  # one boolean the sign-in screen needs
     ("POST", "/api/v1/auth/refresh"),  # the access token may have expired: the cookie authenticates
     ("POST", "/api/v1/auth/logout"),

@@ -213,6 +213,8 @@ PUBLIC_PATHS = {
     "/api/v1/auth/register",  # open sign-up, ADR-37
     "/api/v1/auth/register/verify",
     "/api/v1/auth/signup-options",
+    "/api/v1/auth/password/forgot",
+    "/api/v1/auth/password/reset",
     "/api/v1/auth/refresh",
     "/api/v1/auth/logout",
     "/api/v1/client-errors",  # the sign-in page can crash too, ADR-68
