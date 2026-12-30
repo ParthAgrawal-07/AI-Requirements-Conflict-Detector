@@ -84,7 +84,7 @@ describe("ProjectCreatePage (US-24)", () => {
     await user.type(screen.getByLabelText("Project name"), "  Bank  ");
     await user.click(create);
     expect(await screen.findByText("navigated away")).toBeInTheDocument();
-    expect(JSON.parse(String(calls[0].body))).toEqual({ name: "Bank", description: null });
+    expect(JSON.parse(String(calls.find((call) => call.method === "POST")!.body))).toEqual({ name: "Bank", description: null });
     expect(lastProject()).toEqual({ workspaceId: "w1", projectId: "p1" });
   });
 
@@ -97,7 +97,7 @@ describe("ProjectCreatePage (US-24)", () => {
     await user.type(screen.getByLabelText("Description (optional)"), " Retail ");
     await user.click(screen.getByRole("button", { name: "Create and set up" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Name taken");
-    expect(JSON.parse(String(calls[0].body))).toEqual({ name: "Bank", description: "Retail" });
+    expect(JSON.parse(String(calls.find((call) => call.method === "POST")!.body))).toEqual({ name: "Bank", description: "Retail" });
   });
 
   it("shows a generic message when the failure is not an API error", async () => {

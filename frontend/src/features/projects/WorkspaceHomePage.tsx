@@ -6,6 +6,7 @@ import { Button } from "../../components/Button";
 import { Badge } from "../../components/Badge";
 import { Loading } from "../../components/Loading";
 import { useWorkspaceDashboard, type WorkspaceRow } from "../dashboard/api";
+import { SampleProjectButton } from "../setup/SampleProject";
 import { useProjects, useWorkspaces } from "./api";
 
 const FILTER_FROM = 10;
@@ -62,7 +63,7 @@ export function WorkspaceHomePage({ actions }: { actions?: ReactNode }) {
         </div>
       )}
       {projects.data?.items.length === 0 && (
-        <EmptyState icon="projects" title="No projects yet">
+        <EmptyState icon="projects" title="No projects yet" action={<SampleProjectButton workspaceId={workspaceId} />}>
           Projects you create or are added to appear here.
         </EmptyState>
       )}
