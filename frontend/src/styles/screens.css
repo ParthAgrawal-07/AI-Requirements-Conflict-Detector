@@ -817,4 +817,4 @@ form .role-sentence { margin: 0; padding: 10px 14px; background: var(--accent-so
 .form-steps button[aria-current] { border-color: var(--line-strong); color: var(--ink); font-weight: 580; }
 
 /* Under the projects, out of the way of everyday work (ADR-76). */
-.workspace-delete { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--border); }
+.workspace-delete { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line); }
