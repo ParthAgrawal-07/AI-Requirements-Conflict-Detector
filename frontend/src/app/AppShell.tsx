@@ -183,7 +183,7 @@ export function AppShell() {
           className="btn btn-ghost nav-toggle"
           aria-label={toggleLabel}
           aria-expanded={compact ? menuOpen : !collapsed}
-          title={toggleLabel}
+          data-tip={toggleLabel}
           onClick={() => compact ? setMenuAt(menuOpen ? null : key) : setCollapsed(!collapsed)}
         >
           <Icon name={compact ? "menu" : "panel"} size={19} />
@@ -192,7 +192,7 @@ export function AppShell() {
         <div className="topbar-spacer" />
         <GoTo workspaceId={navWorkspaceId} projectId={navProjectId} />
         <UsageChip workspaceId={workspaceId} projectId={projectId} />
-        <NavLink to="/help" className="nav-link topbar-help" aria-label="Help and documentation" title="Help and documentation">
+        <NavLink to="/help" className="nav-link topbar-help" aria-label="Help and documentation" data-tip="Help and documentation">
           <Icon name="help" size={20} />
         </NavLink>
         <ThemeToggle />
@@ -201,7 +201,8 @@ export function AppShell() {
         <NavLink
           to="/account"
           className="avatar"
-          title="Your account"
+          data-tip="Your account"
+          data-tip-side="end"
           aria-label={`Your account, ${user?.full_name ?? ""}`}
         >
           <span aria-hidden="true">{initials(user?.full_name)}</span>
@@ -210,7 +211,8 @@ export function AppShell() {
           type="button"
           className="btn btn-ghost sign-out"
           aria-label="Sign out"
-          title="Sign out"
+          data-tip="Sign out"
+          data-tip-side="end"
           onClick={() => {
             logout();
             navigate("/login");

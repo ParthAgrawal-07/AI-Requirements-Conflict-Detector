@@ -10,7 +10,7 @@ export function ThemeToggle() {
       type="button"
       className="btn btn-ghost theme-toggle"
       aria-label={label}
-      title={label}
+      data-tip={label}
       onClick={() => setTheme(dark ? "light" : "dark")}
     >
       <Icon name={dark ? "sun" : "moon"} size={18} />

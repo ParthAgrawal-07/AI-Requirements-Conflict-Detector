@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Icon, type IconName } from "./Icon";
 
 export interface SearchOption {
@@ -7,6 +7,8 @@ export interface SearchOption {
   label: string;
   /** Drawn before the label, to tell kinds apart. */
   icon?: IconName;
+  /** A heading over the first option of each group; options of a group stand together. */
+  group?: string;
 }
 
 export interface SearchPickerProps {
@@ -55,7 +57,7 @@ export function SearchPicker({
 
   useEffect(() => setActive(-1), [query]);
   useEffect(() => {
-    list.current?.children[current]?.scrollIntoView?.({ block: "nearest" });
+    list.current?.querySelector("[data-active]")?.scrollIntoView?.({ block: "nearest" });
   }, [current]);
 
   const close = () => {
@@ -132,19 +134,23 @@ export function SearchPicker({
         <div className="search-picker-pop">
           <ul id={`${id}-list`} ref={list} role="listbox" aria-label="Matches">
             {options.map((option, index) => (
-              <li
-                key={option.id}
-                id={`${id}-${index}`}
-                role="option"
-                aria-selected={option.id === value?.id}
-                data-active={index === current || undefined}
-                // Keep focus in the field: a blur would close the list before the click lands.
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => pick(option)}
-              >
-                {option.icon && <Icon name={option.icon} />}
-                {option.label}
-              </li>
+              <Fragment key={option.id}>
+                {option.group && option.group !== options[index - 1]?.group && (
+                  <li role="presentation" className="search-picker-group">{option.group}</li>
+                )}
+                <li
+                  id={`${id}-${index}`}
+                  role="option"
+                  aria-selected={option.id === value?.id}
+                  data-active={index === current || undefined}
+                  // Keep focus in the field: a blur would close the list before the click lands.
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => pick(option)}
+                >
+                  {option.icon && <Icon name={option.icon} />}
+                  {option.label}
+                </li>
+              </Fragment>
             ))}
           </ul>
           <p id={`${id}-status`} className="muted small" role="status">

@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { Drawer } from "../../components/Drawer";
+import { Icon } from "../../components/Icon";
+import { Menu } from "../../components/Menu";
 import { Tabs } from "../../components/Tabs";
 import { useToast } from "../../components/Toast";
 
@@ -53,6 +55,20 @@ export function KitPage() {
       >
         <p>Panel for “{tab}”. Use the arrow keys to move between tabs.</p>
       </Tabs>
+
+      <h2>Menu and tooltip</h2>
+      <div className="row">
+        <Menu
+          label="More"
+          items={[
+            { label: "Copy link", icon: "link", onSelect: () => notify("Link copied.", "success") },
+            { label: "Remove…", icon: "close", danger: true, onSelect: () => notify("Nothing to remove here.", "error") },
+          ]}
+        />
+        <Button aria-label="Download" data-tip="Download">
+          <Icon name="download" />
+        </Button>
+      </div>
 
       <h2>Drawer and toast</h2>
       <div className="row">

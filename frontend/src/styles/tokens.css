@@ -111,7 +111,9 @@
   --radius-sm: 6px;
   --radius: 8px;
   --radius-lg: 12px;
-  /* Only what floats over the page casts a shadow. */
+  --radius-xl: 16px;
+  /* Sheets lie just above the page; what floats over it stands higher. */
+  --shadow-sheet: 0 1px 2px rgba(13, 30, 60, 0.06), 0 3px 10px rgba(13, 30, 60, 0.04);
   --shadow-overlay: 0 16px 44px rgba(13, 30, 60, 0.18), 0 2px 6px rgba(13, 30, 60, 0.08);
 
   --space-1: 4px;
@@ -123,12 +125,22 @@
   --space-7: 48px;
 
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --control-height: 36px;
+  --control-height-sm: 30px;
+  --row-pad: 11px;
   --dur-1: 120ms;
   --dur-2: 180ms;
   --dur-3: 240ms;
 
   --sidebar-width: 232px;
   --topbar-height: 60px;
+}
+
+/* src/app/density.ts sets the attribute. Fingers get their own sizes in components.css. */
+[data-density="compact"] {
+  --control-height: 30px;
+  --control-height-sm: 26px;
+  --row-pad: 6px;
 }
 
 /* The attribute is set by index.html and src/app/theme.ts: the device's choice or the person's. */
@@ -174,6 +186,7 @@
   --mark-implemented: #24805d;
   --mark-quiet: #50627f;
 
+  --shadow-sheet: 0 1px 2px rgba(0, 0, 0, 0.35), 0 3px 10px rgba(0, 0, 0, 0.18);
   --shadow-overlay: 0 16px 48px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.3);
 }
 
@@ -337,7 +350,7 @@ kbd,
   font: inherit;
   font-size: var(--text-ui);
   line-height: 1.45;
-  min-height: 36px;
+  min-height: var(--control-height);
   min-width: 0;
   max-width: 100%;
   padding: 6px 11px;
@@ -364,6 +377,16 @@ kbd,
   outline: 2px solid var(--accent);
   outline-offset: -1px;
   border-color: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+/* A text area grows with what is typed, from the height its rows ask for. */
+@supports (field-sizing: content) {
+  :where(textarea) { field-sizing: content; width: 100%; max-height: 24lh; }
+  :where(textarea[rows="2"]) { min-height: calc(2lh + 14px); }
+  :where(textarea[rows="3"]) { min-height: calc(3lh + 14px); }
+  :where(textarea[rows="4"]) { min-height: calc(4lh + 14px); }
+  :where(textarea[rows="12"]) { min-height: calc(12lh + 14px); }
 }
 
 :is(input, textarea)::placeholder {
@@ -387,6 +410,19 @@ kbd,
   background-repeat: no-repeat;
   background-position: right 11px center;
   padding-right: 32px;
+}
+
+/* The list of a full-width select in our own style. Only there: a select drawn this way is as wide as
+   its choice, and one in a row would move its neighbours. */
+@supports (appearance: base-select) {
+  :is(.field, .form-stack label, .view-options label) > select:not([multiple]),
+  :is(.field, .form-stack label, .view-options label) > select:not([multiple])::picker(select) { appearance: base-select; }
+  :is(.field, .form-stack label, .view-options label) > select:not([multiple]) { display: inline-flex; align-items: center; width: 100%; padding-right: 11px; background-image: none; }
+  :is(.field, .form-stack label, .view-options label) > select::picker-icon { content: ""; width: 7px; height: 7px; margin: -4px 2px 0 auto; border: solid var(--ink-soft); border-width: 0 1.6px 1.6px 0; rotate: 45deg; }
+  :is(.field, .form-stack label, .view-options label) > select::picker(select) { margin-block: 4px; padding: 5px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--paper-raised); color: var(--ink); box-shadow: var(--shadow-overlay); }
+  :is(.field, .form-stack label, .view-options label) > select option { min-height: 32px; padding: 6px 10px; border-radius: var(--radius-sm); font-weight: 450; }
+  :is(.field, .form-stack label, .view-options label) > select option:checked { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  :is(.field, .form-stack label, .view-options label) > select option:is(:hover, :focus-visible) { background: var(--hover); outline: none; box-shadow: inset 0 0 0 1px var(--line-strong); }
 }
 
 input[type="checkbox"],
