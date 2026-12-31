@@ -7,6 +7,7 @@ import { useUndo } from "../../app/useUndo";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
+import { Menu } from "../../components/Menu";
 import { useToast } from "../../components/Toast";
 import {
   isProtected,
@@ -26,6 +27,8 @@ export interface ReviewControl {
   mode?: ReviewMode;
   onMode?: (mode: ReviewMode) => void;
   onDone?: (finding: Finding, action: ReviewAction) => void;
+  /** The page takes A and D: say so on the buttons. */
+  keys?: boolean;
 }
 
 export interface ReviewActionsProps extends ReviewControl {
@@ -50,7 +53,7 @@ const DONE: Record<ReviewAction, string> = {
  *  visible after a reclassification (FR-20). A finding about a protected requirement can only be
  *  acted on by a compliance reviewer (CR-19): the server enforces it, and the panel says so
  *  instead of offering buttons that would be refused. */
-export function ReviewActions({ finding, projectId, mode: givenMode, onMode, onDone }: ReviewActionsProps) {
+export function ReviewActions({ finding, projectId, mode: givenMode, onMode, onDone, keys }: ReviewActionsProps) {
   const { can } = usePermissions({ projectId });
   const notify = useToast();
   const undoable = useUndo();
@@ -112,23 +115,27 @@ export function ReviewActions({ finding, projectId, mode: givenMode, onMode, onD
             <Button size="sm" variant="primary" loading={review.isPending} onClick={() => act("confirm")}>
               <Icon name="check" size={14} />
               Confirm
+              {keys && finding.status === "flagged" && <kbd aria-hidden="true">A</kbd>}
             </Button>
           )}
           {live && (
             <>
               <Button size="sm" onClick={() => setMode("dismiss")}>
                 Dismiss…
-              </Button>
-              <Button size="sm" onClick={() => setMode("reclassify")}>
-                Reclassify…
-              </Button>
-              <Button size="sm" onClick={() => setMode("merge")}>
-                Merge…
+                {keys && finding.status === "flagged" && <kbd aria-hidden="true">D</kbd>}
               </Button>
               {/* Escalate has no note field: sending ``reason`` here would audit leftover text. */}
-              <Button size="sm" variant="ghost" loading={review.isPending} onClick={() => act("escalate")}>
-                Escalate
-              </Button>
+              <Menu
+                label="More"
+                size="sm"
+                variant="ghost"
+                loading={review.isPending}
+                items={[
+                  { label: "Reclassify…", icon: "swap", onSelect: () => setMode("reclassify") },
+                  { label: "Merge…", icon: "copy", onSelect: () => setMode("merge") },
+                  { label: "Escalate", icon: "flag", onSelect: () => act("escalate") },
+                ]}
+              />
             </>
           )}
           {!live && (
@@ -151,7 +158,7 @@ export function ReviewActions({ finding, projectId, mode: givenMode, onMode, onD
           {mode === "reclassify" && (
             <label>
               New category
-              <select value={category} onChange={(e) => setCategory(e.target.value as FindingCategory)} required>
+              <select value={category} autoFocus onChange={(e) => setCategory(e.target.value as FindingCategory)} required>
                 <option value="">Choose…</option>
                 {kinds
                   .filter((kind) => kind !== finding.category)
@@ -166,7 +173,7 @@ export function ReviewActions({ finding, projectId, mode: givenMode, onMode, onD
           {mode === "merge" && (
             <label>
               Merge into
-              <select value={target} onChange={(e) => setTarget(e.target.value)} required>
+              <select value={target} autoFocus onChange={(e) => setTarget(e.target.value)} required>
                 <option value="">Choose the finding that stays…</option>
                 {(others.data?.items ?? [])
                   .filter((other) => other.id !== finding.id && LIVE.has(other.status))

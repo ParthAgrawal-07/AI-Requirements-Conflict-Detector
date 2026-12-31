@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
+import { useDensity } from "../../app/density";
 import { Button } from "../../components/Button";
 import { Drawer } from "../../components/Drawer";
 import { COLUMNS, MAX_VIEWS, PAGE_SIZES } from "./views";
@@ -18,6 +19,7 @@ export function ViewOptions({
   query: string; // the filters a new view keeps
 }) {
   const [name, setName] = useState("");
+  const [density, setDensity] = useDensity();
   const { layout } = views;
   const trimmed = name.trim();
   const exists = views.views.some((view) => view.name === trimmed);
@@ -67,6 +69,18 @@ export function ViewOptions({
             ))}
           </select>
         </label>
+
+        <fieldset>
+          <legend>Density</legend>
+          <label className="checkbox">
+            <input
+              type="checkbox"
+              checked={density === "compact"}
+              onChange={(event) => setDensity(event.target.checked ? "compact" : "comfortable")}
+            />
+            Compact: more rows on the screen, on every page
+          </label>
+        </fieldset>
 
         <section aria-labelledby="saved-views">
           <h3 id="saved-views">Saved views</h3>

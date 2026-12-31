@@ -263,17 +263,6 @@ function RequirementList({ projectId, extractionFailed }: { projectId: string; e
         </div>
       </div>
 
-      {selecting && batched && (
-        <BatchBar
-          projectId={projectId}
-          selected={chosen}
-          people={(members.data ?? []).map((m) => ({ id: m.user.id, name: m.user.full_name }))}
-          groups={[...new Set(rows.flatMap((row) => row.stakeholder_group ?? []))].sort()}
-          can={can}
-          onSelectPage={chosen.length < rows.length ? () => pickPage(true) : undefined}
-          onDone={(left) => setPicked(new Set(left))}
-        />
-      )}
       <div className="table-wrap" aria-busy={isFetching}>
         {isError ? (
           <div className="empty-state error-state" role="alert">
@@ -377,6 +366,17 @@ function RequirementList({ projectId, extractionFailed }: { projectId: string; e
         )}
       </div>
 
+      {selecting && batched && (
+        <BatchBar
+          projectId={projectId}
+          selected={chosen}
+          people={(members.data ?? []).map((m) => ({ id: m.user.id, name: m.user.full_name }))}
+          groups={[...new Set(rows.flatMap((row) => row.stakeholder_group ?? []))].sort()}
+          can={can}
+          onSelectPage={chosen.length < rows.length ? () => pickPage(true) : undefined}
+          onDone={(left) => setPicked(new Set(left))}
+        />
+      )}
       {total > 0 && (
         <div className="pager">
           <span className="muted" aria-live="polite">

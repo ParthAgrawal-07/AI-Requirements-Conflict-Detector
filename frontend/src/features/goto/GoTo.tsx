@@ -90,10 +90,10 @@ function Finder({ workspaceId, projectId = "", onDone }: { workspaceId?: string;
     { id: "/inbox", label: "Inbox", icon: "inbox" as const },
     { id: "/account", label: "Your account", icon: "user" as const },
     { id: "/help", label: "Help", icon: "help" as const },
-  ].filter((page) => page.label.toLowerCase().includes(typed));
+  ].filter((page) => page.label.toLowerCase().includes(typed)).map((page) => ({ ...page, group: "Pages" }));
   // Not while the list still answers earlier words: Enter would open the wrong requirement.
   const requirements = searching && found.settled
-    ? found.options.map((option) => ({ id: `${base}/map?focus=${option.id}`, label: option.label }))
+    ? found.options.map((option) => ({ id: `${base}/map?focus=${option.id}`, label: option.label, icon: "list" as const, group: "Requirements" }))
     : [];
 
   return (
@@ -115,7 +115,11 @@ function Finder({ workspaceId, projectId = "", onDone }: { workspaceId?: string;
         failed={searching && found.failed}
         onMore={searching ? found.more : undefined}
       />
-      <p className="muted small">Use the arrow keys and Enter. A requirement opens on the map.</p>
+      <p className="goto-keys">
+        <span><kbd>↑</kbd> <kbd>↓</kbd> move</span>
+        <span><kbd>Enter</kbd> open</span>
+        <span>A requirement opens on the map.</span>
+      </p>
     </div>
   );
 }

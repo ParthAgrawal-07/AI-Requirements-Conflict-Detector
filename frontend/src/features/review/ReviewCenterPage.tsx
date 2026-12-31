@@ -251,7 +251,7 @@ export function ReviewCenterPage() {
           )}
           {finding && (
             <div key={finding.id} className="review-finding">
-              <FindingBody projectId={projectId} finding={finding} review={{ mode, onMode: setMode, onDone: decided }} />
+              <FindingBody projectId={projectId} finding={finding} review={{ mode, onMode: setMode, onDone: decided, keys: shortcuts }} />
               {undecided && !finding.clarification && can("finding.review") &&
                 ["Conflicting", "Ambiguous", "Incomplete"].includes(finding.category) && (
                 <Button size="sm" loading={ask.isPending} onClick={askQuestion}>Ask for clarification</Button>
