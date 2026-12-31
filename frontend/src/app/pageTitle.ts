@@ -4,6 +4,8 @@ const PROJECT = "/w/:workspaceId/p/:projectId";
 
 // The most specific path comes first; the first match wins.
 const TITLES: [path: string, title: string][] = [
+  ["/privacy", "Privacy"],
+  ["/terms", "Terms of service"],
   ["/login", "Sign in"],
   ["/signup", "Join your team"],
   ["/register", "Create an account"],

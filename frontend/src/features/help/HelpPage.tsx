@@ -2,6 +2,7 @@ import { Button } from "../../components/Button";
 import { startTour } from "./Tour";
 import { Link } from "react-router-dom";
 import { Badge } from "../../components/Badge";
+import { LegalLinks } from "../legal/LegalLinks";
 
 interface Topic {
   id: string;
@@ -159,7 +160,7 @@ export function HelpPage() {
               {topic.title}
             </a>
           ))}
-          <Link to="/kit" className="muted small">Design kit</Link>
+          {import.meta.env.DEV && <Link to="/kit" className="muted small">Design kit</Link>}
         </nav>
         <div>
           {TOPICS.map((topic) => (
@@ -170,6 +171,7 @@ export function HelpPage() {
           ))}
         </div>
       </div>
+      <footer className="button-row muted small"><LegalLinks /></footer>
     </div>
   );
 }

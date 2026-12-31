@@ -6,6 +6,7 @@ import { ApiError } from "../../api/client";
 import { useAuth } from "../../app/auth";
 import { Button } from "../../components/Button";
 import { AuthLayout, AuthSwitch } from "./AuthLayout";
+import { LegalConsent } from "../legal/LegalLinks";
 import { Field } from "./Field";
 
 /**
@@ -136,6 +137,7 @@ export function SignupWithCodePage() {
           Create account and join
         </Button>
       </form>
+      <LegalConsent />
       <p className="muted auth-footnote">
         Already have an account? <Link to="/login">Sign in</Link> and enter the code there.
       </p>

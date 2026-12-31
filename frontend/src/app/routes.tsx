@@ -9,6 +9,7 @@ import { LoginPage } from "../features/auth/LoginPage";
 import { ForgotPasswordPage, ResetPasswordPage } from "../features/auth/PasswordResetPages";
 import { SignupWithCodePage } from "../features/auth/SignupWithCodePage";
 import { VerifyEmailPage } from "../features/auth/VerifyEmailPage";
+import { legalReady } from "../features/legal/site";
 import { lastProject, useProject, useWorkspaces } from "../features/projects/api";
 import { prototypeRoutes } from "../features/prototypes/routes";
 import { ProjectSetupLayout } from "../features/setup/SetupBanner";
@@ -114,13 +115,25 @@ export const routes: RouteObject[] = [
   { path: "/signup", element: <SignupWithCodePage /> },
   { path: "/register", element: <CreateAccountPage /> },
   { path: "/verify-email", element: <VerifyEmailPage /> },
-  {
-    path: "/kit",
-    lazy: page(
-      () => import("../features/kit/KitPage"),
-      (m) => m.KitPage,
-    ),
-  },
+  // Texts nobody approved yet are for the team only (features/legal/site.ts).
+  ...(legalReady() || import.meta.env.DEV
+    ? [
+        {
+          path: "/privacy",
+          lazy: page(
+            () => import("../features/legal/LegalPages"),
+            (m) => m.PrivacyPage,
+          ),
+        },
+        {
+          path: "/terms",
+          lazy: page(
+            () => import("../features/legal/LegalPages"),
+            (m) => m.TermsPage,
+          ),
+        },
+      ]
+    : []),
   {
     path: "/join",
     lazy: page(
@@ -135,7 +148,20 @@ export const routes: RouteObject[] = [
       (m) => m.JoinPage,
     ),
   },
-  ...prototypeRoutes,
+  // For the team: the component kit and early design prototypes. Not in the built site, where
+  // anybody could open them without signing in.
+  ...(import.meta.env.DEV
+    ? [
+        {
+          path: "/kit",
+          lazy: page(
+            () => import("../features/kit/KitPage"),
+            (m) => m.KitPage,
+          ),
+        },
+        ...prototypeRoutes,
+      ]
+    : []),
   {
     element: <RequireAuth />,
     children: [
